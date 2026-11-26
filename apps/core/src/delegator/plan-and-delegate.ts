@@ -29,6 +29,7 @@ import { parsePlannedProject, sortWorkItemsForCreation, slugifyName, type Planne
 import { resolveDependencyReferences } from "../application/pm/work-item-order.js";
 import {
   contractDecisionRefusal,
+  crossRepositoryLeafFinding,
   describePlanRepositories,
   describeRepositoryTopology,
   resolveRepositoryReference,
@@ -454,6 +455,21 @@ export async function planAndDelegate(
     : [];
   const topology = planProject ? describeRepositoryTopology(planProject) : undefined;
   const unresolvedRepositories = planRepositories.flatMap((repository) => repository.unresolved);
+  // A leaf whose **evidence** names two checkouts has no dispatch that can satisfy it, and the place to say so
+  // is here rather than at the job. Measured 2026-11-26 on suite 20's `s20r1`: the verification leaf was
+  // leased into the service checkout and answered `WORKER_INCOMPLETE_MUTATIONS` with three boundary refusals,
+  // after the plan had been approved and both real leaves had landed (BOARD F-171).
+  const crossRepositoryFindings = planProject
+    ? preparedPlan.work_items.flatMap((item) => {
+        const finding = crossRepositoryLeafFinding(planProject, {
+          id: item.title,
+          title: item.title,
+          ...(item.repository ? { repository: item.repository } : {}),
+          criteria: item.acceptance_criteria ?? [],
+        });
+        return finding ? [finding] : [];
+      })
+    : [];
   const contractRefusal = planProject
     ? contractDecisionRefusal(
         planProject,
@@ -526,6 +542,7 @@ export async function planAndDelegate(
     // A leaf nobody can place is the same class of refusal: applying it would persist work with no checkout
     // behind it, or — worse — silently re-point it at the first repository and report the change as complete.
     for (const unresolved of unresolvedRepositories) problems.push(unresolved);
+    for (const finding of crossRepositoryFindings) problems.push(finding);
     if (contractRefusal) problems.push(contractRefusal);
     // A criterion that requires a check nothing in the checkout declares is the same kind of refusal: the plan
     // asks for evidence the repository cannot produce, and applying it would persist a promise nobody can keep.
@@ -591,6 +608,7 @@ export async function planAndDelegate(
         roster.summary,
         checks.summary,
         contractRefusal ? `Refused as written: ${contractRefusal}` : undefined,
+        ...crossRepositoryFindings.map((finding) => `Refused as written: ${finding}`),
       ].filter(Boolean).join("\n\n"),
       approvalReference,
       // The preview's own lifetime, in the preview's own report. A caller that has to guess when an approval

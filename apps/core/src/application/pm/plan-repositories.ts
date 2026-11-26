@@ -368,6 +368,53 @@ export function contractDecisionRefusal(
   );
 }
 
+/**
+ * The refusal a leaf earns when its **evidence** names a path inside a checkout that is not its own.
+ *
+ * One job writes to one checkout; that boundary is the isolation the factory rests on, and it is enforced at
+ * the worker's write layer rather than negotiated per leaf. A plan that asks a single leaf to prove something
+ * about two repositories is therefore a plan with no dispatch that can satisfy it, and the honest place to say
+ * so is plan validation — not the job, after the emperor has approved the plan.
+ *
+ * Measured 2026-11-26 on suite 20's first live run (`s20r1`, git `7110faf`). The third leaf was *"verify the
+ * slice end to end across both repositories"* with a criterion quoting `npm test` in each root. It named no
+ * repository, so it was leased into the service checkout, and the job answered `WORKER_INCOMPLETE_MUTATIONS`
+ * with three boundary refusals on `../orders-client/package.json`. The plan had been approved, the slice's two
+ * real leaves had already landed, and the work item blocked behind a triage it did not need.
+ *
+ * **Only a path counts.** A criterion that names another repository in prose — *"orders-service is not written
+ * to by this leaf"*, a freeze, an explanation — is not evidence about that repository, and refusing it would
+ * make every carefully worded plan unplannable. What counts is a claim about where a command ran or a file
+ * lives, spelled as a path inside the other checkout.
+ */
+export function crossRepositoryLeafFinding(
+  project: ProjectRecord,
+  leaf: { id: string; title: string; repository?: string; criteria?: string[] },
+): string | undefined {
+  const evidence = (leaf.criteria ?? []).join("\n");
+  if (!evidence.trim()) return undefined;
+
+  const named = (project.repositories ?? []).filter((repository) => {
+    const checkout = localCheckoutOf(repository);
+    if (!checkout) return false;
+    const trimmed = checkout.replace(/\/+$/, "");
+    return evidence.includes(trimmed);
+  });
+  if (named.length < 2) return undefined;
+
+  const own = resolveRepositoryReference(project, leaf.repository);
+  const roles = named.map((repository) => repository.role ?? repository.url);
+  const ownRole = own?.role ? ` — this leaf declares ${own.role}` : " — this leaf declares no repository";
+  return (
+    `The leaf "${leaf.title}" owes evidence from ${named.length} checkouts (${roles.join(", ")})${ownRole}, and ` +
+    `no job can produce that: a job is leased into one repository's checkout and its writes outside it are ` +
+    `refused, so this leaf would fail after approval rather than plan. Split it — one leaf per repository, each ` +
+    `with its own repository named and its own check quoted from that root — and, when the change needs both ` +
+    `sides proven together, let the plan state that as the milestone's closure condition rather than as one ` +
+    `leaf's criteria.`
+  );
+}
+
 /** The files a checkout holds at its top level, for a caller that wants to price a change. Read, not guessed. */
 export function checkoutTopLevel(checkout: string): string[] {
   try {
