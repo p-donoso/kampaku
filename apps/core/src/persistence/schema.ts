@@ -171,6 +171,9 @@ export const workItems = sqliteTable("work_items", {
   frozenPathsJson: text("frozen_paths_json"),
   dependsOnJson: text("depends_on_json"),
   complexityJson: text("complexity_json"),
+  // Which of the project's linked repositories this item's job works in, as the repository's url. Null means
+  // the project's primary — every item written while a project could only dispatch into one repository.
+  repository: text("repository"),
   goalId: text("goal_id"),
   jobId: text("job_id"),
   createdAt: text("created_at").notNull(),

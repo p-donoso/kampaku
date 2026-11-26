@@ -27,6 +27,14 @@ import {
 import { snapshotPlannedComplexity } from "./work-item-complexity.js";
 import { parsePlannedProject, sortWorkItemsForCreation, slugifyName, type PlannedProject, type PlannedWorkItem } from "./types.js";
 import { resolveDependencyReferences } from "../application/pm/work-item-order.js";
+import {
+  contractDecisionRefusal,
+  describePlanRepositories,
+  describeRepositoryTopology,
+  resolveRepositoryReference,
+  type PlanRepositoryUsage,
+  type RepositoryTopology,
+} from "../application/pm/plan-repositories.js";
 import { listOpenWorkItems } from "./open-work-items.js";
 import { supersedePriorPlan } from "../application/pm/plan-supersession.js";
 import { brokerOptionsFor, resolveModelProviderSettings } from "../application/settings/model-provider.js";
@@ -55,6 +63,24 @@ export interface PlanAndDelegateInput {
 export interface PlanAndDelegateResult {
   projectSlug: string;
   projectId: string;
+  /**
+   * Every repository this plan touches, with the leaves that land there.
+   *
+   * Derived from the leaves, so the set an approval authorizes cannot be narrower than the work it releases, and
+   * named in the preview a human reads. Before this field, a plan over two linked repositories could only ever
+   * reach the first one (measured 2026-11-26 on `ffc65bb`, `.kampaku/measure/s20-spine.ts`).
+   */
+  repositories: PlanRepositoryUsage[];
+  /**
+   * The repositories this project links and the artifact that joins them, as discovered from the checkouts.
+   * Absent when the project does not exist yet — a preview for a container nobody has opened has no topology.
+   */
+  topology?: RepositoryTopology;
+  /**
+   * The sentence a contract change owes when it breaks a shape another repository reads and records no decision.
+   * Present means the plan is refused; `undefined` means there is nothing to decide or the decision is stated.
+   */
+  contractDecisionRefusal?: string;
   plannerUsed: "llm" | "stub";
   documentsCreated: number;
   milestonesCreated: number;
@@ -98,6 +124,60 @@ export interface PlanAndDelegateContext {
   memoryStore?: MemoryStore;
   wikiStore?: import("../persistence/wiki-store.js").WikiStore;
   postActionStore?: PostActionReviewStore;
+}
+
+/**
+ * The line a preview (and an apply) prints about the repositories it is asking the emperor to authorize.
+ *
+ * One sentence per repository, with the leaves that land there, because "this change touches both" is the claim an
+ * approval makes and a count would not name which side. The joining contract, when the checkouts state one, is
+ * printed with the file it was read from — a topology a reader can check rather than believe.
+ */
+function describeRepositoriesForApproval(
+  repositories: PlanRepositoryUsage[],
+  topology: RepositoryTopology | undefined,
+): string {
+  const touched = repositories.filter((repository) => repository.leaves.length > 0);
+  const unresolved = repositories.flatMap((repository) => repository.unresolved);
+  const lines: string[] = [];
+
+  if (touched.length === 0) {
+    lines.push("Repositories this plan touches: none placed — every leaf names no repository and this project links none.");
+  } else if (touched.length === 1) {
+    lines.push(
+      `Repositories this plan touches: ${touched[0].role}${touched[0].primary ? " (primary)" : ""} — ` +
+        `${touched[0].leaves.map((leaf) => `"${leaf.title}"`).join(", ")}.`,
+    );
+  } else {
+    lines.push(
+      `Repositories this approval covers: ${touched.length} — ` +
+        touched
+          .map(
+            (repository) =>
+              `${repository.role}${repository.primary ? " (primary)" : ""} (${repository.leaves
+                .map((leaf) => `"${leaf.title}"`)
+                .join(", ")})`,
+          )
+          .join("; ") +
+        ". Approving this plan authorizes work in each of them, and it is not complete until every one of them has landed.",
+    );
+  }
+
+  if (topology) {
+    const contracts = topology.contracts;
+    lines.push(
+      contracts.length === 0
+        ? `Joined by: nothing these checkouts state — ${topology.repositories
+            .map((repository) => `${repository.role}${repository.readable ? "" : " (unreadable)"}`)
+            .join(", ")} declare no shared package between them.`
+        : `Joined by: ${contracts
+            .map((contract) => `${contract.from} (read by ${contract.to}, ${contract.evidence})`)
+            .join("; ")}.`,
+    );
+  }
+
+  for (const line of unresolved) lines.push(`Unresolved: ${line}`);
+  return lines.join("\n");
 }
 
 function isContainerItem(item: PlannedWorkItem, allItems: PlannedWorkItem[]): boolean {
@@ -352,6 +432,41 @@ export async function planAndDelegate(
     checkoutPath: linkedCheckout,
     repositoryLabel: linkedRepositoryUrl,
   });
+  // **Which repositories this plan touches, resolved before anything is recorded or applied.**
+  //
+  // A plan over a project that links two repositories used to be approved as one unit while only the first
+  // repository could receive work, so the approval named a change the platform could apply to half of
+  // (measured 2026-11-26 on `ffc65bb`). Two things are resolved here, and both are refusals rather than
+  // substitutions: a leaf naming a repository this project does not link, and a breaking contract change over
+  // two repositories with no versioning decision recorded. What the emperor approves is then a set of
+  // repositories it can read, not an intention.
+  const planProject = ctx.store.getProjectBySlug(prospectiveSlug);
+  const planRepositories: PlanRepositoryUsage[] = planProject
+    ? describePlanRepositories(
+        planProject,
+        preparedPlan.work_items.map((item) => ({
+          id: item.title,
+          title: item.title,
+          status: "todo",
+          ...(item.repository ? { repository: item.repository } : {}),
+        })),
+      )
+    : [];
+  const topology = planProject ? describeRepositoryTopology(planProject) : undefined;
+  const unresolvedRepositories = planRepositories.flatMap((repository) => repository.unresolved);
+  const contractRefusal = planProject
+    ? contractDecisionRefusal(
+        planProject,
+        preparedPlan.work_items.map((item) => ({
+          id: item.title,
+          title: item.title,
+          status: "todo",
+          ...(item.repository ? { repository: item.repository } : {}),
+          criteria: item.acceptance_criteria ?? [],
+        })),
+        plan.contract_decision,
+      )
+    : undefined;
   // **An apply takes the preview's fingerprint and content hash; it does not re-derive them.** The approval the
   // apply is presenting was recorded against a *preview*, and `recordPlanApproval` already proved that approval
   // matched that preview's fingerprint, content hash and project. Re-deriving here measures something else —
@@ -408,6 +523,10 @@ export async function planAndDelegate(
       if (finding.kind !== "roster_refused") continue;
       problems.push(finding.detail);
     }
+    // A leaf nobody can place is the same class of refusal: applying it would persist work with no checkout
+    // behind it, or — worse — silently re-point it at the first repository and report the change as complete.
+    for (const unresolved of unresolvedRepositories) problems.push(unresolved);
+    if (contractRefusal) problems.push(contractRefusal);
     // A criterion that requires a check nothing in the checkout declares is the same kind of refusal: the plan
     // asks for evidence the repository cannot produce, and applying it would persist a promise nobody can keep.
     for (const finding of checks.findings) {
@@ -452,6 +571,9 @@ export async function planAndDelegate(
       planValidation: { ok: validation.ok, leafCount: validation.leafCount, issueCount: validation.issues.length },
       rosterFindings: roster.findings,
       checkFindings: checks.findings,
+      repositories: planRepositories,
+      ...(topology ? { topology } : {}),
+      ...(contractRefusal ? { contractDecisionRefusal: contractRefusal } : {}),
       // The owners listed here are the owners the apply will persist, not the ones the plan declared — and where
       // the two differ the reason says so. A preview whose assignment list is a different roster than the one
       // that lands is the defect this file's roster check exists to remove (BOARD F-102).
@@ -463,8 +585,12 @@ export async function planAndDelegate(
       })),
       summary: [
         `Plan preview for "${previewSlug}". No project, agents, tasks, documents, or assignments were persisted. Approval reference: ${approvalReference}`,
+        // **Every repository the approval would authorize, named.** An approval that named one side of a change
+        // it released both sides of would be a licence to apply work nobody read (eval suite 20).
+        ...[describeRepositoriesForApproval(planRepositories, topology)],
         roster.summary,
         checks.summary,
+        contractRefusal ? `Refused as written: ${contractRefusal}` : undefined,
       ].filter(Boolean).join("\n\n"),
       approvalReference,
       // The preview's own lifetime, in the preview's own report. A caller that has to guess when an approval
@@ -656,6 +782,13 @@ export async function planAndDelegate(
       routingReason: reason,
       acceptanceCriteria: item.acceptance_criteria ?? [],
       frozenPaths: item.frozen_paths ?? [],
+      // **The repository this leaf lands in, resolved to its url.** Resolved here rather than stored as the plan
+      // wrote it, so the record is an identity that a later rename of a role cannot re-point: a leaf released into
+      // the client's checkout stays recorded against the client's checkout. Absent means the primary repository,
+      // which is every single-repository plan and the only thing a job could reach before this field existed.
+      ...(resolveRepositoryReference(project, item.repository)
+        ? { repository: resolveRepositoryReference(project, item.repository)!.url }
+        : {}),
       // The planner names its dependencies by title — that is what a model can write while authoring a plan —
       // and they are resolved here to the ids this loop has already assigned. Stored by id so a later
       // retitling cannot silently detach the graph, which is what BOARD F-069 measured in run 18's store.
@@ -746,9 +879,14 @@ export async function planAndDelegate(
         .join("\n")
     : undefined;
 
+  // The repositories the apply actually persisted leaves into — read back from the items, not from the plan
+  // that produced them, so the apply's report and the store cannot disagree.
+  const appliedRepositories = describePlanRepositories(project, ctx.pmStore.listWorkItemsByProject(project.id));
+
   const summary = [
     `Project "${project.name}" (${project.slug})${leadNote}`,
     `${workItemsCreated} task(s) in recursive tree for AI agents`,
+    describeRepositoriesForApproval(appliedRepositories, topology),
     validationNote,
     supersessionNote,
     // Stated in the apply's own report as well as in the preview's, so a plan applied with a criterion no seat
@@ -778,6 +916,8 @@ export async function planAndDelegate(
     assignments,
     rosterFindings: roster.findings,
     checkFindings: checks.findings,
+    repositories: appliedRepositories,
+    ...(topology ? { topology } : {}),
     summary,
   };
 }

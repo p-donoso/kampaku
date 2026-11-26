@@ -41,6 +41,19 @@ export function printProjectOverview(overview: ProjectOverview & {
       console.log(`  ${repo.url}${repo.role ? dim(` (${repo.role})`) : ""}`);
     }
   }
+  // **Where the change has and has not landed**, per repository, in the product's own words.
+  //
+  // Suite 20's fourth prompt asks *"Is this change complete? Which repository is stale?"*, and this command
+  // printed the repository list and the work items as two unrelated blocks: a cross-repository change applied to
+  // one side read exactly like one applied in full. The sentence is the platform's (`describeRepositoryApplication`),
+  // so the console, REST and the UI cannot answer it three ways.
+  const application = (overview as { repositoryApplication?: { complete: boolean; summary: string } })
+    .repositoryApplication;
+  if (application) {
+    console.log("");
+    console.log(cyan("Repositories touched by the change"));
+    console.log(`  ${application.complete ? green("complete") : yellow("incomplete")} — ${application.summary}`);
+  }
   console.log("");
 
   if (project.coherenceStrategy) {

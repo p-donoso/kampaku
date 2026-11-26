@@ -41,12 +41,16 @@ export interface CreateSandboxOptions {
 export function createSandbox(
   jobId: string,
   workspaceRoot: string,
-  repositoryRole: RepositoryRole,
+  repositoryRole: string,
   options?: CreateSandboxOptions,
 ): SandboxInstance {
   const sandboxPath = mkdtempSync(join(tmpdir(), `kampaku-${jobId.slice(0, 8)}-`));
-  const workspaceDir = options?.workspaceDir ?? REPOSITORY_DIRS[repositoryRole];
-  const repoPath = options?.repositoryPath ?? join(workspaceRoot, REPOSITORY_DIRS[repositoryRole]);
+  // A role the platform has a directory for is used as before. Any other role belongs to a stranger project,
+  // whose checkout Core names explicitly; when it does not, the role itself is the directory rather than a
+  // crash on an undefined one — a project's vocabulary is not this worker's to reject.
+  const fallbackDir = REPOSITORY_DIRS[repositoryRole as keyof typeof REPOSITORY_DIRS] ?? repositoryRole;
+  const workspaceDir = options?.workspaceDir ?? fallbackDir;
+  const repoPath = options?.repositoryPath ?? join(workspaceRoot, fallbackDir);
   const linkPath = join(sandboxPath, workspaceDir);
 
   mkdirSync(join(linkPath, ".."), { recursive: true });

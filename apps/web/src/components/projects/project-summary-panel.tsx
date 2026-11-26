@@ -350,6 +350,23 @@ export function ProjectSummaryPanel({
                 )}
               </dd>
             </div>
+            {/* **Which side of the change has landed.** Suite 20's fourth prompt asks the operator
+                *"Is this change complete? Which repository is stale?"*, and this panel listed the
+                repositories beside a work-item count: a cross-repository change applied to one side read
+                exactly like one applied in full. The sentence is the platform's own, so the panel, the CLI
+                and REST cannot answer it three ways. */}
+            {overview.repositoryApplication ? (
+              <div className="flex justify-between gap-4" data-testid="repository-application">
+                <dt className="text-zinc-500">Change</dt>
+                <dd
+                  className={
+                    overview.repositoryApplication.complete ? "text-emerald-400" : "text-amber-400"
+                  }
+                >
+                  {overview.repositoryApplication.complete ? "complete" : "incomplete"}
+                </dd>
+              </div>
+            ) : null}
             <div className="flex justify-between gap-4">
               <dt className="text-zinc-500">Created</dt>
               <dd className="text-zinc-200">{formatDate(project.createdAt)}</dd>

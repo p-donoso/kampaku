@@ -108,7 +108,7 @@ export function validateRepositories(
 ): ProjectRecord["repositories"] {
   const workspaceRoot = policy.workspaceRoot ?? process.env.KAMPAKU_WORKSPACE;
 
-  return repositories.map((repo) => {
+  const validated = repositories.map((repo) => {
     const rawUrl = repo.url?.trim();
     if (!rawUrl) throw new ProjectStoreError("Repository URL is required.", "VALIDATION");
 
@@ -159,6 +159,31 @@ export function validateRepositories(
       defaultBranch: repo.defaultBranch?.trim() || undefined,
     };
   });
+
+  // **The set is checked, not just each entry.**
+  //
+  // Two links to one checkout — spelled `file:///x` and `/x`, or copy-pasted under two roles — is one
+  // repository wearing two roles. It reads as a two-repository project on every surface, so an approval could
+  // "name every repository" by naming one directory twice, and a per-repository report would count the same
+  // checkout on both sides. Measured 2026-11-26 while opening eval suite 20: the list was validated entry by
+  // entry and the collection was never validated at all.
+  const seen = new Map<string, string>();
+  for (const repo of validated) {
+    const localPath = repo.url.startsWith("file://") ? repo.url.slice("file://".length) : repo.url;
+    const identity = isAbsolute(localPath) ? localPath.replace(/\/+$/, "") : repo.url;
+    const previous = seen.get(identity);
+    if (previous !== undefined) {
+      throw new ProjectStoreError(
+        `Repository "${localPath}" is linked twice (roles "${previous}" and "${repo.role}"). One checkout ` +
+          "cannot be two repositories: a project that appears to hold two of them would report work per " +
+          "repository against the same directory. Link each checkout once, and give each its own role.",
+        "VALIDATION",
+      );
+    }
+    seen.set(identity, repo.role ?? "web");
+  }
+
+  return validated;
 }
 
 /**

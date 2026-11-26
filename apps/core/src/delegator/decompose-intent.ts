@@ -48,6 +48,7 @@ Produce JSON with this structure:
     "assignee_slug": string (optional if known),
     "acceptance_criteria": [string] (per-task closure conditions),
     "frozen_paths": [string] (optional — paths this task must NOT write; enforced at the worker's write boundary),
+    "repository": string (optional — which of the project's linked repositories this task lands in, by its declared role; omit only when the project links one repository),
     "depends_on": [string] (optional titles of tasks that must finish first)
   }]
 }

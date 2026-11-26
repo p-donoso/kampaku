@@ -33,6 +33,7 @@ import {
   isSensitiveFilesystemPath,
   refuse,
 } from "../../../application/security/filesystem-boundary.js";
+import { resolveRepositoryReference } from "../../../application/pm/plan-repositories.js";
 
 /** Directories that are never the project's own content, and are skipped rather than listed. */
 const SKIPPED_DIRECTORIES = new Set([
@@ -59,6 +60,15 @@ export const MAX_FILE_CHARS = 20_000;
 export interface ReadRepositoryArgs {
   /** The container whose checkout is read. Its slug or id. */
   project_slug_or_id: string;
+  /**
+   * Which of the project's linked repositories to read — its role, its url, or the checkout's directory name.
+   *
+   * Absent means the primary, which is what every single-repository project relies on. A project with two
+   * linked repositories had no way to read the second one: this tool took the first local checkout it found,
+   * so a lead planning a cross-repository change could only ever see one side of it (measured 2026-11-26 on
+   * `ffc65bb`, eval suite 20).
+   */
+  repository?: string;
   /** Repository-relative path. Absent means the checkout's root listing. */
   path?: string;
   /** List directories instead of returning file text. Default: true when `path` names a directory. */
@@ -138,12 +148,17 @@ export function executeReadRepository(
     );
   }
 
-  const linked = (project.repositories ?? [])
-    .map((repository) => ({ repository, path: localPathOf(repository.url) }))
-    .find((candidate): candidate is { repository: (typeof project.repositories)[number]; path: string } =>
-      candidate.path !== undefined,
+  const chosen = resolveRepositoryReference(project, args.repository);
+  if (!chosen) {
+    throw new Error(
+      `Project "${project.slug}" links no repository called "${args.repository}". It links: ` +
+        `${(project.repositories ?? []).map((repository) => repository.role ?? repository.url).join(", ") || "nothing"}. ` +
+        "Name one of those, or leave the argument out to read the primary repository.",
     );
-  if (!linked) {
+  }
+  const chosenPath = localPathOf(chosen.url);
+  const linked: { repository: typeof chosen; path: string } = { repository: chosen, path: chosenPath as string };
+  if (!chosenPath) {
     throw new Error(
       `Project "${project.slug}" links no local repository checkout, so there is nothing to read. `
         + "A remote link is read by cloning it through the line, not here.",
@@ -312,6 +327,12 @@ export const READ_REPOSITORY_TOOL = {
         project_slug_or_id: {
           type: "string",
           description: "Slug or id of the project whose linked checkout is read.",
+        },
+        repository: {
+          type: "string",
+          description:
+            "Which of the project's linked repositories to read, by its role (e.g. client), its url, or the "
+            + "checkout's directory name. Leave it out for the project's primary repository.",
         },
         path: {
           type: "string",

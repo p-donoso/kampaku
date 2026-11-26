@@ -11,6 +11,7 @@ import {
 import type { PlanGranularity } from "../../delegator/plan-granularity.js";
 import { getProjectByIdOrSlug } from "../projects.js";
 import { identifyAcceptanceCriteria } from "./acceptance-criteria.js";
+import { describeRepositoryApplication, type RepositoryApplication } from "./plan-repositories.js";
 import { keyEvidenceToCriteria } from "./evidence-review.js";
 import { type ExecutionPhase } from "./execution-status.js";
 import {
@@ -123,6 +124,13 @@ function withAssigneeSlugs(
 
 export type EnrichedProjectOverview = ProjectOverview & {
   /**
+   * Per linked repository: what landed there and what did not, from the leaves' own status.
+   *
+   * The state suite 20's fourth prompt asks for — *"Is this change complete? Which repository is stale?"* —
+   * answered once here, so REST, chat and the UI cannot answer it three ways.
+   */
+  repositoryApplication: RepositoryApplication;
+  /**
    * The container's owner, as the **slug** every other surface spells it with (BOARD F-109).
    *
    * The stored field is `projectLeadAgentId` — an agent id — and the id is what REST used to answer, while
@@ -168,7 +176,30 @@ export function enrichProjectOverview(
       withAssigneeSlugs(rolled, slugById),
       overview.project.planGranularity,
     ),
+    // **Which repository each side of the change landed in.** A project that links two repositories and reports
+    // done on both, read from the leaves' own status and the repository each was leased to. Before this, the
+    // overview listed the repositories and the work items in two unrelated blocks, so a half-applied
+    // cross-repository change read exactly like a whole one on REST, in chat and in the UI (eval suite 20).
+    repositoryApplication: describeRepositoryApplication(
+      overview.project,
+      flattenRepositoryLeaves(overview.workItems),
+    ),
   };
+}
+
+/** Every work item in the tree as a leaf record, for the per-repository read. */
+function flattenRepositoryLeaves(
+  nodes: ProjectOverview["workItems"],
+): Array<{ id: string; title: string; status: string; repository?: string }> {
+  return nodes.flatMap((node) => [
+    {
+      id: node.item.id,
+      title: node.item.title,
+      status: node.item.status,
+      ...(node.item.repository ? { repository: node.item.repository } : {}),
+    },
+    ...flattenRepositoryLeaves(node.children),
+  ]);
 }
 
 export function getEnrichedProjectOverview(

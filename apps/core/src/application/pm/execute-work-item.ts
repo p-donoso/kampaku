@@ -1,4 +1,4 @@
-import type { AppConfig, RepositoryRole } from "../../config.js";
+import type { AppConfig } from "../../config.js";
 import { createGoalWithPlan } from "../../planner/create-goal.js";
 import { deriveFrozenPaths } from "../../delegator/plan-validation.js";
 import { inferReadOnlyJob } from "./deliverable-requirements.js";
@@ -87,7 +87,10 @@ export interface ExecuteWorkItemResult {
   goalId?: string;
   jobId?: string;
   objective: string;
-  repositoryRole?: RepositoryRole;
+  /** The role the **project** declares for the repository this job lands in. */
+  repositoryRole?: string;
+  /** That repository's url, so a caller can name the side of the change this job was released for. */
+  repositoryUrl?: string;
 }
 
 /**
@@ -151,7 +154,7 @@ function buildObjective(title: string, description?: string, acceptanceCriteria:
 function resolveRepositoryRole(
   projectSlug: string,
   repositories: Array<{ url: string; role?: string }>,
-): RepositoryRole {
+): string {
   return resolveProjectJobContext({
     id: "",
     slug: projectSlug,
@@ -218,7 +221,11 @@ export async function executeWorkItem(
     throw new ExecuteWorkItemError("Project not found.", "NOT_FOUND");
   }
 
-  const projectContext = resolveProjectJobContext(project, workItemId);
+  // **The leaf's own repository, not the project's first one.** A cross-repository change is a set of leaves,
+  // one per side, and each job must be leased into the checkout its leaf names. Before this, every job read
+  // `repositories[0]`, so the second side of a change could not be touched by any job at all and the platform
+  // could report the whole change as complete having applied half of it (measured 2026-11-26 on `ffc65bb`).
+  const projectContext = resolveProjectJobContext(project, workItemId, workItem.repository);
   const objective = buildObjective(
     workItem.title,
     workItem.description,
@@ -274,6 +281,7 @@ export async function executeWorkItem(
     objective,
     priority: workItem.priority,
     repositoryRole: projectContext.repositoryRole,
+    repositoryUrl: projectContext.repositoryUrl,
     projectContext,
     memoryContext: recallLearningsForJob(ctx.memoryStore, workItem),
     // A phase gate on somebody else's repository owes no file: its verdict goes in the completion report, which
@@ -299,6 +307,10 @@ export async function executeWorkItem(
     status: "in_progress",
     goalId: goal.id,
     jobId,
+    // The **resolved** repository, even when the item carried only the name the plan wrote. What the record
+    // holds is what the dispatch used, so a later rename of a role cannot silently re-point work that already
+    // landed in one checkout — and a completion report can group leaves by the repository they were leased to.
+    ...(projectContext.repositoryUrl ? { repository: projectContext.repositoryUrl } : {}),
   });
 
   return {
@@ -307,6 +319,7 @@ export async function executeWorkItem(
     jobId,
     objective,
     repositoryRole: projectContext.repositoryRole,
+    ...(projectContext.repositoryUrl ? { repositoryUrl: projectContext.repositoryUrl } : {}),
   };
 }
 

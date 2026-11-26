@@ -19,8 +19,18 @@ const allowedFolderSchema = z.object({
 export const jobInputSchema = z.object({
   globalSystemPrompt: z.string().min(1).max(4_000).optional(),
   prompt: z.string().min(1),
-  repositoryRole: z.enum(["core", "worker", "contracts", "docs", "web"]),
+  /**
+   * The role **the project** declares for the repository this job lands in — free text.
+   *
+   * It was an enum of Kampaku's own directory names, so a project that declared `service` and `client` had its
+   * roles rejected at the lease and reported as `web` on the way in. Measured 2026-11-26 on `ffc65bb`
+   * (`.kampaku/measure/s20-spine.ts`, eval suite 20). The directory a role falls back to is this worker's
+   * business — `jobRepositoryPath` applies it — and it no longer decides what a job may be called.
+   */
+  repositoryRole: z.string().min(1),
   repositoryPath: z.string().min(1).optional(),
+  /** Which of the project's linked repositories this job works in, as its url. Absent means the primary. */
+  repositoryUrl: z.string().min(1).optional(),
   workspaceDir: z.string().min(1).optional(),
   requiresDeliverables: z.boolean().optional(),
   /**

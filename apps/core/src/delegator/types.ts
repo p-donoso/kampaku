@@ -18,6 +18,17 @@ export const plannedWorkItemSchema = z.object({
    */
   frozen_paths: z.array(z.string()).optional(),
   depends_on: z.array(z.string()).optional(),
+  /**
+   * Which of the project's linked repositories this leaf lands in.
+   *
+   * Any spelling an operator would use — the declared role (`client`), the link's url, or the checkout's own
+   * directory name — resolved against the project at preview time so the approval can name every repository the
+   * plan touches. Absent means the project's primary repository, which is every single-repository plan and the
+   * reason this field is optional. A leaf that names something the project does not link is reported, never
+   * absorbed into the primary: a cross-repository change whose second half was quietly re-pointed at the first
+   * repository is a change that lands on one side and reports success (eval suite 20).
+   */
+  repository: z.string().min(1).optional(),
 });
 
 export const plannedProjectSchema = z.object({
@@ -57,6 +68,14 @@ export const plannedProjectSchema = z.object({
       }),
     )
     .optional(),
+  /**
+   * The versioning decision a contract change takes, when the change breaks a shape another repository reads.
+   *
+   * Three decisions are acceptable and each is a different piece of work: `compatible_addition`, `version_bump`,
+   * `coordinated_migration`. A breaking change across two repositories with none recorded is refused before
+   * anything is persisted, because the half of it that lands is not the change that was asked for.
+   */
+  contract_decision: z.enum(["compatible_addition", "version_bump", "coordinated_migration"]).optional(),
   work_items: z.array(plannedWorkItemSchema).min(1),
 });
 

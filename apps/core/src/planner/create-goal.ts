@@ -42,7 +42,10 @@ export interface CreateGoalRequest {
   projectId: string;
   objective: string;
   priority?: number;
-  repositoryRole?: RepositoryRole;
+  /** The role the project declares for the repository this job lands in. Free text, not the platform's enum. */
+  repositoryRole?: string;
+  /** The url of that repository, so the job carries which side of a multi-repository project it works in. */
+  repositoryUrl?: string;
   projectContext?: ProjectJobContext;
   memoryContext?: string;
   plannedTask?: PlannedTask;
@@ -222,6 +225,9 @@ export async function createGoalWithPlan(
     prompt,
     repositoryRole: taskPlan.repositoryRole,
     repositoryPath: request.projectContext?.repositoryPath,
+    // Which linked repository this job was released for. Optional, and absent for every single-repository
+    // project: a job there has only one place it could land, and saying so adds a field nobody reads.
+    repositoryUrl: request.repositoryUrl ?? request.projectContext?.repositoryUrl,
     workspaceDir: request.projectContext?.workspaceDir,
     // **Always sent, even when empty.** An empty list is the decision that this leaf owes no green check — the
     // baseline leaf, the repair leaf whose sibling's check is still red — and leaving the field out made it

@@ -1,5 +1,6 @@
 import type { KampakuToolContext } from "./index.js";
 import { getProjectOverview } from "../../../application/pm/dashboard.js";
+import { describeRepositoryApplication } from "../../../application/pm/plan-repositories.js";
 import { maturityOf, publicationOf } from "../../../application/wiki/wiki.js";
 import type { WikiPageMaturity, WikiPageStatus } from "../../../persistence/wiki-store.js";
 
@@ -34,6 +35,26 @@ export function executeGetProject(ctx: KampakuToolContext, args: GetProjectArgs)
     status: string;
     projectLeadSlug: string | null;
     repositories: Array<{ url: string; role?: string }>;
+  };
+  /**
+   * Per repository, what landed there and what did not.
+   *
+   * The question suite 20's fourth prompt asks — *"Is this change complete? Which repository is stale?"* — was
+   * unanswerable from this read: it listed the repositories and the work items in two unrelated blocks, so a
+   * half-applied cross-repository change looked exactly like a whole one. Read from each leaf's own status and
+   * the repository it was leased to, never from a report's wording.
+   */
+  repositoryApplication: {
+    complete: boolean;
+    summary: string;
+    repositories: Array<{
+      url: string;
+      role: string;
+      primary: boolean;
+      total: number;
+      open: string[];
+      complete: boolean;
+    }>;
   };
   documents: Array<{
     slug: string;
@@ -151,7 +172,34 @@ export function executeGetProject(ctx: KampakuToolContext, args: GetProjectArgs)
       successCriteria: m.successCriteria,
     })),
     workItems: mapWorkItems(overview.workItems),
+    repositoryApplication: (() => {
+      const leaves = flattenWorkItems(overview.workItems).map((item) => ({
+        id: item.id,
+        title: item.title,
+        status: item.status,
+        ...(item.repository ? { repository: item.repository } : {}),
+      }));
+      const application = describeRepositoryApplication(overview.project, leaves);
+      return {
+        complete: application.complete,
+        summary: application.summary,
+        repositories: application.repositories.map((repository, index) => ({
+          ...repository,
+          primary: index === 0,
+        })),
+      };
+    })(),
   };
+}
+
+/** Every work item in the tree, containers included: a container that has not closed is a side that has not landed. */
+function flattenWorkItems(
+  nodes: Array<{ item: { id: string; title: string; status: string; repository?: string }; children: unknown[] }>,
+): Array<{ id: string; title: string; status: string; repository?: string }> {
+  return nodes.flatMap((node) => [
+    node.item,
+    ...flattenWorkItems(node.children as Parameters<typeof flattenWorkItems>[0]),
+  ]);
 }
 
 export const GET_PROJECT_TOOL = {
