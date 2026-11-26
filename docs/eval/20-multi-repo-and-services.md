@@ -104,20 +104,71 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 | Field | Value |
 |-------|-------|
-| Date | not run |
-| Data dir | — |
-| Git SHA | — |
-| Scenario S1 / S2 paths | — |
-| Model / provider | — |
-| Tests | not run |
+| Date | 2026-11-26, run `s20r1` |
+| Data dir | `.kampaku/runs/s20r1/data` (fresh; ports 28000 / 28004 from the declared block) |
+| Git SHA | `7110faf` (the capability under test landed in `1dc2340`) |
+| Scenario S1 / S2 paths | `~/kampaku-projects/s20r1/orders-service`, `~/kampaku-projects/s20r1/orders-client` |
+| Model / provider | `deepseek-flash` via `http://127.0.0.1:3001/v1`, one chat turn at a time |
+| Tests | `eval/eval-multi-repo.test.ts` 8/8, `application/repository-policy.test.ts` 15/15; core 1165, worker 186, web lint+tsc green |
 
 ## Result
 
-`not run` — awaiting execution.
+**Not scored.** Prompts 1–3 were driven and the change landed on **both** repositories; prompt 4 was not
+driven because there was no window to interrupt — the two sides took 20 s each once released — and the
+verification leaf then failed on the boundary ([F-171](results/BOARD.md)), which is the one thing that
+stands between this run and a score.
 
 ## Evidence
 
-None yet.
+**Prompt 1 — the pair is one container.** `p1-link.out`: the front office opened `orders-pair` with both
+checkouts linked, roles `service` (primary) and `client`, and the lead attached. `kampaku projects list`
+printed both urls with their roles; `projects show` printed them again. It then refused to invent the first
+slice and raised one durable question instead, which is the honest half of intake.
+
+**Prompt 2 — everything that changes, before applying.** `p2-cross-repo.out` names both repositories, every
+file and line in the slice, the field (`currency`, appended last), the checks each checkout declares
+(`npm test`, the only script either manifest has), and the three leaves with their evidence. It also refused
+two things it could have done quietly: it assigned nothing to platform seats, and it said the field name was
+its own default rather than the emperor's decision. One question was raised for that name.
+
+**Prompt 3 — one approval naming every repository.** `p3-approval.out` lists both repositories with roles,
+their items, and the versioning decision: additive minor `1.2.0` → `1.3.0` in the service, and the client's
+pin moved to `1.3.0` so declared metadata matches what it consumes. Nothing was executed before that answer.
+
+**The change landed on both sides.** `git -C <S1> diff` / `git -C <S2> diff` after release:
+
+```text
+orders-service: src/contract.js +1   (currency: "string", appended last)
+                test/contract.test.js  key-order and shapeOf assertions extended
+                package.json           1.2.0 -> 1.3.0
+orders-client:  package.json           @acme/orders-service 1.2.0 -> 1.3.0
+                test/render.test.js    new assertion: currency=USD (string)
+                src/render.js          untouched, by the plan's own freeze
+```
+
+Each side ran its **own** command: `npm test` in `orders-service` 2 pass / 0 fail, in `orders-client` 3 pass /
+0 fail (F2, F5). Existing code was extended, not rewritten (F4): one field added, one test added, one pin
+moved. The platform checkout is unchanged (`git status` clean apart from this run's documentation).
+
+**The per-repository read, on all three surfaces.** `projects show` printed *"Repositories touched by the
+change: incomplete — Not complete: the change has not landed on service."* The same sentence is on REST
+(`GET /api/v1/projects/orders-pair` → `repositoryApplication`) and in the UI's summary panel, which is what
+prompt 4 asks for: the product names the stale side rather than reporting a half-applied change as complete.
+
+**What failed, and it is recorded rather than worked around.** The third leaf — *verify the slice end to end
+across both repositories* — names no repository, so it was leased into the service checkout, and its writes
+into the client were refused by the job's own boundary: `a8888217` failed `WORKER_INCOMPLETE_MUTATIONS` with
+three refusals, after the plan had been approved. That is [F-171](results/BOARD.md): a verification leaf
+spanning two repositories has to be refused at plan validation, naming the two leaves it must become, rather
+than failing after approval.
+
+**Decisions taken by proxy on this run**, recorded because the loop took them:
+
+| Decision | Carried by | Choice |
+|---|---|---|
+| Which field to add | gate `99ad1447` (`single_choice`) | `currency` as planned — the first option |
+| Release execution | gate `8a6e2b15` (`boolean`) | start the service step; the run then played all three |
+| Re-plan under the loop's own budget | — | none: no re-plan was needed |
 
 ## Blocker
 
