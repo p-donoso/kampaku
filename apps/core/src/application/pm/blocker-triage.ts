@@ -106,6 +106,10 @@ export function ensureBlockerTriageWorkItem(
     parentId: blockedWorkItem?.parentId,
     title,
     description: buildTriageObjective(blocker, blockedWorkItem, reporter?.slug ?? blocker.reportedByAgentId),
+    // **The triage belongs to the checkout of the work it unblocks.** It used to carry no repository, so a
+    // triage of a client leaf was dispatched into the project's primary — the service — and "read what is
+    // blocked" became an inspection of the wrong repository. Measured 2026-11-26 on suite 20's `s20r2`.
+    ...(blockedWorkItem?.repository ? { repository: blockedWorkItem.repository } : {}),
     status: "todo",
     priority: 100,
     sortOrder: -1,
