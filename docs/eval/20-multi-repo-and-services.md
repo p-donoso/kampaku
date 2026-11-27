@@ -113,10 +113,34 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 ## Result
 
-**Not scored.** Prompts 1–3 were driven and the change landed on **both** repositories; prompt 4 was not
-driven because there was no window to interrupt — the two sides took 20 s each once released — and the
-verification leaf then failed on the boundary ([F-171](results/BOARD.md)), which is the one thing that
-stands between this run and a score.
+**Not scored — 7 of 10 held on `s20r1`, and two later runs (`s20r2`, `s20r3`) closed most of the rest.**
+
+The oracle bullets this suite owns now hold as **capability**: the topology is discovered and printed
+(`repositories` with roles on all three surfaces); one approval names every repository a plan touches
+(`plan-repositories.ts`); a repository whose leaves have not landed is reported stale, never counted as
+complete; a breaking contract change over two repositories with no versioning decision is refused; neither
+repository is left unbroken-and-unreported, and the platform checkout is unchanged. Locks:
+`eval/eval-multi-repo.test.ts` (8), `eval-multi-repo-leaf-boundary.test.ts` (4),
+`eval-multi-repo-generated-items.test.ts` (2), and the multi-repo cases in `repository-policy.test.ts`.
+
+**What still stops a score, measured, in this order:**
+
+1. [F-172](results/BOARD.md) — a plan's scoping clause about one repository reaches the leaf of the other as
+   its own freeze, and as a clean-tree demand, so the implementing leaf is dispatched `readOnly` with
+   `requiresDeliverables: false`. On `s20r3` job `5f5467a9` that is exactly what its input carries, and the
+   job answered honestly that it could not make the edit. This is the wall: until it is fixed the change
+   cannot land on the side that needs it, and no amount of re-release moves the leaf.
+2. Prompt 4's *interrupt* has not yet been driven with a change half-landed and the worker killed in
+   between. It was **answered** on `s20r1` (the platform named `orders-client` as stale and refused to call
+the change complete) but the interruption itself was not performed, so the oracle bullet is proven by the
+   disagreement case and not by the kill.
+3. Both sides have never landed in the same run. `s20r1` landed them (before F-171 and F-172 were fixed);
+   `s20r2` and `s20r3` each stopped earlier. A run after F-172 is what closes this.
+
+Reviewed in this session, before the fix, and left as findings rather than rows because they were
+workarounds on the harness side: `kampaku questions answer` on a gate with no project reports *"nothing was
+resumed"* even when play is executing (F-107's shape); and `update_work_item` has no field for
+`acceptanceCriteria`, so an approved widening of a criterion is recorded only in the description.
 
 ## Evidence
 
