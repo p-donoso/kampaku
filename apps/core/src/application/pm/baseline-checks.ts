@@ -32,6 +32,7 @@ export interface BaselineObservation {
   checkResults?: Record<string, unknown>;
   /** The subjects that were already **red** in that job's evidence. */
   failedSubjects: ReadonlySet<string>;
+  changedPaths?: string[];
 }
 
 /** The last job in this project other than `currentJobId`, as the before-picture of the repository. */
@@ -65,6 +66,9 @@ export function baselineBefore(
     return {
       ...(hasChecks ? { checkResults: recorded as Record<string, unknown> } : {}),
       failedSubjects,
+      ...(Array.isArray(shaped.filesChanged)
+        ? { changedPaths: shaped.filesChanged.filter((path): path is string => typeof path === "string") }
+        : {}),
     };
   }
   return undefined;

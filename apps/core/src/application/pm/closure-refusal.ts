@@ -56,6 +56,8 @@ export type ClosureRefusalCode =
   | "peer_review_required"
   | "reporting_incomplete"
   | "phase_audit_missing"
+  | "files_changed_unverified"
+  | "files_changed_out_of_scope"
   | "job_not_settled";
 
 /**
@@ -71,6 +73,7 @@ export type ClosureRefusalField =
   | "peerReview"
   | "reporting"
   | "phaseAudit"
+  | "filesChanged"
   | "job";
 
 /** What a closure rule decided when it refused. */

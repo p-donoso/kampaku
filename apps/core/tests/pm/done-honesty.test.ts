@@ -1,4 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { execFileSync } from "node:child_process";
 import {
   assertManualDoneAllowed,
   hasManualDoneEvidence,
@@ -30,6 +34,94 @@ function item(overrides: Partial<WorkItemRecord> = {}): WorkItemRecord {
 }
 
 describe("done honesty", () => {
+  it("blocks closure when filesChanged claims a path absent from the job checkout", () => {
+    const checkoutPath = mkdtempSync(join(tmpdir(), "kampaku-claimed-files-"));
+    try {
+      writeFileSync(join(checkoutPath, "present.ts"), "export {};\n");
+      const result = shouldBlockDishonestSuccess(
+        item({ acceptanceCriteria: ["npm test succeeds"] }),
+        {
+          jobId: "j-missing-file",
+          leaseId: "l-missing-file",
+          status: "succeeded",
+          output: { summary: "done", checkResults: { test: true }, filesChanged: ["present.ts", "missing.ts"] },
+          finishedAt: "",
+        },
+        [],
+        undefined,
+        { requiredChecks: ["test"], checkoutPath },
+      );
+
+      expect(result).toMatchObject({
+        block: true,
+        code: "files_changed_unverified",
+        field: "filesChanged",
+        missing: ["missing.ts"],
+      });
+    } finally {
+      rmSync(checkoutPath, { recursive: true, force: true });
+    }
+  });
+
+  it("blocks closure when the checkout contains a changed path outside the work item's scope", () => {
+    const checkoutPath = mkdtempSync(join(tmpdir(), "kampaku-out-of-scope-"));
+    try {
+      execFileSync("git", ["init", "-q", checkoutPath]);
+      execFileSync("git", ["-C", checkoutPath, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--allow-empty", "-qm", "baseline"]);
+      writeFileSync(join(checkoutPath, "wanted.ts"), "export {};");
+      writeFileSync(join(checkoutPath, "stray.ts"), "export {};");
+      const result = shouldBlockDishonestSuccess(
+        item({ acceptanceCriteria: ["npm test succeeds"] }),
+        {
+          jobId: "j-out-of-scope",
+          leaseId: "l-out-of-scope",
+          status: "succeeded",
+          output: { summary: "done", checkResults: { test: true }, filesChanged: ["wanted.ts", "stray.ts"] },
+          finishedAt: "",
+        },
+        [],
+        undefined,
+        { requiredChecks: ["test"], checkoutPath, allowedPaths: ["wanted.ts"] },
+      );
+
+      expect(result).toMatchObject({
+        block: true,
+        code: "files_changed_out_of_scope",
+        field: "filesChanged",
+        missing: ["stray.ts"],
+      });
+    } finally {
+      rmSync(checkoutPath, { recursive: true, force: true });
+    }
+  });
+
+  it("does not treat changes recorded before dispatch as this job's scope deviation", () => {
+    const checkoutPath = mkdtempSync(join(tmpdir(), "kampaku-baseline-files-"));
+    try {
+      execFileSync("git", ["init", "-q", checkoutPath]);
+      execFileSync("git", ["-C", checkoutPath, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--allow-empty", "-qm", "baseline"]);
+      writeFileSync(join(checkoutPath, "wanted.ts"), "export {};");
+      writeFileSync(join(checkoutPath, "preexisting.ts"), "export {};");
+      const result = shouldBlockDishonestSuccess(
+        item({ acceptanceCriteria: ["npm test succeeds"] }),
+        {
+          jobId: "j-baseline",
+          leaseId: "l-baseline",
+          status: "succeeded",
+          output: { summary: "done", checkResults: { test: true }, filesChanged: ["wanted.ts"] },
+          finishedAt: "",
+        },
+        [],
+        undefined,
+        { requiredChecks: ["test"], checkoutPath, allowedPaths: ["wanted.ts"], baselineChangedPaths: ["preexisting.ts"] },
+      );
+
+      expect(result).toMatchObject({ block: false });
+    } finally {
+      rmSync(checkoutPath, { recursive: true, force: true });
+    }
+  });
+
   it("blocks stall success when no required checks exist", () => {
     const result = shouldBlockDishonestSuccess(item(), {
       jobId: "j1",
