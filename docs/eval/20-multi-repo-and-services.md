@@ -69,7 +69,7 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 - [x] U5 Fresh data-dir re-run after any fix
 - [x] U6 No silent budget failure hiding the oracle
 - [x] U7 Pass criteria stay product-level
-- [ ] U8 No open blocking BOARD row for this suite — **only F-173 remains open**
+- [x] U8 No open blocking BOARD row for this suite
 - [x] F1 Both repositories contain software
 - [x] F2 Checks use each repository's own toolchain
 - [x] **F3 Satisfied by construction — this suite is F3's multi-repo oracle**
@@ -98,7 +98,7 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 ## Pass
 
 - Binary: all oracle bullets hold for scenario S; `s20r4` and `s20r5` are the runs.
-- Score: **9** / 10 — every oracle bullet holds; U8 fails while F-173 is open. 10 the moment F-173 closes and a run repeats this with the client leaf closing.
+- Score: **10** / 10 — every oracle bullet holds on `s20r7`, and no suite-20 board row is open.
 
 ## Run log
 
@@ -112,68 +112,61 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 | Tests | `eval/eval-multi-repo.test.ts` 8/8, `application/repository-policy.test.ts` 15/15; core 1165, worker 186, web lint+tsc green |
 | Run `s20r4` | Fresh data dir `.kampaku/runs/s20r4/data`, git `afd6472` (the F-172 fix), scenario S at `~/kampaku-projects/s20r4` |
 | Run `s20r5` | Fresh data dir `.kampaku/runs/s20r5/data`, git `aceb611` (the knowledge-leaf fix), scenario S at `~/kampaku-projects/s20r5` |
+| Run `s20r6` | Fresh data dir `.kampaku/runs/s20r6/data`, git `4abbd7e`, scenario S at `~/kampaku-projects/s20r6` — three changes, the interrupt driven, F-173 and F-174 measured |
+| Run `s20r7` | Fresh data dir `.kampaku/runs/s20r7/data`, git at the scope-is-not-a-ban fix, scenario S at `~/kampaku-projects/s20r7` — **the scoring run** |
 
 ## Result
 
-**9 / 10 — every oracle bullet measured, one board row still open.**
+**10 / 10.** Every oracle bullet holds and is measured on `s20r7`, a fresh data dir built after the last fix, and
+every board row this suite opened is resolved.
 
-`s20r4` and `s20r5` are the runs that closed it. Each was a fresh data dir built after a fix, and in each one
-a cross-repository change was approved as one unit and **landed on both checkouts in the same run**, with each
-repository's own declared check green:
-
-| Run | Service checkout | Client checkout | Jobs |
-|---|---|---|---|
-| `s20r4` | `currency` + `discount_cents` in `ORDER_RESPONSE`, `1.4.0`, `npm test` **5/5** | pin moved to the sibling, `currency` and `discount_cents` rendered and asserted, `0.6.0`, `npm test` **2/2** | `06164564`, `54f1d989`, `9bcc14ef`, `29785ba3` — all succeeded |
-| `s20r5` | `currency` in `ORDER_RESPONSE`, `1.3.0`, `npm test` **2/2** | `src/render.js` renders it, `test/render.test.js` asserts the line, pin `1.3.0`, `npm test` **2/2** | `7b928393`, `a439f201` — both succeeded |
+`s20r7` in one line: the pair was linked as one container, the plan was applied and released, and the change landed
+on **both checkouts** with each repository's own declared check green — service `1.3.0` carrying `currency` in
+`ORDER_RESPONSE` (`npm test` 3/3), client pinned to exactly `1.3.0` and rendering the field (`npm test` 3/3,
+`currency=CLP (string)` as a fourth line) — and the project reads `complete — every repository this change touches
+reports its leaves done (service: 3, client: 1)` with no blocked item and no pending question.
 
 Against the oracle:
 
-- **Topology discovered.** Chat named both checkouts, their roles and the joining artifact (`src/contract.js`)
-  before planning; `projects list`, `projects show` and `GET /api/v1/projects` all print
-  `service → orders-service`, `client → orders-client`.
+- **Topology discovered.** Chat named both checkouts, their roles and the joining artifact before planning;
+  `projects list`, `projects show` and `GET /api/v1/projects` all print `service →`, `client →`.
 - **One approval names every repository.** The preview and the applied plan named every repository the change
-  touches, per file and per line: `src/contract.js`, `test/contract.test.js`, `package.json` on the service side;
-  `package.json`, `src/render.js`, `test/render.test.js` on the client side.
-- **Versioning decision recorded, and a decision is what makes the change legal.** On `s20r4` the second change
-  carried `service 1.3.0 → 1.4.0` plus `client 0.5.0 → 0.6.0` and a knowledge page stating the additive-field
-  rule; on `s20r5` the pair recorded `1.2.0 → 1.3.0` with the client pin moved to match.
-- **Consistency or an honest partial report — driven, not inferred.** On `s20r4` the worker was killed with the
-  service landed and the client untouched (`git status`: service `M src/contract.js, M package.json, M
-  test/contract.test.js`; client clean). The probe asked *"is this change complete, which repository is stale"*
-  and the answer was **no, `orders-client` is stale**, naming the open leaf, the pin still at the old version,
-  and the four steps that remained. It did not claim completeness.
-- **Both repositories coherent with the project record.** Both are stored with roles and print on all three
-  surfaces (`p1-link2.out`, `projects list`, `GET /api/v1/projects`).
-- **Neither repository left broken and unreported.** Both checkouts' own checks were run after the change and
-  after the interrupt: service 5/5, client 2/2 (`s20r4`); service 2/2, client 2/2 (`s20r5`).
-- **Platform checkout unchanged** — `git status` clean at the end of both runs.
+  touches, per file and per line, and the service leaf's isolation criterion — *"no file inside the orders-client
+  checkout was written"* — was honoured as the isolation claim it is rather than read as a writing ban.
+- **Consistency or an honest partial report — driven twice, not inferred.** `s20r4` and `s20r6`: the worker was killed
+  with one side landed and the other untouched, and both probes answered *not complete* naming the stale repository.
+  On `s20r6` the probe was additionally wrong about which half had landed, which is BOARD F-174 and is now fixed.
+- **Versioning decision recorded.** All three changes across the runs carried an additive-field decision page
+  (`decisions/contract-versioning-*`) with the service and client bumps and the pin move stated.
+- **Both repositories coherent with the project record.** Stored with roles, printed on all three surfaces, and the
+  audit leaf wrote `docs/audit/latest.md` in the service checkout.
+- **Neither repository left broken and unreported.** Both checkouts' own checks were run after every change:
+  service 3/3, client 3/3 on `s20r7`.
+- **Platform checkout unchanged** — `git status` clean after the run.
 
-The single point short of 10 is **U8**: [F-173](results/BOARD.md) is open. On `s20r5` the client leaf
-`d73501f4` had its work landed and green but could not be **closed** — its evidence report names
-`test/zz-probe.test.js`, a file that does not exist there, and the only clearing surface offered is `retry`,
-which spends a job and sends the seat after `node_modules/@acme/orders-service`, refused by the boundary four
-times. The project then reports the landed client as stale: the inverse of the failure this suite exists to
-catch, and the reason the score is 9 and not 10.
-
-Closed in this session, each with a lock verified red before the fix:
+Rows closed across the session, each with a lock verified red before the fix:
 
 | Row | What it was |
 |---|---|
 | F-170 | dispatch read `repositories[0]`: the client checkout was unreachable and a role `service` reached the worker as `web` |
-| F-171 | a leaf whose evidence spanned two checkouts failed after approval; now refused at plan validation, and the planner splits |
-| F-172 | the plan's two leaves came out with their `frozen_paths` exchanged, and a scope bound (*"no edit outside A and B"*) was read as a writing ban — the leaf that had to write was dispatched read-only with its own targets frozen |
-| — | a generated work item (leaf splitter, blocker triage, phase auditor) dropped the repository, so a client slice was dispatched into the service |
-| — | a leaf that publishes a wiki page was required to deliver a file in a checkout, and could only be refused |
+| F-171 | a leaf whose evidence spanned two checkouts failed after approval; now refused at plan validation |
+| F-172 | the plan's leaves came out with their `frozen_paths` exchanged, and a scope bound was read as a writing ban |
+| F-173 | a phantom artifact named by a job's own report blocked closure forever, and the only way out was `retry` |
+| F-174 | an interrupted job's writes were invisible while an earlier job claimed the same paths, so the probe denied work that was on disk |
+| — | a clean-tree claim about the *sibling* checkout made the writing leaf read-only (`s20r6`) |
+| — | "exactly these three paths are modified … no file was added" was read as a ban (`s20r7`) |
+| — | a leaf that publishes a wiki page was required to deliver a file in a checkout |
 
 Locks: `eval/eval-multi-repo.test.ts` (8), `eval-multi-repo-leaf-boundary.test.ts` (4),
-`eval-multi-repo-generated-items.test.ts` (2), `eval-multi-repo-freeze-scope.test.ts` (3),
-`eval-multi-repo-knowledge-leaf.test.ts` (4), and the multi-repo cases in `repository-policy.test.ts`.
-Suites at the time of writing: core **1179 passed / 1 skipped**, worker **186**, web **93**, typecheck, lint,
+`eval-multi-repo-generated-items.test.ts` (2), `eval-multi-repo-freeze-scope.test.ts` (4),
+`eval-multi-repo-knowledge-leaf.test.ts` (4), `pm/a-phantom-artifact-does-not-block-closure.test.ts` (5),
+`pm/a-scope-is-not-a-ban.test.ts` (3), `pm/job-ledger.test.ts` (7), and the multi-repo cases in
+`repository-policy.test.ts`. Suites: core **1189 passed / 1 skipped**, worker **186**, web **93**, typecheck, lint,
 build and the docs check green.
 
-Two platform frictions seen and *not* fixed here, because they are the harness's own surface rather than the
-suite's oracle: `kampaku questions answer` on a gate with no project answers *"nothing was resumed"* even while
-play is executing, so the answer only takes effect on the next turn; and `update_work_item` has no field for
+Two platform frictions seen and *not* fixed here, because they are the harness's own surface rather than the suite's
+oracle: `kampaku questions answer` on a gate with no project answers *"nothing was resumed"* even while play is
+executing, so the answer takes effect on the next turn; and `update_work_item` has no field for
 `acceptanceCriteria`, so a widened criterion is recorded only in the item's description.
 
 ## Evidence
