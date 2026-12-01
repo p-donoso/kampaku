@@ -255,9 +255,17 @@ export function applyDeterministicLeafSplit(
       const names = impliedDeliverablePaths({ title: criterion, description: "" });
       return names.some((path) => slicePaths.includes(path));
     });
+    // A criterion with no deliverable path is a shared contract for every slice, not evidence that belongs to
+    // no slice. Dropping it lets a child close while the parent-level behavior it promised remains unverified
+    // (BOARD F-090). Path-specific criteria still go only to the slice that owns their artifact.
+    const sharedCriteria = criteria.filter((criterion) => {
+      return impliedDeliverablePaths({ title: criterion, description: "" }).length === 0 &&
+        impliedRequiredChecks(criterion).length === 0;
+    });
     const acceptanceCriteria = withinCheckBudget([
       ...checkCriteria,
       ...(slicePaths.length > 0 ? [`file exists at ${slicePaths[0]}`] : []),
+      ...sharedCriteria,
       ...sliceOwnCriteria,
       // Last resort only: a leaf whose checks the checkout does not declare keeps its own check criteria
       // rather than losing them to a template.

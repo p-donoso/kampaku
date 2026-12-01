@@ -46,4 +46,41 @@ describe("leaf splitter", () => {
     expect(children.length).toBeGreaterThanOrEqual(2);
     expect(children.every((child) => !isOverweightLeaf(child))).toBe(true);
   });
+
+  it("carries parent criteria with no artifact path into every slice", () => {
+    dataDir = mkdtempSync(join(tmpdir(), "kampaku-split-shared-criteria-"));
+    const { db } = createDb(join(dataDir, "t.db"));
+    const store = new Store(db);
+    const pmStore = new PmStore(db);
+    const agentStore = new AgentStore(db);
+    const project = createProject(store, { slug: "demo", name: "Demo", status: "active" });
+    const now = new Date().toISOString();
+    const id = uuidv4();
+    const sharedCriterion = "The public API returns the same result for equivalent inputs.";
+    const item = pmStore.createWorkItem({
+      id,
+      projectId: project.id,
+      title: "Build feature",
+      description:
+        "Create src/a.ts, src/b.ts, src/c.ts, and src/d.ts. Do not modify src/legacy.ts.",
+      status: "todo",
+      priority: 0,
+      sortOrder: 0,
+      acceptanceCriteria: [sharedCriterion, "The file exists at src/a.ts."],
+      frozenPaths: ["src/legacy.ts"],
+      dependsOn: [],
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    ensureLeafSplitWorkItem(pmStore, agentStore, store, item);
+    const children = pmStore.listWorkItemsByProject(project.id).filter((row) => row.parentId === id);
+    expect(children.length).toBeGreaterThan(1);
+    expect(children.every((child) => child.acceptanceCriteria.includes(sharedCriterion))).toBe(true);
+    expect(children.some((child) => child.acceptanceCriteria.includes("The file exists at src/a.ts."))).toBe(true);
+    expect(children.every((child) => child.frozenPaths.includes("src/legacy.ts"))).toBe(true);
+    expect(
+      children.every((child) => !child.acceptanceCriteria.some((criterion) => criterion.includes("src/legacy.ts"))),
+    ).toBe(true);
+  });
 });
