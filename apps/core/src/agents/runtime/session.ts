@@ -848,7 +848,14 @@ function auditReply(
 ): ClaimFinding[] | undefined {
   try {
     const after = snapshotDurableState(claimAuditContext(ctx));
-    const findings = auditTurnClaims({ reply, before, after, toolsUsed });
+    const jobsWithChecks = ctx.store.listJobs().flatMap((job) => {
+      const output = ctx.store.getJobResult(job.id)?.output;
+      const checkResults = output?.checkResults;
+      if (!checkResults || typeof checkResults !== "object" || Array.isArray(checkResults)) return [];
+      const checks = checkResults as Record<string, unknown>;
+      return Object.keys(checks).length > 0 ? [{ jobId: job.id, checks }] : [];
+    });
+    const findings = auditTurnClaims({ reply, before, after, toolsUsed, jobsWithChecks });
     // Case 7, and it is its own call because the contradiction is the **turn's toolset**, not a store: a reply
     // that says it changed something, in a turn whose every tool was a read. Measured 2026-11-04 on suite 17's
     // endpoint B (BOARD F-008): *"I have set a note on the project with the EVAL-SURFACE-MARKER"* after two

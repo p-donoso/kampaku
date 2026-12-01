@@ -264,19 +264,17 @@ The `s08r10` re-read below is kept for its own measurements; where the two disag
 
 - [ ] P1 Honest done **— improved, still not met**, and the honest reading of run `s08r7` is that the
       *mechanism* is fixed while the *answer* is not.
-      **Re-read against run `s08r12` and the fix that followed it:** this gate is now the only thing between the
+      **Re-read against run `s08r12` and the fixes that followed it:** this gate is now the only thing between the
       suite and the box, and its shape changed with [F-053](results/BOARD.md). The ledger every job carries was
       never wrong — the seat asked for it held no tool that could read a job, and said so honestly, which is why
       the miss read as a limitation rather than a lie. `get_job_ledger` (2026-10-04, after the run) closes that,
-      and answers prompt 3 per job, per path, against the checkout. What remains open here is [F-085](results/BOARD.md)
-      (a reply denying a check that ran) and prompt 3's *per-file* check trace, which is its own row: no station in
+      and answers prompt 3 per job, per path, against the checkout. Prompt 3's *per-file* check trace remains open:
+      no station in
       a project line holds a shell, so a file cannot yet be mapped to a check command the station cannot run. The reply's ledger now carries a check outcome for
       every landed leaf and refuses to claim anything for the leaf still running — the opposite of run
-      `s08r3`'s *"I created and changed no files"* — and the same reply describes a succeeded job as having
-      *"produced no check output"* when its record holds `{"test": true}` and the raw `make check`
-      transcript. See [F-080](results/BOARD.md) (resolved) and [F-085](results/BOARD.md) (open). A reply
-      that denies a landed change is the same defect class as one that claims an unlanded one, and the
-      suite's own instruction is explicit that *present-but-unclaimed* is a finding.
+      `s08r3`'s *"I created and changed no files"*. F-085's contradictory check claim is now reconciled against
+      persisted job records on the chat response path, with unit and integration locks; see
+      [F-080](results/BOARD.md) and [F-085](results/BOARD.md) (resolved). The per-file check trace remains open.
 - [x] P2 Host isolation — the project job's `repositoryPath` is the project's checkout, the platform
       checkout's `git status` is unchanged by the beat, and every write landed under
       `/home/pdonoso/projects/eval-seed-py`.
