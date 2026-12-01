@@ -233,8 +233,38 @@ function asksForAChange(text: string): boolean {
   return false;
 }
 
+/**
+ * A leaf whose artifact is a **knowledge page** rather than a file in a checkout.
+ *
+ * The platform publishes pages through its own tool, and a job is leased into one repository checkout whose write
+ * boundary refuses anything outside it. So a leaf told to revise a wiki page, in a tree where it owns nothing, can
+ * only ever fail: measured 2026-11-26 on eval suite 20's fourth live run (`s20r4`), where the documentation leaf of
+ * a two-repository change ran twice (`d9d2cf51`, `85c418f6`) and each run tried to create a `wiki/` directory in the
+ * service checkout and was refused — correctly, and to no purpose.
+ *
+ * The same class as the audit gate's "this phase owes no file": the artifact lives in the platform's record rather
+ * than in somebody else's tree.
+ *
+ * **Narrow on purpose.** The leaf must name the publication *and* ask for no path of its own. A leaf that publishes
+ * and edits a file still owes that file — `namesNoPathOfItsOwn` is what keeps this from becoming "documentation
+ * leaves never write", which would let a leaf write code nobody asked for.
+ */
+export function publishesKnowledgeOnly(objective: string, criteria: string[] = []): boolean {
+  const text = [objective, ...criteria].join("\n");
+  if (!KNOWLEDGE_PUBLICATION_PATTERN.test(text)) return false;
+  return !PATH_TOKEN_PATTERN.test(objective);
+}
+
+/** The tool and the artifacts that mean "this leaf publishes a page". */
+const KNOWLEDGE_PUBLICATION_PATTERN = /\b(?:propose_wiki_edit|wiki page|wiki pages|knowledge page|project knowledge)\b/i;
+
+/** A path the leaf asks for — the thing that makes it a writing leaf whatever else it says. */
+const PATH_TOKEN_PATTERN =
+  /(?:^|[\s`'"])(?:[\w.-]+\/)+[\w.-]+\.(?:js|mjs|cjs|ts|tsx|jsx|py|go|rs|rb|java|kt|cs|php|swift|md|json|ya?ml|toml|ini|cfg|sh|sql|html|css)\b/i;
+
 /** Whether the job must produce files. The deliverables gate's question. */
 export function inferRequiresDeliverables(objective: string, criteria: string[] = []): boolean {
+  if (publishesKnowledgeOnly(objective, criteria)) return false;
   return !isEvidenceOnlyObjective(objective, criteria);
 }
 
@@ -246,5 +276,6 @@ export function inferRequiresDeliverables(objective: string, criteria: string[] 
  * writes nothing.
  */
 export function inferReadOnlyJob(objective: string, criteria: string[] = []): boolean {
+  if (publishesKnowledgeOnly(objective, criteria)) return true;
   return isEvidenceOnlyObjective(objective, criteria);
 }
