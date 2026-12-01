@@ -9,7 +9,7 @@ import {
   inferRequiresDeliverables,
   requiresCleanCheckout,
 } from "../../src/application/pm/deliverable-requirements.js";
-import { foreignFreezeFinding } from "../../src/application/pm/plan-repositories.js";
+import { ownFrozenPaths } from "../../src/application/pm/plan-repositories.js";
 import { loadConfig } from "../../src/config.js";
 import { createDb } from "../../src/persistence/db.js";
 import { Store } from "../../src/persistence/store.js";
@@ -76,35 +76,39 @@ describe("a cross-repository plan cannot freeze, or silence, its own leaf", () =
     return { project, service, client };
   }
 
-  it("refuses the leaf whose freeze names only the sibling checkout's files", () => {
-    const { project, service } = scenario();
-    const finding = foreignFreezeFinding(project, {
-      title: "Add currency to ORDER_RESPONSE contract in orders-service",
-      repository: `file://${service}`,
-      frozenPaths: ["package.json", "package-lock.json", "src/render.js", "test/render.test.js"],
-    });
-    expect(finding, "every frozen path lives in the client, and this is the service leaf").toBeTruthy();
-    expect(finding).toContain("orders-service");
-    expect(finding).toContain("client");
+  it("drops the freezes that name the sibling checkout, and keeps the ones this leaf owns", () => {
+    const { project, service, client } = scenario();
+    // Verbatim in substance from suite 20's sixth run (`s20r6`), where the plan stated each side's isolation as a
+    // freeze on the other's tree:
+    //   service leaf: frozen [/home/…/orders-client, "decisions/contract-versioning-currency"]
+    //   client  leaf: frozen [/home/…/orders-service, "src/render.js", "decisions/…"]
+    const serviceLeaf = ownFrozenPaths(project, `file://${service}`, [
+      client,
+      "decisions/contract-versioning-currency",
+    ]);
+    expect(serviceLeaf.own, "the sibling's tree and a relative path inside this one").toEqual([
+      "decisions/contract-versioning-currency",
+    ]);
+    expect(serviceLeaf.foreign).toEqual([client]);
+
+    const clientLeaf = ownFrozenPaths(project, `file://${client}`, [service, "src/render.js"]);
+    expect(clientLeaf.own, "a freeze on its own file is the leaf's own business").toEqual(["src/render.js"]);
+    expect(clientLeaf.foreign).toEqual([service]);
+
+    // An absolute path that exists on the machine but **outside this checkout** is foreign. `existsSync` alone said
+    // otherwise — the path exists, so it "was in" both checkouts — and let the sibling's root through as own.
+    expect(ownFrozenPaths(project, `file://${service}`, [join(client, "src", "render.js")]).foreign).toHaveLength(1);
+    // And a path inside its own checkout stays, whether written absolute or relative.
+    expect(ownFrozenPaths(project, `file://${service}`, [join(service, "src")]).own).toHaveLength(1);
   });
 
-  it("accepts a freeze this checkout owns, and one that names nothing", () => {
+  it("keeps a freeze that names a path inside this checkout, and one that names nothing", () => {
     const { project, service } = scenario();
     expect(
-      foreignFreezeFinding(project, {
-        title: "Add currency to ORDER_RESPONSE contract in orders-service",
-        repository: `file://${service}`,
-        frozenPaths: ["src/ledger/totals.py"],
-      }),
-      "the leaf names its own target files in its criteria; the freeze names a file that is not in either checkout",
-    ).toBeUndefined();
-    expect(
-      foreignFreezeFinding(project, {
-        title: "Add currency to ORDER_RESPONSE contract in orders-service",
-        repository: `file://${service}`,
-        frozenPaths: [],
-      }),
-    ).toBeUndefined();
+      ownFrozenPaths(project, `file://${service}`, ["src/ledger/totals.py"]),
+      "a relative path this project links nowhere is left alone — dropping it would loosen a freeze the plan meant",
+    ).toEqual({ own: ["src/ledger/totals.py"], foreign: [] });
+    expect(ownFrozenPaths(project, `file://${service}`, [])).toEqual({ own: [], foreign: [] });
   });
 
   it("does not read a clean-tree claim about the *other* checkout as this leaf's ban", () => {

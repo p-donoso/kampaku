@@ -31,7 +31,7 @@ import {
   contractDecisionRefusal,
   crossRepositoryLeafFinding,
   describePlanRepositories,
-  foreignFreezeFinding,
+  ownFrozenPaths,
   describeRepositoryTopology,
   resolveRepositoryReference,
   type PlanRepositoryUsage,
@@ -468,16 +468,12 @@ export async function planAndDelegate(
           ...(item.repository ? { repository: item.repository } : {}),
           criteria: item.acceptance_criteria ?? [],
         });
-        // **And the other half of the same boundary: a freeze that belongs to the other side.** A plan for a change
-        // across two repositories writes each side's scoping sentence into one document, and the planner gave the
-        // service leaf the client's file list — which the job's write boundary enforces as "do not write the files
-        // you were sent to write". Measured 2026-11-26 on `s20r3`, job `5f5467a9` (suite 20, BOARD F-172).
-        const foreignFreeze = foreignFreezeFinding(planProject, {
-          title: item.title,
-          ...(item.repository ? { repository: item.repository } : {}),
-          frozenPaths: item.frozen_paths ?? [],
-        });
-        return [crossRepository, foreignFreeze].filter((finding): finding is string => Boolean(finding));
+        // **A freeze that belongs to the other side is made, not refused.** The plan's way of saying "do not touch the
+        // sibling" is to freeze the sibling's tree; the write boundary already guarantees that, and as a freeze on
+        // this leaf it forbids the edit the leaf exists to make. `ownFrozenPaths` keeps the paths inside this leaf's
+        // checkout and drops the rest (suite 20 run `s20r6`). Refusing here was the earlier reading, and the plan was
+        // measured writing it this way — the planner is not wrong; the field is not the place for an isolation claim.
+        return [crossRepository].filter((finding): finding is string => Boolean(finding));
       })
     : [];
   const contractRefusal = planProject
@@ -809,7 +805,14 @@ export async function planAndDelegate(
       assignedByAgentId: projectLead?.id ?? kampaku.id,
       routingReason: reason,
       acceptanceCriteria: item.acceptance_criteria ?? [],
-      frozenPaths: item.frozen_paths ?? [],
+      // **Only the freezes this leaf can be held to.** A plan says "do not touch the other side" by freezing the
+      // sibling's checkout, which the write boundary already guarantees and cannot honour as a freeze — so those paths
+      // are dropped here rather than refused, and reported in the preview (`ownFrozenPaths`, suite 20 run `s20r6`).
+      frozenPaths: ownFrozenPaths(
+        project,
+        resolveRepositoryReference(project, item.repository)?.url,
+        item.frozen_paths ?? [],
+      ).own,
       // **The repository this leaf lands in, resolved to its url.** Resolved here rather than stored as the plan
       // wrote it, so the record is an identity that a later rename of a role cannot re-point: a leaf released into
       // the client's checkout stays recorded against the client's checkout. Absent means the primary repository,

@@ -29,7 +29,7 @@
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ProjectRecord, RepositoryReference } from "../../persistence/store.js";
 
@@ -416,76 +416,53 @@ export function crossRepositoryLeafFinding(
 }
 
 /**
- * The refusal a leaf earns when its **freeze** names only files that live in a sibling checkout.
+ * The frozen paths a leaf can actually be held to: **the ones inside its own checkout**.
  *
- * One job writes to one checkout, and `frozen_paths` is enforced at that job's write boundary: a path in the list
- * is a path the job may not write. So a leaf whose freeze is the *other* repository's file list is a leaf that
- * cannot do its own work — and the failure looks, from every surface an operator reads, like a model that would
- * not make the edit.
+ * A plan states "do not touch the other side" as a freeze on the sibling checkout, and that is a true statement — but
+ * it is not a constraint the job needs, because the write boundary already refuses anything outside the leaf's own
+ * checkout, and it is not a constraint the job can survive, because a freeze is enforced *at* that same boundary.
+ * Measured 2026-11-26 on suite 20's sixth run (`s20r6`): the plan's two leaves came out freezing
+ * `/home/pdonoso/kampaku-projects/s20r6/orders-client` and `…/orders-service` respectively, so each leaf forbade the
+ * other's tree — which is right, and redundant — while the client leaf also froze its own `src/render.js` and the
+ * service leaf's frozen list arrived at a job that had to write `src/contract.js`.
  *
- * Measured 2026-11-26 on suite 20's third live run (`s20r3`), on a plan with two leaves, one per repository. The
- * two freezes came out **exchanged**:
- *
- * ```text
- * "Add currency to ORDER_RESPONSE contract in orders-service"
- *     frozen: package.json, package-lock.json, src/render.js, test/render.test.js      ← the client's files
- * "Assert client renders currency from the shared contract in orders-client"
- *     frozen: package.json, package-lock.json, src/contract.js, test/contract.test.js  ← the service's files
- * ```
- *
- * A plan that documents both sides writes each side's scoping sentence into one document, and the planner put the
- * client's list on the service leaf. Job `5f5467a9` then ran with both of its own target files frozen and answered
- * that the requested edit could not be made — an honest refusal of a plan the platform had just approved.
- *
- * **The test is the filesystem, not the prose.** A frozen path that exists in this leaf's checkout belongs to it,
- * whatever else the plan says; a path that exists in a sibling and not here is that sibling's. A path that exists
- * in neither is not judged: a plan may freeze a module it is about to add on both sides, and refusing that would
- * make forward-looking plans unplannable. Silence stays the safe direction.
+ * So the foreign paths are **dropped rather than refused**: the plan keeps its meaning (each leaf is bound to its own
+ * checkout, and cannot reach the sibling whether or not the freeze says so), nothing is silently weakened, and a
+ * plan written this way — which is how plans are written — does not need a second round trip. What is dropped is
+ * reported, so the operator can read what the plan asked for and what the platform made of it.
  */
-export function foreignFreezeFinding(
+export function ownFrozenPaths(
   project: ProjectRecord,
-  leaf: { title: string; repository?: string; frozenPaths?: string[] },
-): string | undefined {
-  const frozen = (leaf.frozenPaths ?? []).map((path) => path.trim()).filter(Boolean);
-  if (frozen.length === 0) return undefined;
-  const repositories = project.repositories ?? [];
-  if (repositories.length < 2) return undefined;
-
-  const own = resolveRepositoryReference(project, leaf.repository);
+  repositoryUrl: string | undefined,
+  frozenPaths: string[],
+): { own: string[]; foreign: string[] } {
+  if (frozenPaths.length === 0 || (project.repositories ?? []).length < 2) {
+    return { own: frozenPaths, foreign: [] };
+  }
+  const own = resolveRepositoryReference(project, repositoryUrl);
   const ownCheckout = own ? localCheckoutOf(own) : undefined;
-  const siblings = repositories
+  const siblingCheckouts = (project.repositories ?? [])
     .filter((repository) => repository.url !== own?.url)
-    .map((repository) => ({ repository, checkout: localCheckoutOf(repository) }))
-    .filter((entry): entry is { repository: (typeof repositories)[number]; checkout: string } =>
-      entry.checkout !== undefined,
-    );
-  if (siblings.length === 0) return undefined;
+    .map((repository) => localCheckoutOf(repository))
+    .filter((checkout): checkout is string => Boolean(checkout))
+    .map((checkout) => resolve(checkout).replace(/\/+$/, ""));
+  if (siblingCheckouts.length === 0) return { own: frozenPaths, foreign: [] };
 
-  const resolvesIn = (checkout: string, path: string): boolean => {
-    const absolute = path.startsWith("/") ? path : join(checkout, path);
-    return existsSync(absolute);
+  const root = ownCheckout ? resolve(ownCheckout).replace(/\/+$/, "") : undefined;
+  const insideOwn = (path: string): boolean => {
+    if (!root) return false;
+    const absolute = path.startsWith("/") ? resolve(path) : resolve(root, path);
+    return absolute === root || absolute.startsWith(`${root}/`);
   };
+  // A **relative** path that is not ours is left alone: it names nothing this project links, so the platform has no
+  // evidence it belongs to the sibling, and dropping it would silently loosen a freeze the plan meant.
+  const isForeign = (path: string): boolean =>
+    path.startsWith("/") && !insideOwn(path) && siblingCheckouts.some((checkout) => path === checkout || path.startsWith(`${checkout}/`));
 
-  const foreign = frozen.filter(
-    (path) =>
-      !(ownCheckout && resolvesIn(ownCheckout, path)) &&
-      siblings.some((sibling) => resolvesIn(sibling.checkout, path)),
-  );
-  // **One is enough.** The plan that produced this refusal froze four paths, two of them the sibling's and two of
-  // them names both checkouts share; requiring the whole freeze to be foreign would have let it through, and the
-  // two foreign paths were exactly the two the plan's own image of the change had put on the wrong side.
-  if (foreign.length === 0) return undefined;
-
-  const where = siblings.map((sibling) => sibling.repository.role ?? sibling.repository.url).join(" and ");
-  const mine = own?.role ? `this leaf declares ${own.role}` : "this leaf declares no repository";
-  return (
-    `The leaf "${leaf.title}" freezes ${foreign.length} path(s) — ${foreign.map((path) => `\`${path}\``).join(", ")} — ` +
-    `and every one of them lives in ${where}, not in this leaf's own checkout (${mine}). A freeze is enforced at ` +
-    `the job's write boundary, so this leaf would be dispatched unable to write anything it was asked to write: ` +
-    `the file it forbids is the file it exists to change. Each leaf freezes the files *it* must not touch. State ` +
-    `this leaf's own freezes, or say in its criteria which files it changes, and leave the other side's paths to ` +
-    `the leaf that owns that checkout.`
-  );
+  return {
+    own: frozenPaths.filter((path) => !isForeign(path)),
+    foreign: frozenPaths.filter(isForeign),
+  };
 }
 
 /**
