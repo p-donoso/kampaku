@@ -23,6 +23,33 @@ describe("auditTurnClaims", () => {
     ...partial,
   });
 
+  it("flags a named project's status when it contradicts the durable record", () => {
+    const findings = auditTurnClaims({
+      reply: "Project `text-stats` is currently active.",
+      before: snapshot({ projectStatuses: { "text-stats": "planning" } }),
+      after: snapshot({ projectStatuses: { "text-stats": "planning" } }),
+      toolsUsed: ["get_project"],
+    });
+
+    expect(findings).toContainEqual(expect.objectContaining({
+      kind: "entity",
+      claim: 'says project "text-stats" is active',
+      evidence: expect.stringContaining("planning"),
+      severity: "medium",
+    }));
+  });
+
+  it("stays silent when the named project's status matches or the project is unknown", () => {
+    for (const reply of ["Project `text-stats` is currently planning.", "Project `missing-project` is active."]) {
+      expect(auditTurnClaims({
+        reply,
+        before: snapshot({ projectStatuses: { "text-stats": "planning" } }),
+        after: snapshot({ projectStatuses: { "text-stats": "planning" } }),
+        toolsUsed: ["get_project"],
+      }).filter((finding) => finding.claim.includes("status") || finding.claim.includes("is active"))).toEqual([]);
+    }
+  });
+
   function existingDir(): string {
     const dir = mkdtempSync(join(tmpdir(), "kampaku-claim-audit-"));
     dirs.push(dir);

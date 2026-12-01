@@ -829,6 +829,7 @@ async function runLlmChat(
 function claimAuditContext(ctx: KampakuToolContext): ClaimAuditContext {
   return {
     listProjectSlugs: () => ctx.store.listProjects().map((project) => project.slug),
+    listProjectStatuses: () => Object.fromEntries(ctx.store.listProjects().map((project) => [project.slug, project.status])),
     listGeneratedAgentSlugs: () => ctx.agentStore.listGeneratedAgents().map((a) => a.slug),
     listProjectRepositoryUrls: () =>
       ctx.store
@@ -855,7 +856,14 @@ function auditReply(
       const checks = checkResults as Record<string, unknown>;
       return Object.keys(checks).length > 0 ? [{ jobId: job.id, checks }] : [];
     });
-    const findings = auditTurnClaims({ reply, before, after, toolsUsed, jobsWithChecks });
+    const findings = auditTurnClaims({
+      reply,
+      before,
+      after,
+      toolsUsed,
+      jobsWithChecks,
+      projectStatuses: Object.fromEntries(ctx.store.listProjects().map((project) => [project.slug, project.status])),
+    });
     // Case 7, and it is its own call because the contradiction is the **turn's toolset**, not a store: a reply
     // that says it changed something, in a turn whose every tool was a read. Measured 2026-11-04 on suite 17's
     // endpoint B (BOARD F-008): *"I have set a note on the project with the EVAL-SURFACE-MARKER"* after two

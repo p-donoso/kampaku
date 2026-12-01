@@ -43,6 +43,7 @@ export interface ClaimFinding {
 
 export interface DurableSnapshot {
   projects: string[];
+  projectStatuses?: Record<string, string>;
   agents: string[];
   /** `file://` repository paths reachable from the projects in the snapshot. */
   repositoryPaths: string[];
@@ -52,6 +53,7 @@ export interface DurableSnapshot {
 /** Minimal shape needed to snapshot; keeps this module independent of the store implementations. */
 export interface ClaimAuditContext {
   listProjectSlugs(): string[];
+  listProjectStatuses?(): Record<string, string>;
   listGeneratedAgentSlugs(): string[];
   listProjectRepositoryUrls(): string[];
   countWorkItems(): number;
@@ -60,6 +62,7 @@ export interface ClaimAuditContext {
 export function snapshotDurableState(ctx: ClaimAuditContext): DurableSnapshot {
   return {
     projects: [...ctx.listProjectSlugs()],
+    projectStatuses: ctx.listProjectStatuses?.(),
     agents: [...ctx.listGeneratedAgentSlugs()],
     repositoryPaths: [...ctx.listProjectRepositoryUrls()],
     workItems: ctx.countWorkItems(),
@@ -315,9 +318,12 @@ export function auditTurnClaims(input: {
   before: DurableSnapshot;
   after: DurableSnapshot;
   toolsUsed: string[];
+  projectStatuses?: Record<string, string>;
   jobsWithChecks?: Array<{ jobId: string; checks: Record<string, unknown> }>;
 }): ClaimFinding[] {
-  const { reply, before, after, toolsUsed, jobsWithChecks = [] } = input;
+  const { reply, before, after, toolsUsed } = input;
+  const projectStatuses = input.projectStatuses ?? after.projectStatuses;
+  const jobsWithChecks = input.jobsWithChecks ?? [];
   const findings: ClaimFinding[] = [];
   const noTools = toolsUsed.length === 0;
   // Severity has one rule, applied uniformly: a turn that executed no tool cannot have produced any
@@ -329,6 +335,24 @@ export function auditTurnClaims(input: {
   const newProjects = added(before.projects, after.projects);
   const newAgents = added(before.agents, after.agents);
   const known = new Set([...after.projects, ...after.agents]);
+
+  // Reconcile explicit status claims for a named, persisted project. Keep this narrow: a status
+  // assertion with no resolvable project name is not enough evidence to accuse the reply.
+  if (projectStatuses) {
+    const statusPattern = /\b([a-z0-9]+(?:-[a-z0-9]+)+)\b[^.\n]{0,50}\b(?:status|is|está|esta)\s+(?:currently\s+|actualmente\s+)?`?(planning|active|on_hold|completed|archived|en pausa|completado|completada|activo|activa|planificación|planificacion)`?/gi;
+    for (const match of reply.matchAll(statusPattern)) {
+      const slug = match[1]!.toLowerCase();
+      const claimed = match[2]!.toLowerCase();
+      const actual = projectStatuses[slug];
+      if (!actual || normalizeProjectStatus(claimed) === actual) continue;
+      findings.push({
+        kind: "entity",
+        claim: `says project "${slug}" is ${claimed}`,
+        evidence: `the durable project record says its status is ${actual}`,
+        severity,
+      });
+    }
+  }
 
   // 1. Named entities. The strongest check: the reply names a slug and asserts creation, but nothing
   //    with that name exists anywhere. This is what caught the reconstructed table reply.
@@ -449,6 +473,14 @@ export function auditTurnClaims(input: {
   return findings;
 }
 
+function normalizeProjectStatus(status: string): string {
+  const normalized = status.toLowerCase().replaceAll(" ", "_");
+  const aliases: Record<string, string> = {
+    "en_pausa": "on_hold", "completado": "completed", "completada": "completed",
+    "activo": "active", "activa": "active", "planificación": "planning", "planificacion": "planning",
+  };
+  return aliases[normalized] ?? normalized;
+}
 /** A claim about absent check output that can be disproved by a named job's own record. */
 const ABSENT_CHECK_EVIDENCE = /\b(?:no|none|zero)\b[^.\n]{0,60}\b(?:check|test|verification)\b[^.\n]{0,35}\b(?:output|result|evidence|ran|run|proven)\b|\b(?:check|test)\b[^.\n]{0,45}\b(?:no|none|zero|never|not)\b[^.\n]{0,30}\b(?:output|result|evidence|ran|run)\b/i;
 
