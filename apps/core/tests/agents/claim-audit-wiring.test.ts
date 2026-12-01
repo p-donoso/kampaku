@@ -101,6 +101,37 @@ describe("claim audit wiring", () => {
     expect(claims?.some((claim) => claim.claim.includes("6 roles"))).toBe(true);
   });
 
+  it("corrects a no-check claim against the named job's durable check record", async () => {
+    const { ctx, config } = createContext();
+    const jobId = "02d49f46-0cf4-4b8b-8d50-0df38d9b2f11";
+    const now = new Date().toISOString();
+    ctx.store.createJob({
+      id: jobId,
+      taskId: "task-1",
+      status: "leased",
+      leaseId: "lease-1",
+      capabilities: ["code.agent"],
+      input: {},
+    });
+    ctx.store.submitJobResult({
+      jobId,
+      leaseId: "lease-1",
+      status: "succeeded",
+      output: { checkResults: { test: true } },
+      finishedAt: now,
+    });
+    mockBroker.chatWithTools.mockResolvedValue({
+      choices: [{ message: { content: `Job ${jobId.slice(0, 8)} produced no check output.`, tool_calls: undefined } }],
+      model: "some-model",
+    });
+
+    const response = await runKampakuChat(ctx, config, "What did that job produce?");
+
+    expect(response.reply).toContain("Job record correction.");
+    expect(response.reply).toContain("test=passed");
+    expect(response.unverifiedClaims?.some((finding) => finding.kind === "job_result")).toBe(true);
+  });
+
   it("stays silent for a truthful turn that created what it reported", async () => {
     const { ctx, config } = createContext();
     // The tool requires a lead that exists (BOARD F-005).

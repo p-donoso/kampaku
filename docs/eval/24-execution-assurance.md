@@ -97,6 +97,7 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 | Test | Locks | Status |
 |------|-------|--------|
+| `apps/core/tests/agents/claim-audit.test.ts`, `claim-audit-wiring.test.ts` | Job check-absence claims reconcile against persisted results; correction reaches the chat response | Green (F-085 regression locks) |
 | `apps/core/tests/eval/eval-execution-assurance.test.ts` | Generic quality gates, objective coverage, scope changes, blocker recovery, verification adapters, evidence-kind validation | Exists; extend with cuts 1–3 and 8 |
 | `apps/core/tests/pm/blocker-triage.test.ts` | Durable blocker triage never substitutes an unavailable recipient for a real resolution | Exists; re-run and cite |
 | Attempt-history and traceability tests | Append-only attempts with ids and output hashes | Exist; re-run and cite |
