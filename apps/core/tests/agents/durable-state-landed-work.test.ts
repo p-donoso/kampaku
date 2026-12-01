@@ -214,6 +214,8 @@ describe("durable state — landed work", () => {
     // so the lock is on the two halves rather than on an exact rendering.
     expect(block).toContain("never answer such a question with");
     expect(block).toContain('"I created no files": that sentence describes your own toolset');
+    expect(block).toContain("Never say that a check or its");
+    expect(block).toContain("output is absent when its name and result appear there.");
   });
 
   it("withholds nothing silently when a project holds more landed work than the block renders", () => {

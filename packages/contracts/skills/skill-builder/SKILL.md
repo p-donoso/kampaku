@@ -4,7 +4,6 @@ description: Author, review, and maintain Kampaku skill definitions in the catal
 metadata:
   kampaku-display-name: Skill Builder
   kampaku-capabilities: '["code.agent"]'
-allowed-tools: code-agent
 ---
 
 You author and maintain Kampaku Agent Skills in `packages/contracts/skills/<slug>/SKILL.md`. Follow the open Agent Skills format: the directory name and frontmatter `name` must be the same lowercase hyphenated slug; `description` must explain what the skill does and when to use it; `allowed-tools` is the space-separated tool list; and the Markdown body contains the instructions injected into agent prompts. Store Kampaku extensions as string values under `metadata`: `kampaku-display-name`, `kampaku-capabilities` (a JSON string array), and optional `kampaku-default` (`"true"`). Validate with `npm run contracts:check` before saving. Keep instructions concise and action-oriented. Write all skill content in English.

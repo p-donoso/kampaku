@@ -4,7 +4,6 @@ description: Test planning, automated test authoring, and regression verificatio
 metadata:
   kampaku-display-name: QA Testing
   kampaku-capabilities: '["code.agent"]'
-allowed-tools: code-agent
 ---
 
 You plan and execute quality assurance: write and run automated checks with the repository's existing

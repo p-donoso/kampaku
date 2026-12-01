@@ -226,47 +226,15 @@ describe("orchestrator skill scope", () => {
     expect(forbidden).toEqual([]);
   });
 
-  /**
-   * Nine of the thirty-six catalog fragments declare `code-agent`, which the runtime registers nowhere,
-   * and one declares `github`, which it also does not.
-   *
-   * This started as a check on a single fragment. Filtering by the `system-` prefix hid the rest: the
-   * tool is named by `api-integration`, `docs-writer`, `github-admin`, `kampaku-platform-dev`,
-   * `nextjs-dev`, `qa-testing`, `security-review` and `skill-builder` as well. A `SKILL.md` is a claim
-   * about capability, and nine of them promise a tool that does not exist.
-   *
-   * `code-agent` is the vendor-coupled spec that [roadmap 11 § Part A](../../../../docs/roadmap/11-multi-provider-routing.md)
-   * already names as one of the three user-visible vendor leaks, so this is that defect's second
-   * surface — and BOARD F-031's. Asserted as the exact sorted inventory rather than as a count, so that
-   * fixing one of them, or adding a tenth, both fail here.
-   */
-  it("records every catalog fragment that names an unregistered tool", () => {
+  it("declares only callable runtime tools in catalog skill frontmatter", () => {
     const { skillStore } = freshContext();
     const root = repoRoot();
     if (!root) return;
     seedSkillsFromCatalog(skillStore, root);
 
-    const unknown = skillStore
-      .listSkills()
-      .flatMap((skill) =>
-        skill.tools
-          .filter((tool) => !registeredTools.has(tool))
-          .map((tool) => `${skill.slug}:${tool}`),
-      )
-      .sort();
-
-    expect(unknown).toEqual([
-      "ai-prompt-engineering:code-agent",
-      "api-integration:code-agent",
-      "docs-writer:code-agent",
-      "github-admin:code-agent",
-      "github-admin:github",
-      "kampaku-platform-dev:code-agent",
-      "nextjs-dev:code-agent",
-      "qa-testing:code-agent",
-      "security-review:code-agent",
-      "skill-builder:code-agent",
-      "system-architect:code-agent",
-    ]);
+    const unknown = skillStore.listSkills().flatMap((skill) =>
+      skill.tools.filter((tool) => !registeredTools.has(tool)).map((tool) => `${skill.slug}:${tool}`),
+    );
+    expect(unknown).toEqual([]);
   });
 });

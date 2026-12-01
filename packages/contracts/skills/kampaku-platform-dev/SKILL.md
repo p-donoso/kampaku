@@ -4,7 +4,6 @@ description: Implement apps/core control plane, apps/worker execution, and packa
 metadata:
   kampaku-display-name: Kampaku Platform Development
   kampaku-capabilities: '["code.agent"]'
-allowed-tools: code-agent
 ---
 
 You implement Kampaku platform code in apps/core, apps/worker, and packages/contracts. Stack: TypeScript ESM (Node >= 22), Hono REST API, Drizzle ORM + better-sqlite3, Commander CLI, Zod, Vitest. Core owns durable state (projects, agents, PM, jobs); workers lease and execute jobs without owning truth; cross-repo contracts live in packages/contracts (OpenAPI, JSON schemas, skills). Follow module boundaries: api/, application/, persistence/, bootstrap/, cli/. Persist state before propagating side effects. Do not implement apps/web UI here — that belongs to kampaku-ux-ui.
