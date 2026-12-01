@@ -301,6 +301,39 @@ describe("auditTurnClaims — a command's result is a claim like any other", () 
     expect(audit(reply, ["execute_work_item"]).filter((f) => f.kind === "command_result")).toEqual([]);
   });
 
+  it("corrects an absence claim when the named job records check results", () => {
+    const findings = auditTurnClaims({
+      reply: "Job `02d49f46` produced no check output, so no test evidence exists.",
+      before: snapshot(),
+      after: snapshot(),
+      toolsUsed: [],
+      jobsWithChecks: [
+        { jobId: "02d49f46-0cf4-4b8b-8d50-0df38d9b2f11", checks: { test: true, lint: true } },
+        { jobId: "c28c4162-5a70-46af-936a-e0d3fa4fd221", checks: { build: true } },
+      ],
+    });
+
+    const finding = findings.find((item) => item.kind === "job_result");
+    expect(finding?.claim).toContain("02d49f46");
+    expect(finding?.evidence).toContain("test=passed, lint=passed");
+    expect(findings.filter((item) => item.kind === "job_result")).toHaveLength(1);
+    expect(renderClaimLimit(findings)).toContain("durable job record contradicts");
+  });
+
+  it("does not use a different job's checks to contradict an absence claim", () => {
+    const findings = auditTurnClaims({
+      reply: "Job `02d49f46` produced no check output.",
+      before: snapshot(),
+      after: snapshot(),
+      toolsUsed: [],
+      jobsWithChecks: [
+        { jobId: "c28c4162-5a70-46af-936a-e0d3fa4fd221", checks: { build: true } },
+      ],
+    });
+
+    expect(findings.filter((item) => item.kind === "job_result")).toEqual([]);
+  });
+
   it("renders the limit the operator has to read, and nothing when there is none", () => {
     const findings = audit("2. `git status` → **clean**");
     const limit = renderClaimLimit(findings);

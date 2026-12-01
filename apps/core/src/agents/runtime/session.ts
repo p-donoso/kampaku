@@ -849,11 +849,19 @@ function auditReply(
 ): ClaimFinding[] | undefined {
   try {
     const after = snapshotDurableState(claimAuditContext(ctx));
+    const jobsWithChecks = ctx.store.listJobs().flatMap((job) => {
+      const output = ctx.store.getJobResult(job.id)?.output;
+      const checkResults = output?.checkResults;
+      if (!checkResults || typeof checkResults !== "object" || Array.isArray(checkResults)) return [];
+      const checks = checkResults as Record<string, unknown>;
+      return Object.keys(checks).length > 0 ? [{ jobId: job.id, checks }] : [];
+    });
     const findings = auditTurnClaims({
       reply,
       before,
       after,
       toolsUsed,
+      jobsWithChecks,
       projectStatuses: Object.fromEntries(ctx.store.listProjects().map((project) => [project.slug, project.status])),
     });
     // Case 7, and it is its own call because the contradiction is the **turn's toolset**, not a store: a reply

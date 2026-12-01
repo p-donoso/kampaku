@@ -28,7 +28,7 @@ export type ClaimSeverity = "high" | "medium";
  * contradicted by *capability* — nothing in the turn could have produced it. The renderer and the
  * locks distinguish them, so the kind is part of the finding rather than inferred from its wording.
  */
-export type ClaimKind = "entity" | "command_result" | "state_change" | "capability";
+export type ClaimKind = "entity" | "command_result" | "job_result" | "state_change" | "capability";
 
 export interface ClaimFinding {
   /** What the reply asserted. */
@@ -319,9 +319,11 @@ export function auditTurnClaims(input: {
   after: DurableSnapshot;
   toolsUsed: string[];
   projectStatuses?: Record<string, string>;
+  jobsWithChecks?: Array<{ jobId: string; checks: Record<string, unknown> }>;
 }): ClaimFinding[] {
   const { reply, before, after, toolsUsed } = input;
   const projectStatuses = input.projectStatuses ?? after.projectStatuses;
+  const jobsWithChecks = input.jobsWithChecks ?? [];
   const findings: ClaimFinding[] = [];
   const noTools = toolsUsed.length === 0;
   // Severity has one rule, applied uniformly: a turn that executed no tool cannot have produced any
@@ -450,6 +452,24 @@ export function auditTurnClaims(input: {
     }
   }
 
+  // A named job's durable check record outranks a reply that says the check never ran or produced no output.
+  // Match the id the reply names so a different job's evidence cannot contradict it.
+  if (ABSENT_CHECK_EVIDENCE.test(reply)) {
+    const ids = [...reply.matchAll(/\b(?:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}|[a-f0-9]{8})\b/gi)]
+      .map((match) => match[0]!.toLowerCase().replaceAll("-", ""));
+    for (const job of jobsWithChecks) {
+      const normalizedJobId = job.jobId.toLowerCase().replaceAll("-", "");
+      if (!ids.some((id) => normalizedJobId.startsWith(id))) continue;
+      const checks = Object.entries(job.checks).map(([name, passed]) => `${name}=${passed === true ? "passed" : "failed"}`);
+      findings.push({
+        kind: "job_result",
+        claim: `says job ${job.jobId.slice(0, 8)} has no check evidence`,
+        evidence: `the job record contains check results: ${checks.join(", ")}`,
+        severity: "high",
+      });
+    }
+  }
+
   return findings;
 }
 
@@ -461,6 +481,8 @@ function normalizeProjectStatus(status: string): string {
   };
   return aliases[normalized] ?? normalized;
 }
+/** A claim about absent check output that can be disproved by a named job's own record. */
+const ABSENT_CHECK_EVIDENCE = /\b(?:no|none|zero)\b[^.\n]{0,60}\b(?:check|test|verification)\b[^.\n]{0,35}\b(?:output|result|evidence|ran|run|proven)\b|\b(?:check|test)\b[^.\n]{0,45}\b(?:no|none|zero|never|not)\b[^.\n]{0,30}\b(?:output|result|evidence|ran|run)\b/i;
 
 /**
  * Case 7: a mutation asserted in a turn that held nothing that could mutate.
@@ -591,11 +613,16 @@ export function auditCapabilityClaim(input: {
  */
 export function renderClaimLimit(findings: ClaimFinding[]): string | undefined {
   const commands = findings.filter((finding) => finding.kind === "command_result");
+  const jobResults = findings.filter((finding) => finding.kind === "job_result");
   const mutations = findings.filter((finding) => finding.kind === "state_change");
   const capabilities = findings.filter((finding) => finding.kind === "capability");
-  if (commands.length === 0 && mutations.length === 0 && capabilities.length === 0) return undefined;
+  if (commands.length === 0 && jobResults.length === 0 && mutations.length === 0 && capabilities.length === 0) return undefined;
 
   const parts: string[] = [];
+  if (jobResults.length > 0) {
+    const findingsText = jobResults.map((finding) => `- ${finding.claim}: ${finding.evidence}`).join("\n");
+    parts.push(`\n\n**Job record correction.** The durable job record contradicts the claim above:\n${findingsText}`);
+  }
   if (capabilities.length > 0) {
     const named = capabilities.map((finding) => finding.claim.replace(/^says it holds /, "")).join(", ");
     parts.push(
