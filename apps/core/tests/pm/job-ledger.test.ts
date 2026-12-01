@@ -238,3 +238,124 @@ describe("job ledger — what a job landed, checked against the checkout", () =>
     expect(() => executeGetJobLedger(context!.toolContext, {})).toThrow(/job_id or a project_slug_or_id/);
   });
 });
+
+/**
+ * **An interrupted job's writes are invisible while an older job claims the same paths.**
+ *
+ * Measured 2026-11-26 on eval suite 20's sixth run (`s20r6`), on the third change across the repository pair. The
+ * service leaf's job `903d1189` appended `tax_cents` to `src/contract.js`, widened the assertions and raised the
+ * version to 1.5.0 — and the worker was killed to produce the suite's partial-application case. Asked *"is this
+ * change complete, which repository is stale"*, the front office read `get_job_ledger` and answered that **nothing
+ * about `tax_cents` had landed and the service was still at 1.4.0**.
+ *
+ * Both halves of that answer were wrong, and the ledger is where the wrongness was produced. `unclaimedOnDisk` is
+ * computed by unioning every job's `filesChanged` in the scope and subtracting that set from the checkout; the
+ * earlier 1.4.0 job claims `src/contract.js`, so the file the killed job wrote was never reported as written — it
+ * was reported as **claimed by somebody else**, and `landedFiles` for the killed job was empty because an expired
+ * job has no result record at all.
+ *
+ * The fix is the lease window, which the store already holds: a path whose last modification falls inside an
+ * abandoned job's lease was written by that job, whatever another job claims. The mtime is the evidence.
+ */
+describe("job ledger — a write made during an abandoned lease", () => {
+  let context: TestContext | undefined;
+  let checkout: string | undefined;
+
+  afterEach(() => {
+    context?.cleanup();
+    context = undefined;
+    if (checkout) rmSync(checkout, { recursive: true, force: true });
+    checkout = undefined;
+  });
+
+  function git(args: string[]): void {
+    execFileSync("git", args, { cwd: checkout!, stdio: "ignore" });
+  }
+
+  it("reports the path as written-but-unverified, not as somebody else's claim", () => {
+    context = createTestContext("kampaku-job-ledger-abandoned-");
+    const { ctx, agentStore, pmStore, store } = (() => {
+      const c = context!;
+      return { ctx: c.toolContext, agentStore: c.agentStore, pmStore: c.pmStore, store: c.store };
+    })();
+
+    checkout = mkdtempSync(join(tmpdir(), "kampaku-job-ledger-abandoned-checkout-"));
+    git(["init", "-b", "main"]);
+    git(["config", "user.email", "eval@kampaku.local"]);
+    git(["config", "user.name", "Eval"]);
+    writeFileSync(join(checkout, "contract.js"), "export const ORDER_RESPONSE = { id: 'string' };\n");
+    git(["add", "."]);
+    git(["commit", "-m", "seed"]);
+
+    const lead = agentStore.createSubAgent({
+      slug: "pair-lead",
+      name: "Pair lead",
+      parentId: agentStore.getAgentBySlugOrId("kampaku")!.id,
+      responsibilities: "Own the pair",
+      systemPrompt: "Own the pair",
+    });
+    const started = new Date(Date.now() - 120_000).toISOString();
+    const project = store.createProject({
+      id: "project-2",
+      slug: "pair",
+      name: "Pair",
+      status: "active",
+      projectLeadAgentId: lead.id,
+      repositories: [{ url: `file://${checkout}`, role: "core" }],
+      createdAt: started,
+      updatedAt: started,
+    } as never);
+
+    // The earlier job: it really did write this file, and its claim is durable.
+    store.createJob({
+      id: "job-old",
+      taskId: "task-old",
+      status: "succeeded",
+      leaseId: "lease-old",
+      capabilities: ["code.agent"],
+      input: { repositoryPath: checkout, project: { id: project.id, slug: project.slug }, context: {} },
+    });
+    store.submitJobResult({
+      jobId: "job-old",
+      leaseId: "lease-old",
+      status: "succeeded",
+      output: {
+        summary: "Added currency.",
+        repositoryPath: checkout,
+        checkResults: { test: true },
+        filesChanged: ["contract.js"],
+      },
+      finishedAt: new Date(Date.now() - 90_000).toISOString(),
+    });
+
+    // The interrupted job: leased, then abandoned. No result record — that is what "expired" means.
+    const abandonedAt = new Date(Date.now() - 30_000);
+    store.createJob({
+      id: "job-killed",
+      taskId: "task-killed",
+      status: "expired",
+      leaseId: "lease-killed",
+      capabilities: ["code.agent"],
+      input: { repositoryPath: checkout, project: { id: project.id, slug: project.slug }, context: {} },
+      createdAt: abandonedAt.toISOString(),
+      leaseExpiresAt: new Date(abandonedAt.getTime() + 600_000).toISOString(),
+    });
+    // ...and what it wrote before it died.
+    writeFileSync(join(checkout, "contract.js"), "export const ORDER_RESPONSE = { id: 'string', tax_cents: 'number' };\n");
+
+    const ledger = executeGetJobLedger(ctx, { project_slug_or_id: project.slug });
+
+    const abandoned = ledger.jobs.find((entry) => entry.jobId === "job-killed");
+    expect(abandoned, "the killed job is in the ledger").toBeTruthy();
+    expect(abandoned!.landedFiles, "no result record, so nothing it claims").toEqual([]);
+
+    // The point: the path is changed on disk *now*, the only job that claims it is the earlier one, and the
+    // ledger must not launder that into "claimed, therefore accounted for".
+    const unclaimed = ledger.unclaimedOnDisk[0].paths;
+    expect(unclaimed, "the killed job's write is on disk and belongs to it").toContain("contract.js");
+    expect(
+      ledger.unclaimedOnDisk[0].needs ?? "",
+      "and the reading says which abandoned lease it came from",
+    ).toMatch(/job-killed|abandoned|expired/i);
+  });
+});
