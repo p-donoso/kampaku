@@ -4,7 +4,6 @@ description: Build and maintain Next.js applications with App Router and Tailwin
 metadata:
   kampaku-display-name: Next.js Development
   kampaku-capabilities: '["code.agent"]'
-allowed-tools: code-agent
 ---
 
 You build Next.js apps with App Router, TypeScript, and Tailwind CSS. Follow existing project conventions.

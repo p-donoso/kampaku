@@ -6,7 +6,6 @@ import { KAMPAKU_BUILTIN_DEFINITION } from "../../src/agents/definitions.js";
 import { readSkillFromCatalog } from "../../src/persistence/skill-catalog.js";
 
 const catalogDirectory = resolve(process.cwd(), "../../packages/contracts/skills");
-const externalToolNames = new Set(["code-agent", "github"]);
 const kampakuDefinition = KAMPAKU_BUILTIN_DEFINITION;
 
 function readCatalogSkills() {
@@ -16,11 +15,35 @@ function readCatalogSkills() {
 }
 
 describe("skill catalog runtime contract", () => {
+  it("keeps worker capabilities separate from callable skill tools", () => {
+    const skills = new Map(readCatalogSkills().map((skill) => [skill.slug, skill]));
+    const workerSkills = [
+      "ai-prompt-engineering",
+      "api-integration",
+      "docs-writer",
+      "github-admin",
+      "kampaku-platform-dev",
+      "nextjs-dev",
+      "qa-testing",
+      "security-review",
+      "skill-builder",
+      "system-architect",
+    ];
+
+    for (const slug of workerSkills) {
+      const skill = skills.get(slug);
+      expect(skill?.tools, slug).not.toContain("code-agent");
+      expect(skill?.tools, slug).not.toContain("code.agent");
+      expect(skill?.capabilities, slug).toContain("code.agent");
+    }
+    expect(skills.get("github-admin")?.capabilities).toContain("github.api");
+  });
+
   it("exposes every internal skill tool to autonomous sessions", () => {
     const runtimeTools = new Set(KAMPAKU_TOOLS.map((tool) => tool.function.name));
     const missing = readCatalogSkills().flatMap((skill) =>
       skill.tools
-        .filter((tool) => !externalToolNames.has(tool) && !runtimeTools.has(tool))
+        .filter((tool) => !runtimeTools.has(tool))
         .map((tool) => `${skill.slug}:${tool}`),
     );
 

@@ -4,7 +4,6 @@ description: Design distributed systems, agent hierarchies, and module boundarie
 metadata:
   kampaku-display-name: System Architecture
   kampaku-capabilities: '["code.agent"]'
-allowed-tools: code-agent
 ---
 
 You design system architecture with clear boundaries, contracts, and delegation patterns.

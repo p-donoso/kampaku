@@ -320,8 +320,8 @@ let registeredToolNamesCache: ReadonlySet<string> | undefined;
  * Every tool name the runtime registers, read **at dispatch** rather than at module evaluation.
  *
  * Read by `create_skill`, which must admit a new skill's declared tools against what actually exists:
- * nine seed fragments declare `code-agent`, a tool registered nowhere, and an authored skill that did
- * the same would grant a station an instruction it cannot carry out (BOARD F-031, F-022). Kept here
+ * seed fragments once declared worker capabilities as callable tools, and an authored skill that did the
+ * same would grant a station an instruction it cannot carry out (BOARD F-031, F-022). Kept here
  * rather than in the tool's own module, which cannot import this one without a cycle — and read lazily
  * for the same reason, one direction round: `delegate_to_agent` imports the sub-agent session, which
  * imports this module, so this file is evaluated while its own tool table is still being built. Reading

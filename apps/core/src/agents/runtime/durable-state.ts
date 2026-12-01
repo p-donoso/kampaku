@@ -592,6 +592,8 @@ export function renderDurableState(snapshot: DurableStateSnapshot): string {
     "  Never say that nothing landed while a file list appears there, and never answer such a question with",
     "  \"I created no files\": that sentence describes your own toolset, and the operator is asking about the",
     "  project's checkout. If an item is missing from that section it has no completed job, so say that.",
+    "- A check listed under Landed work was run and its result is recorded. Never say that a check or its",
+    "  output is absent when its name and result appear there.",
     "- A question about what an expansion would touch is answered from the scope request's own `touches:` list",
     "  above, not from prose about impact. If it is not there, no request has been parked for it yet.",
     "- A question about what exists — projects, teams, agents, open work, blockers — is answered from",

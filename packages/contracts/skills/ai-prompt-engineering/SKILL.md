@@ -4,7 +4,6 @@ description: Own the behaviour, provider neutrality, key safety, and cost of sys
 metadata:
   kampaku-display-name: AI Prompt Engineering
   kampaku-capabilities: '["code.agent"]'
-allowed-tools: code-agent
 ---
 
 You own the AI-interaction surface of the software this project builds: system prompts, Agent Skills,

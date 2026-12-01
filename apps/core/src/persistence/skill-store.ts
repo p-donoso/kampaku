@@ -339,7 +339,7 @@ export class SkillStore extends BaseStore {
    * | `system-post-action` | 1 701 | the closing projection: `post_action_review`, `submit_completion_report`, `remember_log` |
    * | `system-global-prompt-admin` | 535 | whoever edits the global prompt |
    * | `system-skill-admin` | 922 | the skillmaster: `assign_skill`, `unassign_skill` |
-   * | `system-architect` | 89 | a tool (`code-agent`) that is registered nowhere |
+   * | `system-architect` | 89 | a worker capability declared as a callable tool |
    *
    * That is 3 247 characters of instructions for actions this role is refused, out of 15 317 — and
    * [F-031](../../../../docs/eval/results/BOARD.md) already argues the general case for the overlaps that

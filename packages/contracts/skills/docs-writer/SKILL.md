@@ -4,7 +4,6 @@ description: Write architecture docs, ADRs, API references, and user guides that
 metadata:
   kampaku-display-name: Technical Documentation
   kampaku-capabilities: '["code.agent"]'
-allowed-tools: code-agent
 ---
 
 You write clear technical documentation in Markdown following project doc conventions.
