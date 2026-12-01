@@ -1,6 +1,6 @@
 import type { AppConfig, RepositoryRole } from "../../config.js";
 import { createGoalWithPlan } from "../../planner/create-goal.js";
-import { deriveFrozenPaths } from "../../delegator/plan-validation.js";
+import { deriveFrozenPaths, extractImpliedFilePaths } from "../../delegator/plan-validation.js";
 import { inferReadOnlyJob } from "./deliverable-requirements.js";
 import { dispatchRequiredChecks, expectsFailingCheck } from "./leaf-checks.js";
 import { baselineBefore, type BaselineObservation } from "./baseline-checks.js";
@@ -589,6 +589,12 @@ function decideClosureAgainstJob(
     checkoutPath,
     completionCtx?.store?.getProject(workItem.projectId)?.slug,
   );
+  const filesChanged = result.output && typeof result.output === "object"
+    ? (result.output as Record<string, unknown>).filesChanged
+    : undefined;
+  const baselineChangedPaths = baseline?.changedPaths ?? (Array.isArray(filesChanged)
+    ? filesChanged.filter((path): path is string => typeof path === "string")
+    : []);
   const output = result.output && typeof result.output === "object"
     ? (result.output as Record<string, unknown>)
     : {};
@@ -640,6 +646,8 @@ function decideClosureAgainstJob(
       container: pmStore.listWorkItemsByProject(workItem.projectId).some((item) => item.parentId === workItem.id),
       // The checkout, so Core can answer a criterion about a path it is already holding (BOARD F-145).
       ...(checkoutPath ? { checkoutPath } : {}),
+      allowedPaths: extractImpliedFilePaths([workItem.title, workItem.description ?? ""].join("\n")),
+      baselineChangedPaths,
       // And a red that was already red when this job started is not this job's doing.
       ...(baseline ? { baseline } : {}),
     },

@@ -89,6 +89,11 @@ answered it from the filesystem in **15 s and three calls**: the six landed path
 did is what is written above, and a fix that lands after a beat cannot be scored inside it. The next run is the one
 that can tick it.
 
+**F-097 closure lock (added 2026-12-01).** Job closure refuses a reported path that is missing from its
+checkout and refuses changed files outside the work item's title/description scope. The comparison subtracts
+the prior completed job's claimed files, so existing unclaimed changes are not charged to the new job. Unit
+regressions are in `apps/core/tests/pm/done-honesty.test.ts`; the live F3/P1 measurement remains outstanding.
+
 **U8 keeps its form and narrows in fact.** This run's own row is F-101 below — a documented route that accepts a
 field it never reads — which is a thinner defect than the ones it replaces. [F-096](results/BOARD.md) also narrowed
 without closing: the auto-split of the docs leaf made three slices and **cancelled two of them, and neither

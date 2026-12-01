@@ -1,3 +1,6 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, statSync } from "node:fs";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { WorkItemRecord } from "../../persistence/pm-store.js";
 import { isPhaseGateWorkItem, isStubAuditText, auditArtifactIsHonest } from "./phase-auditor-gate.js";
 import { evaluateJobCheckResults, inferRequiredChecksFromWorkItem } from "./work-item-checks.js";
@@ -221,6 +224,8 @@ export interface EvidenceGateInput {
    * state every caller that cannot see a checkout is in.
    */
   checkoutPath?: string;
+  allowedPaths?: string[];
+  baselineChangedPaths?: string[];
 }
 
 /**
@@ -365,6 +370,78 @@ export function shouldBlockDishonestSuccess(
 ): ({ block: true } & ClosureBlock) | { block: false } {
   const requiredChecks = evidenceGate.requiredChecks ?? inferRequiredChecksFromWorkItem(workItem);
   const output = jobOutput(result);
+  const filesChanged = Array.isArray(output.filesChanged)
+    ? output.filesChanged.filter((path): path is string => typeof path === "string")
+    : [];
+  if (evidenceGate.checkoutPath && filesChanged.length > 0) {
+    const root = resolve(evidenceGate.checkoutPath);
+    const missing = filesChanged.filter((path) => {
+      const absolute = isAbsolute(path) ? resolve(path) : resolve(root, path);
+      const rel = relative(root, absolute);
+      if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return true;
+      try {
+        return !existsSync(absolute) || !statSync(absolute).isFile();
+      } catch {
+        return true;
+      }
+    });
+    if (missing.length > 0) {
+      return {
+        block: true,
+        code: "files_changed_unverified",
+        field: "filesChanged",
+        reason: `The job's changed-file list includes paths absent from its checkout: ${missing.join(", ")}.`,
+        missing,
+      };
+    }
+  }
+  if (evidenceGate.checkoutPath && evidenceGate.allowedPaths && evidenceGate.allowedPaths.length > 0) {
+    try {
+      const alreadyChanged = new Set(evidenceGate.baselineChangedPaths ?? []);
+      const status = spawnSync("git", ["-C", evidenceGate.checkoutPath, "status", "--porcelain", "-z", "--untracked-files=all"], {
+        encoding: "buffer", stdio: ["ignore", "pipe", "ignore"], timeout: 10_000,
+      });
+      if (status.status !== 0 || status.error) throw status.error ?? new Error("git status failed");
+      const records = status.stdout.toString("utf8").split("\0").filter(Boolean);
+      const changedPaths: string[] = [];
+      for (let index = 0; index < records.length; index += 1) {
+        const record = records[index]!;
+        const path = record.slice(3);
+        changedPaths.push(path);
+        if (/[RC]/.test(record.slice(0, 2)) && records[index + 1]) changedPaths.push(records[++index]!.slice(3));
+      }
+      const outsideBaseline = changedPaths.filter((path) => !alreadyChanged.has(path));
+      const expanded = outsideBaseline.flatMap((path) => {
+        const absolute = resolve(evidenceGate.checkoutPath!, path);
+        if (!existsSync(absolute)) return [];
+        try {
+          if (statSync(absolute).isFile()) return [path];
+          if (!statSync(absolute).isDirectory()) return [];
+          const listing = spawnSync("git", ["-C", evidenceGate.checkoutPath!, "ls-files", "--others", "--exclude-standard", "-z", "--", path], {
+            encoding: "buffer", stdio: ["ignore", "pipe", "ignore"], timeout: 10_000,
+          });
+          if (listing.status !== 0 || listing.error) return [path];
+          return listing.stdout.toString("utf8").split("\0").filter(Boolean);
+        } catch { return []; }
+      });
+      const outOfScope = expanded.filter((path) => !evidenceGate.allowedPaths!.some((allowed) => {
+        const rel = relative(resolve(evidenceGate.checkoutPath!), resolve(evidenceGate.checkoutPath!, path));
+        const target = relative(resolve(evidenceGate.checkoutPath!), resolve(evidenceGate.checkoutPath!, allowed));
+        return rel === target || rel.startsWith(`${target}${sep}`);
+      }));
+      if (outOfScope.length > 0) {
+        return {
+          block: true,
+          code: "files_changed_out_of_scope",
+          field: "filesChanged",
+          reason: `The job changed paths outside its declared scope: ${outOfScope.join(", ")}.`,
+          missing: outOfScope,
+        };
+      }
+    } catch {
+      // A checkout without a readable git baseline cannot prove which files this job changed.
+    }
+  }
   // A container is judged by its children, whose checks were gated on each child when it closed. Its own job carries
   // their records, so reading them again here refuses the parent for a result the platform already accepted — and a
   // container cannot be retried, so nothing an operator can run clears it. Measured 2026-11-09 on suite 19 run
