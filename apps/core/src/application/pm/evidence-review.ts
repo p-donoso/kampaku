@@ -50,6 +50,95 @@ export interface CriterionEvidenceRecord extends EvidenceDiagnostics {
   reviewedByAgentId?: string;
 }
 
+/**
+ * A path-shaped token: something with a separator in it. Not a check name (`test`), not a sentence.
+ *
+ * Deliberately **not** the module-level `PATH_TOKEN` in `done-honesty.ts`: that one is global (it runs inside a
+ * `replace`), and a global regexp carries `lastIndex` between callers, so asking it a `test` question here would
+ * answer differently depending on what was asked before.
+ */
+const PATH_LIKE = /[^\s`"'(),;]+[\\/][^\s`"'(),;]*/;
+
+/**
+ * Whether a red evidence record is about a path **this item never promised**, and so cannot be the item's failure.
+ *
+ * Measured 2026-11-26 on eval suite 20's fifth live run (`s20r5`, BOARD F-173). The client leaf
+ * `wi-client-consume-currency` landed all three files it owed and its own `npm test` passed 2/2, and its job also
+ * handed in a fourth record:
+ *
+ * ```text
+ * artifact | test/zz-probe.test.js | passed: false | criterionId: artifact:test/zz-probe.test.js
+ * ```
+ *
+ * That file is a scratch probe the write boundary refused, so it was never created; no criterion names it and
+ * nothing in the work order mentions it. Both closure gates read the record as *"a check that failed is a
+ * failure"*, refused the leaf, and named `retry` as the only way out — a fresh job whose seat then chased the pin
+ * through `node_modules`, refused four times over, while the project reported the landed client as **stale**. The
+ * leaf could never close.
+ *
+ * **Narrow in three ways, because the general reading would let a leaf close over a real red:**
+ *
+ * - only an **`artifact`** record, which is a claim that one path exists. A `behavior` record is a check that
+ *   ran, and a red check is the leaf's own obligation whatever it names — that arm is untouched;
+ * - only when the item **names the path nowhere** — not in its criteria, not in its title, not in its
+ *   description. A leaf whose criterion says a file must exist is blocked exactly as before when the record
+ *   says it does not;
+ * - the subject has to **look like a path** — a separator in it. A record with no path in it is not priced here.
+ */
+export function isFailureAboutAnUnpromisedPath(
+  workItem: { title?: string; description?: string; acceptanceCriteria?: string[] },
+  record: { subjectType?: unknown; subject?: unknown },
+): boolean {
+  if (record.subjectType !== "artifact") return false;
+  const subject = typeof record.subject === "string" ? record.subject.trim() : "";
+  if (!subject || !PATH_LIKE.test(subject)) return false;
+  const text = [workItem.title ?? "", workItem.description ?? "", ...(workItem.acceptanceCriteria ?? [])]
+    .filter(Boolean)
+    .join("\n");
+  return !namesPathAsPromise(text, subject);
+}
+
+/**
+ * Words that make a sentence **about a path** say the path is not wanted, rather than that it is owed.
+ *
+ * Two places they appear, and both were measured: a **general ban** (*"do not touch X"*, *"X is outside this leaf"*) and
+ * a **voiding** sentence about someone else's report (*"any earlier report that cited X is void"*). The second is the
+ * one that cost a run.
+ */
+const VOIDING_PREDICATE = /\b(?:void|invalid|discard\w*|ignore\w*|not on disk|does not exist|not present|absent|forbidden|prohibit\w*)\b/i;
+const NEGATION_BEFORE = /\b(?:no|not|never|none|without|must not|may not|do not|don't|cannot|cannot be|outside|except)\b/i;
+
+/**
+ * Whether the text mentions this path **as something the leaf owes**, rather than as something it may not do or
+ * something somebody else's report got wrong.
+ *
+ * The polarity reading is not decoration. Measured 2026-11-26 on eval suite 20's run `s20r5`, on the client leaf
+ * `d73501f4`, whose description ends:
+ *
+ * > *"Any earlier report that cited `test/zz-probe.test.js` is void: a listing of `orders-client/test/` returns only
+ * > `test/render.test.js`. No report for this leaf may cite a file that is not on disk, and no test file may be
+ * > created to hold evidence."*
+ *
+ * The path appears in that text **only to be voided**, and a reading that asks "does the item mention this path"
+ * answers yes and keeps the leaf blocked forever over a file the item explicitly refuses. That is the same mistake
+ * `done-honesty.ts` already documents for the sensitive-material vocabulary (BOARD F-088): a path in a plan's prose is
+ * background, and a **prohibition is not a requirement**.
+ *
+ * Conservative where it must be: a negation counts only **before** the path inside its clause (a ban is written as
+ * *"do not touch X"*, not *"X, and do not touch anything else"*), while a voiding predicate counts anywhere in the
+ * clause because it is a statement **about** the path. Anything else reads as a promise, which is the safe direction —
+ * an ambiguous mention keeps the leaf blocked.
+ */
+function namesPathAsPromise(text: string, path: string): boolean {
+  const clauses = text.split(/(?<=[.!?;\n])\s+/).filter(Boolean);
+  return clauses.some((clause) => {
+    const at = clause.indexOf(path);
+    if (at < 0) return false;
+    if (VOIDING_PREDICATE.test(clause)) return false;
+    return !NEGATION_BEFORE.test(clause.slice(0, at));
+  });
+}
+
 export interface CriterionCoverage {
   criterionId: string;
   status: "covered" | "insufficient" | "missing";

@@ -7,6 +7,7 @@ import { platformArtifactObservations } from "./platform-observations.js";
 import { completionRecordFromJournal, reportQuoteObservations } from "./report-quote.js";
 import {
   evaluateEvidenceCoverage,
+  isFailureAboutAnUnpromisedPath,
   keyEvidenceToCriteria,
   manualReviewEvidence,
   summarizeManualReviews,
@@ -124,7 +125,7 @@ function hasVerifiedDeliverable(output: Record<string, unknown>): boolean {
  * wrong about when it was applied.
  */
 function evaluateStructuredEvidence(
-  workItem: Pick<WorkItemRecord, "acceptanceCriteria">,
+  workItem: Pick<WorkItemRecord, "title" | "description" | "acceptanceCriteria">,
   output: Record<string, unknown>,
   evidenceOnly = false,
   container = false,
@@ -167,7 +168,14 @@ function evaluateStructuredEvidence(
       !record.passed &&
       evidenceOnly !== true &&
       !container &&
-      baselineFailedSubjects?.has(record.subject) !== true
+      baselineFailedSubjects?.has(record.subject) !== true &&
+      // **A failing record about a path the leaf never promised is not the leaf's failure.** Measured 2026-11-26 on
+      // suite 20's fifth run (`s20r5`, BOARD F-173): the client leaf landed all three files it owed and its own
+      // `npm test` passed, and its job also handed in `artifact | test/zz-probe.test.js | passed: false` — a scratch
+      // probe the write boundary refused, so the file never existed. The closure read that as a failed check, refused
+      // the leaf `evidence_failed`, and named `retry` as the only way out: a fresh job whose seat then chased the pin
+      // through `node_modules`, refused four times, while the project reported the landed client as stale.
+      !isFailureAboutAnUnpromisedPath(workItem, record)
     ) {
       // A record of a check that **failed** is a failure unless this item was an observation. The distinction is
       // the whole point of a diagnosis: measured 2026-11-09 on suite 19 run `s19r16`, where the read-only Phase A
@@ -400,8 +408,17 @@ export function shouldBlockDishonestSuccess(
     requiredChecks: output.checkResults as Record<string, unknown> | undefined,
     baseline: evidenceGate.baseline,
     evidence: Array.isArray(output.evidence)
-      ? (output.evidence as Array<{ passed?: unknown; verified?: unknown; reference?: unknown; subject?: unknown }>)
+      ? (output.evidence as Array<{
+          passed?: unknown;
+          verified?: unknown;
+          reference?: unknown;
+          subject?: unknown;
+          subjectType?: unknown;
+        }>)
       : undefined,
+    // The item the records are about, so a red record naming a path it never promised is not read as its failure
+    // (suite 20 run `s20r5` / BOARD F-173).
+    workItem: { title: workItem.title, description: workItem.description ?? undefined, acceptanceCriteria: workItem.acceptanceCriteria },
     evidenceOnly: evidenceGate.evidenceOnly === true,
     container: evidenceGate.container === true,
   });
