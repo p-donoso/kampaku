@@ -143,9 +143,42 @@ function withoutOtherFilesClauses(text: string): string {
     .join(" ");
 }
 
+/**
+ * A clean-tree claim is about **the tree it names** — and a leaf names its sibling's tree to say it did not touch it.
+ *
+ * *"The completion report confirms no file inside the orders-client checkout was written"* is how a leaf on the
+ * **service** side states the isolation this whole platform rests on. `CLEAN_TREE_PATTERNS` read `no file … written`
+ * and answered *this leaf must leave its tree untouched*, so the leaf that existed to append a field was dispatched
+ * `readOnly: true, requiresDeliverables: false`, landed nothing, and reported success over an untouched checkout —
+ * measured 2026-11-26 on eval suite 20's sixth run (`s20r6`), one run after the same reading was fixed for the
+ * `do not edit any file outside X` phrasing.
+ *
+ * So clauses naming a **checkout that is not this leaf's** are removed before the tree is read. The paths are the
+ * project's own linked checkouts, handed in by the caller that holds them; absent, nothing is filtered and the
+ * reading is exactly what it was — the safe direction, because the failure this prevents is a leaf forbidden to
+ * write the thing it was sent to write.
+ */
+function withoutForeignCheckoutClauses(text: string, foreignCheckouts: readonly string[]): string {
+  if (foreignCheckouts.length === 0) return text;
+  const trimmed = foreignCheckouts.map((path) => path.replace(/\/+$/, "")).filter(Boolean);
+  if (trimmed.length === 0) return text;
+  // A plan names its siblings both ways, and the shorter one is the common one: the real criterion reads *"no file
+  // inside the orders-client checkout was written"*, which carries the directory's name and not its absolute path
+  // (suite 20 run `s20r6`). The basename is what identifies a checkout in a sentence, so both are matched — and the
+  // **own** checkout's basename is not in this list, which is what keeps the reading honest.
+  const names = trimmed.flatMap((path) => {
+    const base = path.split("/").filter(Boolean).at(-1);
+    return base && base !== path ? [path, base] : [path];
+  });
+  return text
+    .split(/(?<=[.!?;,\n])\s/)
+    .filter((clause) => !names.some((name) => clause.includes(name)))
+    .join(" ");
+}
+
 /** Whether the text requires the checkout to be left exactly as it was found. */
-export function requiresCleanCheckout(text: string): boolean {
-  const whole = withoutOtherFilesClauses(text);
+export function requiresCleanCheckout(text: string, foreignCheckouts: readonly string[] = []): boolean {
+  const whole = withoutForeignCheckoutClauses(withoutOtherFilesClauses(text), foreignCheckouts);
   return CLEAN_TREE_PATTERNS.some((pattern) => pattern.test(whole));
 }
 
@@ -181,7 +214,11 @@ const PROOF_VERB_PATTERN =
  * is the control the lock states. Silence stays the safe direction: a sentence with neither reading requires a file,
  * and a leaf nobody phrased well is a plan defect, not an exemption.
  */
-export function isEvidenceOnlyObjective(objective: string, criteria: string[] = []): boolean {
+export function isEvidenceOnlyObjective(
+  objective: string,
+  criteria: string[] = [],
+  foreignCheckouts: readonly string[] = [],
+): boolean {
   if (hasEvidenceOnlyWording(objective)) return true;
   // A ban on writing is not weighed against the verbs the rest of the paragraph names: a leaf told it may not write
   // cannot be required to produce a file, and a description that lists `git status` fields will always name some
@@ -190,7 +227,12 @@ export function isEvidenceOnlyObjective(objective: string, criteria: string[] = 
   // The tree the leaf's own evidence demands, from either half of what it carries. A leaf that must leave
   // `git status --porcelain` empty cannot also owe a file, and the satisfiable side is the tree — a criterion cannot
   // be met by writing something and then deleting it (`requiresCleanCheckout`, suite 19 `s19r25`).
-  if (requiresCleanCheckout(objective) || criteria.some((criterion) => requiresCleanCheckout(criterion))) return true;
+  if (
+    requiresCleanCheckout(objective, foreignCheckouts) ||
+    criteria.some((criterion) => requiresCleanCheckout(criterion, foreignCheckouts))
+  ) {
+    return true;
+  }
   return PROOF_VERB_PATTERN.test(objective) && !asksForAChange(objective);
 }
 
@@ -263,9 +305,13 @@ const PATH_TOKEN_PATTERN =
   /(?:^|[\s`'"])(?:[\w.-]+\/)+[\w.-]+\.(?:js|mjs|cjs|ts|tsx|jsx|py|go|rs|rb|java|kt|cs|php|swift|md|json|ya?ml|toml|ini|cfg|sh|sql|html|css)\b/i;
 
 /** Whether the job must produce files. The deliverables gate's question. */
-export function inferRequiresDeliverables(objective: string, criteria: string[] = []): boolean {
+export function inferRequiresDeliverables(
+  objective: string,
+  criteria: string[] = [],
+  foreignCheckouts: readonly string[] = [],
+): boolean {
   if (publishesKnowledgeOnly(objective, criteria)) return false;
-  return !isEvidenceOnlyObjective(objective, criteria);
+  return !isEvidenceOnlyObjective(objective, criteria, foreignCheckouts);
 }
 
 /**
@@ -275,7 +321,11 @@ export function inferRequiresDeliverables(objective: string, criteria: string[] 
  * rule is exactly the job that is refused at the write boundary, and a job that may write is failed when it
  * writes nothing.
  */
-export function inferReadOnlyJob(objective: string, criteria: string[] = []): boolean {
+export function inferReadOnlyJob(
+  objective: string,
+  criteria: string[] = [],
+  foreignCheckouts: readonly string[] = [],
+): boolean {
   if (publishesKnowledgeOnly(objective, criteria)) return true;
-  return isEvidenceOnlyObjective(objective, criteria);
+  return isEvidenceOnlyObjective(objective, criteria, foreignCheckouts);
 }

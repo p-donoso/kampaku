@@ -22,6 +22,7 @@ import { runPhaseCompletionHooks } from "./phase-completion-hook.js";
 import { ensurePhaseAuditorAfterLeafDone, phaseGateOwesNoFiles } from "./phase-auditor-gate.js";
 import { formatAcceptanceCriteriaForWorker } from "./acceptance-criteria.js";
 import { shouldBlockDishonestSuccess } from "./done-honesty.js";
+import { foreignCheckoutPaths } from "./plan-repositories.js";
 import {
   buildClosureRefusal,
   recordClosureRefusal,
@@ -643,6 +644,15 @@ function decideClosureAgainstJob(
       evidenceOnly:
         inferReadOnlyJob(
           [workItem.title, workItem.description ?? "", ...(workItem.acceptanceCriteria ?? [])].join("\n"),
+          [],
+          // The project's *other* checkouts: the same reading the dispatch uses, so the isolation claim a leaf makes
+          // about its sibling never turns it into an observation (suite 20 run `s20r6`).
+          foreignCheckoutPaths(
+            completionCtx?.store?.getProject(workItem.projectId),
+            completionCtx?.store?.getProject(workItem.projectId)?.repositories
+              ?.find((repository) => repository.url === workItem.repository)?.url ??
+              completionCtx?.store?.getProject(workItem.projectId)?.repositories?.[0]?.url,
+          ),
         ) ||
         expectsFailingCheck({
           title: workItem.title,

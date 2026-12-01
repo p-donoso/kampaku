@@ -488,6 +488,26 @@ export function foreignFreezeFinding(
   );
 }
 
+/**
+ * The local checkouts of a project **other than the one this leaf works in**.
+ *
+ * A leaf states the isolation this platform rests on by naming its siblings — *"no file inside the orders-client
+ * checkout was written"* — and a reading that asks *"is this tree to be left untouched"* without knowing which tree
+ * is whose answers for the wrong side (`deliverable-requirements.ts`, suite 20 run `s20r6`). The caller that holds
+ * the project record is the one that can say which paths are somebody else's.
+ */
+export function foreignCheckoutPaths(
+  project: { repositories?: RepositoryReference[] } | undefined,
+  ownRepositoryUrl: string | undefined,
+): string[] {
+  const repositories = project?.repositories ?? [];
+  const own = ownRepositoryUrl ? resolveRepositoryReference({ repositories } as ProjectRecord, ownRepositoryUrl) : undefined;
+  return repositories
+    .filter((repository) => (own ? repository.url !== own.url : true))
+    .map((repository) => localCheckoutOf(repository))
+    .filter((path): path is string => Boolean(path));
+}
+
 /** The files a checkout holds at its top level, for a caller that wants to price a change. Read, not guessed. */
 export function checkoutTopLevel(checkout: string): string[] {
   try {

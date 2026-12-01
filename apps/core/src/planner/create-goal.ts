@@ -5,6 +5,7 @@ import { planGoal } from "./plan.js";
 import type { ProjectJobContext } from "../application/pm/project-repository.js";
 import { constrainPlanToProject } from "../application/pm/project-repository.js";
 import { inferReadOnlyJob, inferRequiresDeliverables } from "../application/pm/deliverable-requirements.js";
+import { foreignCheckoutPaths } from "../application/pm/plan-repositories.js";
 import { inferPassingCheckScripts, inferRequiredChecksFromObjective } from "../application/pm/work-item-checks.js";
 import { dispatchRequiredChecks, expectsFailingCheck } from "../application/pm/leaf-checks.js";
 import { declarationsOf } from "../delegator/check-validation.js";
@@ -101,11 +102,17 @@ export function resolveJobWritingPolicy(input: {
    */
   criteria?: string[];
   observationOnly?: boolean;
+  /**
+   * The project's **other** checkouts, so a clean-tree claim about one of them is not read as this leaf's ban
+   * (`foreignCheckoutPaths`, suite 20 run `s20r6`). Absent means the reading is unchanged.
+   */
+  foreignCheckouts?: string[];
 }): { readOnly: boolean; requiresDeliverables: boolean } {
   if (input.observationOnly === true) return { readOnly: true, requiresDeliverables: false };
+  const foreign = input.foreignCheckouts ?? [];
   return {
-    readOnly: inferReadOnlyJob(input.prose, input.criteria),
-    requiresDeliverables: inferRequiresDeliverables(input.prose, input.criteria),
+    readOnly: inferReadOnlyJob(input.prose, input.criteria, foreign),
+    requiresDeliverables: inferRequiresDeliverables(input.prose, input.criteria, foreign),
   };
 }
 
@@ -182,6 +189,11 @@ export async function createGoalWithPlan(
     prose: request.leafProse ?? request.objective,
     ...(request.leafCriteria ? { criteria: request.leafCriteria } : {}),
     ...(request.observationOnly === true ? { observationOnly: true } : {}),
+    // Which checkouts are somebody else's, so the leaf's isolation claim about them is not read as its own ban.
+    foreignCheckouts: foreignCheckoutPaths(
+      request.projectContext ? { repositories: request.projectContext.repositories } : undefined,
+      request.projectContext?.repositoryUrl ?? request.repositoryUrl,
+    ),
   });
   const readOnly = writingPolicy.readOnly;
   const requiredChecks = dispatchRequiredChecks(

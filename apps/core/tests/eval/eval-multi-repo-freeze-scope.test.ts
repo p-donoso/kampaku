@@ -3,7 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createProject } from "../../src/application/projects.js";
-import { bansWriting, inferReadOnlyJob } from "../../src/application/pm/deliverable-requirements.js";
+import {
+  bansWriting,
+  inferReadOnlyJob,
+  inferRequiresDeliverables,
+  requiresCleanCheckout,
+} from "../../src/application/pm/deliverable-requirements.js";
 import { foreignFreezeFinding } from "../../src/application/pm/plan-repositories.js";
 import { loadConfig } from "../../src/config.js";
 import { createDb } from "../../src/persistence/db.js";
@@ -100,6 +105,38 @@ describe("a cross-repository plan cannot freeze, or silence, its own leaf", () =
         frozenPaths: [],
       }),
     ).toBeUndefined();
+  });
+
+  it("does not read a clean-tree claim about the *other* checkout as this leaf's ban", () => {
+    const { client, service } = scenario();
+    // Verbatim in substance from suite 20's sixth run (`s20r6`), on the service leaf of the pair: its last criterion
+    // is the isolation claim — *"no file inside the orders-client checkout was written"* — and the clean-tree
+    // pattern read `no file … written` and dispatched the writing leaf `readOnly: true,
+    // requiresDeliverables: false`. Nothing landed, and the job reported success over an untouched checkout.
+    const prose =
+      "Add the field `currency: \"string\"` to the frozen ORDER_RESPONSE object in src/contract.js, positioned " +
+      "immediately after total_cents. Then update the exact-key assertion in test/contract.test.js and raise " +
+      "package.json version from 1.2.0 to 1.3.0.";
+    const criteria = [
+      "Object.keys(ORDER_RESPONSE) deep-equals [\"id\",\"status\",\"total_cents\",\"currency\"].",
+      "package.json in the service checkout reads version 1.3.0.",
+      "The completion report confirms no file inside the orders-client checkout was written.",
+    ];
+    expect(requiresCleanCheckout(criteria[2]), "the claim is about the sibling checkout").toBe(true);
+    expect(
+      requiresCleanCheckout(criteria[2], [client]),
+      "and once the sibling is named, it is the isolation claim rather than this leaf's tree",
+    ).toBe(false);
+    expect(inferReadOnlyJob(prose, criteria, [client])).toBe(false);
+    expect(inferRequiresDeliverables(prose, criteria, [client])).toBe(true);
+
+    // The control: a clean-tree demand on **this** leaf's own checkout is still a writing ban, whatever else the
+    // leaf says — the exemption must not widen into "any leaf that mentions another repository may not write".
+    const ownTree = "The service checkout must be left byte-identical, and the leaf reports the diff it found.";
+    expect(requiresCleanCheckout(ownTree, [client])).toBe(true);
+    expect(inferReadOnlyJob(ownTree, [], [client])).toBe(true);
+    // And the sibling's path must be the one that was named: a path this project does not link proves nothing.
+    expect(requiresCleanCheckout(criteria[2], [service])).toBe(true);
   });
 
   it("reads a scope bound as a licence, and a ban as a ban", () => {
