@@ -31,6 +31,7 @@ import {
   contractDecisionRefusal,
   crossRepositoryLeafFinding,
   describePlanRepositories,
+  foreignFreezeFinding,
   describeRepositoryTopology,
   resolveRepositoryReference,
   type PlanRepositoryUsage,
@@ -461,13 +462,22 @@ export async function planAndDelegate(
   // after the plan had been approved and both real leaves had landed (BOARD F-171).
   const crossRepositoryFindings = planProject
     ? preparedPlan.work_items.flatMap((item) => {
-        const finding = crossRepositoryLeafFinding(planProject, {
+        const crossRepository = crossRepositoryLeafFinding(planProject, {
           id: item.title,
           title: item.title,
           ...(item.repository ? { repository: item.repository } : {}),
           criteria: item.acceptance_criteria ?? [],
         });
-        return finding ? [finding] : [];
+        // **And the other half of the same boundary: a freeze that belongs to the other side.** A plan for a change
+        // across two repositories writes each side's scoping sentence into one document, and the planner gave the
+        // service leaf the client's file list — which the job's write boundary enforces as "do not write the files
+        // you were sent to write". Measured 2026-11-26 on `s20r3`, job `5f5467a9` (suite 20, BOARD F-172).
+        const foreignFreeze = foreignFreezeFinding(planProject, {
+          title: item.title,
+          ...(item.repository ? { repository: item.repository } : {}),
+          frozenPaths: item.frozen_paths ?? [],
+        });
+        return [crossRepository, foreignFreeze].filter((finding): finding is string => Boolean(finding));
       })
     : [];
   const contractRefusal = planProject

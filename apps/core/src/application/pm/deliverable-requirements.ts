@@ -60,9 +60,30 @@ const EVIDENCE_ONLY_PATTERN =
 const WRITING_BAN_PATTERN =
   /\b(?:(?:do not|don't|does not|must not|never|no)\s+(?:(?:edit|create|delete|write|modify|change|touch)\b[\s,]*(?:or\s+|and\s+)?){1,4}(?:anything|any\s+(?:file|files|source|code|path|paths|content)|the\s+(?:checkout|repository|repo|working\s+tree)|a\s+file\b)|(?:edit|create|delete|write|modify|change|touch|add|remove)\s+no\s+(?:files?|paths?|changes?|edits?|director(?:y|ies))\b|writ(?:e|es|ing|ten)\s+nothing\b|nothing\s+(?:is|was|gets)\s+(?:written|changed|edited)|no\s+(?:\w+\s+){0,4}(?:file|files|source|code|path|paths)\s+(?:\w+\s+){0,4}(?:may|must|should|is|are|will|can)\s+be\s+(?:changed|edited|written|modified|created|deleted|touched))/i;
 
+/**
+ * A writing ban **scoped to the files a leaf may change** — which is the licence for those files, not a ban.
+ *
+ * *"Do not edit any file outside the two target paths"* is how a plan says *change these two files and nothing
+ * else*, and `WRITING_BAN_PATTERN` read the first five words and made the leaf read-only. Measured 2026-11-26 on
+ * eval suite 20's third live run (`s20r3`): the leaf whose entire purpose was to append `currency` to the service's
+ * contract was dispatched `readOnly: true, requiresDeliverables: false`, and its job answered honestly that the
+ * edit could not be made. The plan had named the field, the files, the order of the keys and the check — and then
+ * forbade the job to write.
+ *
+ * **Only while the leaf also asks for a change elsewhere in its text.** A bare *"may not write anywhere outside
+ * `docs/report.md`"* on a leaf that asks for nothing is a ban with a bound, and reading it as a licence would let
+ * a leaf write a file nobody asked it to write.
+ */
+const SCOPED_WRITING_BAN =
+  /\b(?:do not|don't|does not|must not|never|no)\s+(?:(?:edit|create|delete|write|modify|change|touch)\b[\s,]*(?:or\s+|and\s+)?){1,4}(?:anything|any\s+(?:file|files|source|code|path|paths|content)|a\s+file)\s+(?:outside|beyond|other than|except)\b/i;
+
 /** Whether the text bans this leaf from writing at all. */
 export function bansWriting(text: string): boolean {
-  return WRITING_BAN_PATTERN.test(text);
+  if (!WRITING_BAN_PATTERN.test(text)) return false;
+  // The ban is lifted only by a scope bound **and** a request: the two together are a licence.
+  if (!SCOPED_WRITING_BAN.test(text)) return true;
+  // The bound is read out before the verbs are looked for, so the licence it grants is not itself read as a ban.
+  return !asksForAChange(text.replace(SCOPED_WRITING_BAN, " "));
 }
 
 /**
