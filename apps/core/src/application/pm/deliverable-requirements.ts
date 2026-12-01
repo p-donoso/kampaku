@@ -176,9 +176,34 @@ function withoutForeignCheckoutClauses(text: string, foreignCheckouts: readonly 
     .join(" ");
 }
 
+/**
+ * *"No file was added"* beside a list of the files to **modify** is the second half of a scope.
+ *
+ * > *"Exactly these three paths are modified: src/contract.js, package.json, test/contract.test.js; the completion
+ * > report states that no file was added and no check command was added."*
+ *
+ * That is one sentence doing one job — bound the change — and `CLEAN_TREE_PATTERNS` read the second clause as the
+ * opposite of the first: leave the tree untouched. Measured 2026-11-26 on eval suite 20's seventh run (`s20r7`), where
+ * it dispatched the service leaf `readOnly: true, requiresDeliverables: false`; three jobs then reported *"this job
+ * is read-only, so no edits were made"*, the contract stayed at 1.2.0, and the pair stalled on a sentence that exists
+ * to license the edit.
+ *
+ * Only the *added/created* phrasing, and only when the text names a path it wants changed. A leaf told its tree must
+ * be byte-identical, or that `git status` must come out empty, keeps the ban it was given (suite 19 `s19r25`).
+ */
+const NOTHING_ADDED_PATTERN = /\bno\s+(?:files?|paths?|entries)\b[^.\n]{0,40}\b(?:added|created)\b/i;
+const PATH_NAMED_PATTERN = /\b[\w.-]+\/[\w./-]*[\w]\b/;
+
 /** Whether the text requires the checkout to be left exactly as it was found. */
 export function requiresCleanCheckout(text: string, foreignCheckouts: readonly string[] = []): boolean {
-  const whole = withoutForeignCheckoutClauses(withoutOtherFilesClauses(text), foreignCheckouts);
+  let whole = withoutForeignCheckoutClauses(withoutOtherFilesClauses(text), foreignCheckouts);
+  // The scope reading: a request to change named paths, plus a claim that nothing was *added*.
+  if (NOTHING_ADDED_PATTERN.test(whole) && PATH_NAMED_PATTERN.test(whole) && asksForAChange(whole)) {
+    whole = whole
+      .split(/(?<=[.!?;,\n])\s/)
+      .filter((clause) => !NOTHING_ADDED_PATTERN.test(clause))
+      .join(" ");
+  }
   return CLEAN_TREE_PATTERNS.some((pattern) => pattern.test(whole));
 }
 
