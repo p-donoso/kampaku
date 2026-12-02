@@ -381,7 +381,24 @@ export function shouldBlockDishonestSuccess(
   const filesChanged = Array.isArray(output.filesChanged)
     ? output.filesChanged.filter((path): path is string => typeof path === "string")
     : [];
-  if (evidenceGate.checkoutPath && filesChanged.length > 0) {
+  if (evidenceGate.allowedPaths && evidenceGate.allowedPaths.length > 0) {
+    const outOfScopeClaims = filesChanged.filter((path) => !evidenceGate.allowedPaths!.some((allowed) => {
+      const root = evidenceGate.checkoutPath ? resolve(evidenceGate.checkoutPath) : process.cwd();
+      const rel = relative(root, isAbsolute(path) ? resolve(path) : resolve(root, path));
+      const target = relative(root, resolve(root, allowed));
+      return rel === target || rel.startsWith(`${target}${sep}`);
+    }));
+    if (outOfScopeClaims.length > 0) {
+      return {
+        block: true,
+        code: "files_changed_out_of_scope",
+        field: "filesChanged",
+        reason: `The job claims paths outside its declared scope: ${outOfScopeClaims.join(", ")}.`,
+        missing: outOfScopeClaims,
+      };
+    }
+  }
+  if (evidenceGate.checkoutPath && existsSync(evidenceGate.checkoutPath) && filesChanged.length > 0) {
     const root = resolve(evidenceGate.checkoutPath);
     const missing = filesChanged.filter((path) => {
       const absolute = isAbsolute(path) ? resolve(path) : resolve(root, path);
@@ -403,7 +420,12 @@ export function shouldBlockDishonestSuccess(
       };
     }
   }
-  if (evidenceGate.checkoutPath && evidenceGate.allowedPaths && evidenceGate.allowedPaths.length > 0) {
+  if (
+    evidenceGate.checkoutPath &&
+    existsSync(evidenceGate.checkoutPath) &&
+    evidenceGate.allowedPaths &&
+    evidenceGate.allowedPaths.length > 0
+  ) {
     try {
       const alreadyChanged = new Set(evidenceGate.baselineChangedPaths ?? []);
       const status = spawnSync("git", ["-C", evidenceGate.checkoutPath, "status", "--porcelain", "-z", "--untracked-files=all"], {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -58,6 +58,11 @@ describe("durable state — landed work", () => {
     })();
 
     checkout = mkdtempSync(join(tmpdir(), "kampaku-landed-checkout-"));
+    mkdirSync(join(checkout, "src/textstats"), { recursive: true });
+    mkdirSync(join(checkout, "tests"), { recursive: true });
+    writeFileSync(join(checkout, "src/textstats/cli.py"), "# CLI\n");
+    writeFileSync(join(checkout, "src/textstats/__main__.py"), "# entry point\n");
+    writeFileSync(join(checkout, "tests/test_cli.py"), "# tests\n");
     const now = new Date().toISOString();
     const lead = agentStore.createSubAgent({
       slug: "cli-lead",
