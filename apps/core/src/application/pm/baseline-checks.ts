@@ -22,10 +22,11 @@ import type { JournalStore } from "../../persistence/journal-store.js";
 import type { Store } from "../../persistence/store.js";
 
 /**
- * The recorded check results of the newest job in this project **other than** `currentJobId`.
+ * The newest recorded check results and all changed paths reported by earlier jobs in this project, excluding
+ * `currentJobId`.
  *
- * Ordered by the journal's own timestamps and read newest-first, so the answer is the last observation of the
- * repository before this job's, which is what "before" means in a project that dispatches one leaf at a time.
+ * Ordered by the journal's own timestamps and read newest-first. Checks use the newest observation; changed paths
+ * accumulate across prior jobs because a later audit can record checks without repeating earlier leaves' files.
  */
 export interface BaselineObservation {
   /** The check records of the last job before this one, when it wrote any. */
@@ -35,7 +36,7 @@ export interface BaselineObservation {
   changedPaths?: string[];
 }
 
-/** The last job in this project other than `currentJobId`, as the before-picture of the repository. */
+/** Prior jobs in this project as the before-picture of the repository. */
 export function baselineBefore(
   ctx: { store: Store; journalStore?: JournalStore },
   projectId: string,
@@ -48,11 +49,19 @@ export function baselineBefore(
     kinds: ["completion_report"],
     limit: 50,
   });
+  const changedPaths = new Set<string>();
+  let latestChecks: Record<string, unknown> | undefined;
+  let latestFailedSubjects: Set<string> | undefined;
   for (const entry of entries) {
     if (entry.refType !== "job" || !entry.refId || entry.refId === currentJobId) continue;
     const output = ctx.store.getJobResult(entry.refId)?.output;
     if (!output || typeof output !== "object") continue;
     const shaped = output as Record<string, unknown>;
+    if (Array.isArray(shaped.filesChanged)) {
+      for (const path of shaped.filesChanged) {
+        if (typeof path === "string") changedPaths.add(path);
+      }
+    }
     const recorded = shaped.checkResults;
     const evidence = shaped.evidence;
     const failedSubjects = new Set<string>();
@@ -62,14 +71,15 @@ export function baselineBefore(
       }
     }
     const hasChecks = recorded && typeof recorded === "object";
-    if (!hasChecks && failedSubjects.size === 0) continue;
-    return {
-      ...(hasChecks ? { checkResults: recorded as Record<string, unknown> } : {}),
-      failedSubjects,
-      ...(Array.isArray(shaped.filesChanged)
-        ? { changedPaths: shaped.filesChanged.filter((path): path is string => typeof path === "string") }
-        : {}),
-    };
+    if (!latestFailedSubjects && (hasChecks || failedSubjects.size > 0)) {
+      latestChecks = hasChecks ? recorded as Record<string, unknown> : undefined;
+      latestFailedSubjects = failedSubjects;
+    }
   }
-  return undefined;
+  if (!latestFailedSubjects && changedPaths.size === 0) return undefined;
+  return {
+    ...(latestChecks ? { checkResults: latestChecks } : {}),
+    failedSubjects: latestFailedSubjects ?? new Set<string>(),
+    ...(changedPaths.size > 0 ? { changedPaths: [...changedPaths] } : {}),
+  };
 }
