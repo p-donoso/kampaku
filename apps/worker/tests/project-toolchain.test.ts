@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -161,6 +161,26 @@ describe("project toolchain discovery", () => {
 });
 
 describe("run_check resolves to the project's own command", () => {
+  it("does not leave Python bytecode in a checkout when its declared check imports a module", async () => {
+    const root = checkout();
+    try {
+      mkdirSync(join(root, "sample"));
+      writeFileSync(join(root, "pyproject.toml"), '[project]\nname = "sample"\n');
+      writeFileSync(join(root, "sample", "__init__.py"), "VALUE = 1\n");
+      writeFileSync(join(root, "Makefile"), "check:\n\tpython3 -c \"import sample\"\n");
+
+      const result = JSON.parse(await executeCodingTool("run_check", { script: "test" }, root)) as {
+        ok: boolean;
+        command: string;
+      };
+
+      expect(result).toMatchObject({ ok: true, command: "make check" });
+      expect(existsSync(join(root, "sample", "__pycache__"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("runs a Python project's pytest through the toolchain-neutral check name", async () => {
     const root = checkout();
     try {
