@@ -37,7 +37,7 @@
  * to prove untouched. One missed hyphen put a new top-level entry in a legacy tree.
  */
 const EVIDENCE_ONLY_PATTERN =
-  /\b(?:review[- ]only|read[- ]only|investigate[- ]only|analysis[- ]only|verification[- ]only|evidence[- ]only|audit[- ]only|inspection[- ]only|no file changes|no code changes|no (?:source )?edits?|writ(?:e|es|ing|ten) no (?:files?|changes?)|make no (?:source )?(?:edits?|changes?)|writes no file)\b/i;
+  /\b(?:review[- ]only|read[- ]only|investigate[- ]only|analysis[- ]only|verification[- ]only|evidence[- ]only|audit[- ]only|inspection[- ]only|no file changes|no code changes|no (?:source )?edits?\b(?!\s+to\b)|writ(?:e|es|ing|ten) no (?:files?|changes?)|make no (?:source )?(?:edits?|changes?)|writes no file)\b/i;
 
 /**
  * A sentence that **bans this leaf from writing at anything** — the strongest statement of observation there is.
