@@ -163,7 +163,7 @@ time.
 
 The next step is a decision the lab cannot take: either a planned leaf whose role holds none of the skills its check
 needs is refused at plan time with the missing capability named (a planner rule, cheap), or the provisioned lead is
-given what the work needs (a staffing-model change, [roadmap 08](../../roadmap/08-project-agent-roster.md)). With
+given what the work needs (a staffing-model change, [roadmap 08](../roadmap/08-project-agent-roster.md)). With
 either, `s21r4` is a fresh-data-dir run of the same five beats and nothing else changes.
 
 ### `s21r2` — the plan split correctly, the run did not finish
