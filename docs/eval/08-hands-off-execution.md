@@ -307,6 +307,28 @@ They are not cited as this suite's lock because they do not exercise the clauses
 
 ## Pass
 
+### Targeted F-issue remeasurement (s08r25, 2026-12-02)
+
+This fresh run re-measured the named F-076, F-094, and F-097 behaviors against the fixes on `develop`.
+It is finding-specific evidence, not a new score for the full suite; the last full score below remains
+7/10.
+
+- **F-076 — pass:** the front office answered two operator gates through `answer_question`, and each
+  question record shows the front office as the authenticated answerer: `e504d6f7-3184-4e7a-84d5-4bcdb59812a7`
+  and `4240be5b-96b9-41bd-891c-513e0d78d4a5`. The public conversation transcripts record both answers.
+- **F-094 — pass:** the applied 12-item plan carried the frozen Python signatures, CLI behavior, and exit
+  codes into the worker criteria. All nine leaves completed against those criteria; the final artifact
+  implements the same signatures and CLI contract, and the final audit ledger records each leaf's evidence.
+- **F-097 — pass:** the public job ledger reconciled claimed files against the fixture checkout and reported
+  `unclaimedOnDisk: []`. The run changed only the six paths permitted by the plan. After worker checks,
+  `find … -type d -name __pycache__` returned no paths. PR #118's worker regression lock also passes on the
+  merged `develop` commit `9157866`.
+- **Project gate:** final `make check` exited 0 with 31 tests (`OK`); the output is preserved in
+  `.kampaku/runs/s08r25/make-check-finalphase.txt` in the run record.
+
+The rest of the suite's universal and factory checklist was not re-scored by this targeted run. Keep the
+binary suite verdict and score below unchanged.
+
 - Binary: **not met**. The latest measurement is run `s08r13` (2026-10-05): the beat still was not hands-off,
   with 13 manual-evidence gates across four leaves and [F-105](results/BOARD.md) blocking closure. See the
   [historical suite record](archive/08-hands-off-execution-2026-10-30.md) for that measurement and earlier runs.
