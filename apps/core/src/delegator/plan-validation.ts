@@ -134,7 +134,8 @@ export interface PlanValidationIssue {
     | "undefined_requirement_reference"
     | "dangling_parent_ref"
     | "invalid_dependency_graph"
-    | "criterion_depends_on_later_leaf";
+    | "criterion_depends_on_later_leaf"
+    | "missing_coherence_dependency";
   message: string;
   title?: string;
 }
@@ -514,6 +515,35 @@ function plannedLeavesInExecutionOrder(items: PlannedWorkItem[]): PlannedWorkIte
   return ordered;
 }
 
+function coherenceLeafEdges(strategy: string | undefined): Array<{ before: number; after: number }> {
+  if (!strategy) return [];
+  const edges = new Map<string, { before: number; after: number }>();
+  const clauses = strategy.split(/[,;.]\s*(?=(?:and\s+)?leaf(?:ves)?\s+\d)/i);
+  const leafGroup = /\bleaf(?:ves)?\s+((?:\d+)(?:\s*(?:,|and|&)\s*\d+)*)/gi;
+  for (const clause of clauses) {
+    const groups = [...clause.matchAll(leafGroup)].map((match) => ({
+      index: match.index ?? 0,
+      end: (match.index ?? 0) + match[0].length,
+      ordinals: [...(match[1] ?? "").matchAll(/\d+/g)].map((ordinal) => Number(ordinal[0])),
+    }));
+    for (let index = 0; index + 1 < groups.length; index += 1) {
+      const current = groups[index]!;
+      const next = groups[index + 1]!;
+      const relation = clause.slice(current.end, next.index);
+      const direction = /\bbefore\b/i.test(relation) ? "before" : /\bafter\b/i.test(relation) ? "after" : undefined;
+      if (!direction) continue;
+      for (const left of current.ordinals) {
+        for (const right of next.ordinals) {
+          const edge = direction === "before" ? { before: left, after: right } : { before: right, after: left };
+          if (edge.before === edge.after) continue;
+          edges.set(`${edge.before}:${edge.after}`, edge);
+        }
+      }
+    }
+  }
+  return [...edges.values()];
+}
+
 export function plannedPhaseContainers(items: PlannedWorkItem[]): PlannedWorkItem[] {
   const roots = items.filter((item) => !item.parent_ref);
   const withChildren = roots.filter((item) => isContainerPlannedItem(item, items));
@@ -670,11 +700,32 @@ export function validatePlan(
   };
   for (const key of itemByTitle.keys()) visitDependencies(key, []);
 
+  // The coherence statement is part of the plan contract. If it names a numbered leaf order, every asserted
+  // edge must also exist in the graph the apply path stores; otherwise the operator gets prose ordering only
+  // (BOARD F-072).
+  const executionLeaves = plannedLeavesInExecutionOrder(items);
+  for (const edge of coherenceLeafEdges(plan.coherence_strategy)) {
+    const source = executionLeaves[edge.before - 1];
+    const dependent = executionLeaves[edge.after - 1];
+    if (!source || !dependent) continue;
+    const hasEdge = (dependent.depends_on ?? []).some(
+      (dependency) => dependency.trim().toLowerCase() === source.title.toLowerCase(),
+    );
+    if (hasEdge) continue;
+    issues.push({
+      code: "missing_coherence_dependency",
+      title: dependent.title,
+      message:
+        `coherence_strategy says leaf ${edge.before} ("${source.title}") must precede leaf ${edge.after} ` +
+        `("${dependent.title}"), but the plan omits the dependency edge. Add the edge or correct the ` +
+        "coherence strategy before approval.",
+    });
+  }
+
   // Leaves execute in the plan's tree order, and a later leaf cannot run until every earlier leaf is done.
   // A criterion that names an artifact only a later leaf promises therefore cannot be satisfied at closure.
   // Catch the explicit path dependency here so the existing repair pass can move the criterion or its producer
   // before the plan is persisted (BOARD F-079).
-  const executionLeaves = plannedLeavesInExecutionOrder(items);
   const producedPaths = executionLeaves.map((leaf) => new Set(impliedDeliverablePaths({
     title: leaf.title,
     description: leaf.description,

@@ -163,17 +163,17 @@ Detailed measurement and evidence are preserved in the [historical suite record]
 | `apps/web` (33 files) | The surfaces the operator reads | **Green, re-run for run 18** (79 tests) |
 | `apps/core/tests/pm/phase-key-and-plan-hash.test.ts` | Plan preview/approval integrity | Exists; re-run and cite |
 | `apps/core/tests/eval/eval-plan-a-human-can-run-ids.test.ts` | **Authored 2026-10-20 (runs 21–22).** The artifact is readable on the surface that runs it: `projects show` prints every step's id; a refused owner's finding names `kampaku agents create <slug> --parent <lead>`; an item frozen by a project-scoped question names the question and `kampaku questions answer` instead of "nothing accounts for it" | **Green** (3 tests); **verified red with all three fixes reverted** (3 failed) |
-| `apps/core/tests/delegator/plan-validation.test.ts` | Rejects an acceptance criterion whose artifact or documented command depends on a later leaf, and gives the repair pass an actionable ordering fix | Green (F-079 regression lock; live suite 07 measurement outstanding) |
+| `apps/core/tests/delegator/plan-validation.test.ts` | Checks numbered edges in `coherence_strategy` are persisted and criteria do not depend on later artifacts or commands | Green (F-072/F-079 locks; live suite 07 measurement outstanding) |
 
 ## Pass
 
-### Targeted F-079 regression lock (2026-12-02)
+### Targeted F-072 and F-079 regression locks (2026-12-02)
 
-Plan validation rejects a documentation leaf whose acceptance criterion requires executing commands from that
-document when a later CLI leaf produces the executable. The finding names the later producer and directs the
-repair pass to move the criterion, move its producer, or change the plan order. The same validator also catches
-criteria that explicitly name a path produced by a later leaf. The unit lock passes; the suite's fresh live
-remeasurement remains outstanding, so the full suite score below is unchanged.
+Plan validation compares numbered edges asserted by `coherence_strategy` with the plan's `depends_on` graph.
+It also rejects a documentation leaf whose acceptance criterion requires executing commands from that document
+when a later CLI leaf produces the executable, or explicitly names a path produced later. Findings identify the
+missing edge or later producer and give the repair pass an actionable correction. Unit locks pass; a fresh live
+suite 07 remeasurement remains outstanding, so the full suite score below is unchanged.
 
 - Binary: all oracle bullets hold.
 - Score: **10** / 10.

@@ -66,6 +66,38 @@ describe("plan validation", () => {
     expect(ordered.issues.some((issue) => issue.code === "criterion_depends_on_later_leaf")).toBe(false);
   });
 
+  it("requires dependency edges asserted by the plan coherence strategy (F-072)", () => {
+    const longDescription =
+      "Implement the named package component with its declared inputs, outputs, error behavior, and integration notes. Preserve the existing repository structure and provide enough detail for an assigned worker to complete this step without inventing scope or depending on undocumented follow-up work.";
+    const plan: PlannedProject = {
+      coherence_strategy:
+        "Strict dependency order: leaf 1 (summary module) before leaf 2 (CLI entry point), leaf 2 before leaves 3 and 4, and leaf 5 only after leaves 3 and 4.",
+      work_items: [
+        { title: "Summary module", description: longDescription, priority: 0, acceptance_criteria: ["npm test passes"] },
+        { title: "CLI entry point", description: longDescription, priority: 1, depends_on: [], acceptance_criteria: ["npm test passes"] },
+        { title: "CLI unit tests", description: longDescription, priority: 2, depends_on: ["CLI entry point"], acceptance_criteria: ["npm test passes"] },
+        { title: "CLI integration tests", description: longDescription, priority: 3, depends_on: ["CLI entry point"], acceptance_criteria: ["npm test passes"] },
+        { title: "Package verification", description: longDescription, priority: 4, depends_on: ["CLI unit tests", "CLI integration tests"], acceptance_criteria: ["npm test passes"] },
+      ],
+    };
+    const input = { intent: "Implement and verify a CLI package", granularity: "standard" as const, mode: "incremental" as const };
+
+    const missing = validatePlan(plan, input).issues.filter((issue) => issue.code === "missing_coherence_dependency");
+    expect(missing).toHaveLength(1);
+    expect(missing[0]).toMatchObject({
+      title: "CLI entry point",
+      message: expect.stringContaining('leaf 1 ("Summary module")'),
+    });
+
+    const complete = {
+      ...plan,
+      work_items: plan.work_items.map((item) =>
+        item.title === "CLI entry point" ? { ...item, depends_on: ["Summary module"] } : item,
+      ),
+    };
+    expect(validatePlan(complete, input).issues.some((issue) => issue.code === "missing_coherence_dependency")).toBe(false);
+  });
+
   it("rejects dependency edges that deadlock plan containment or form a cycle (F-132)", () => {
     const validate = (work_items: PlannedProject["work_items"]) => validatePlan(
       { work_items },
