@@ -98,8 +98,8 @@ export class QuestionStore extends BaseStore implements EscalationSource {
   /**
    * A decision this asker already has open, if it is asking the same one again.
    *
-   * Only **pending** records are considered: a decision that was answered is closed, and asking it again
-   * later is a new question about a new situation, which is a gate the operator should see.
+   * Only **pending** records are returned here. `findAnsweredDuplicate` handles an identical settled prompt;
+   * a changed situation must be stated as a changed decision so it produces a new signature and a new gate.
    */
   findPendingDuplicate(input: {
     askedByAgentId: string;
@@ -118,6 +118,22 @@ export class QuestionStore extends BaseStore implements EscalationSource {
       // the record-id check in `askEmperor`) but it is a filter, never the key.
       return questionSignature(candidate) === signature;
     });
+  }
+
+  /** An exact settled decision stays closed even when the model invents a fresh question id. */
+  findAnsweredDuplicate(input: {
+    askedByAgentId: string;
+    projectId?: string;
+    question: string;
+  }): AgentQuestionRecord | undefined {
+    const asker = this.agentStore.getAgentBySlugOrId(input.askedByAgentId);
+    if (!asker) return undefined;
+    const signature = questionSignature({ ...input, askedByAgentId: asker.id });
+    return this.list("answered").find(
+      (candidate) =>
+        candidate.askedByAgentId === asker.id &&
+        questionSignature(candidate) === signature,
+    );
   }
 
   listAll(): AgentQuestionRecord[] {
@@ -270,6 +286,11 @@ export class QuestionStore extends BaseStore implements EscalationSource {
     // construction, since it mints `async-${Date.now()}`. The signature is what recognises it.
     const duplicate = this.findPendingDuplicate(input);
     if (duplicate) return { question: duplicate, created: false };
+
+    // A fresh model id must not turn the exact same answered decision back into a new gate. If the
+    // circumstances changed, the next question has to name that change and therefore a new signature.
+    const answeredDuplicate = this.findAnsweredDuplicate(input);
+    if (answeredDuplicate) return { question: answeredDuplicate, created: false };
 
     let workItemStatusBeforePause: WorkItemStatus | undefined;
     let paused: FrozenWorkItem[] = [];
