@@ -1,4 +1,4 @@
-import type { KampakuToolContext } from "./index.js";
+import type { KampakuToolContext, ToolRuntimeScope } from "./index.js";
 
 export interface AnswerQuestionArgs {
   question_id: string;
@@ -17,9 +17,9 @@ function resolveAgentId(ctx: KampakuToolContext, slug: string): string {
   return agent.id;
 }
 
-export function executeAnswerQuestion(ctx: KampakuToolContext, args: AnswerQuestionArgs) {
+export function executeAnswerQuestion(ctx: KampakuToolContext, args: AnswerQuestionArgs, scope?: ToolRuntimeScope) {
   if (!ctx.questionStore) throw new Error("Question workflow is not available.");
-  const agentId = resolveAgentId(ctx, args.agent_slug);
+  const agentId = scope?.agentId ?? resolveAgentId(ctx, args.agent_slug);
   return ctx.questionStore.answer(args.question_id, args.answer, agentId);
 }
 

@@ -91,6 +91,7 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 |------|-------|--------|
 | `apps/web/e2e/eval-operator-journeys.spec.ts` | The seven journeys against a stub Core on dedicated ports | **Authored 2026-11-04**; 7/7 green |
 | `apps/core/tests/eval/eval-operator-ui.test.ts` | The reads the journeys stand on: the item's evidence keyed by criterion, the keying-before-validation order in the closure gate, and the planner's own sentence instead of a bare 500 | **Authored 2026-11-04**; 6/6 green, 3 of them verified red without the fix |
+| `apps/core/tests/eval/eval-orchestrator-contract.test.ts` | A question whose recipient is the front office is answerable from that recipient's authenticated tool path | Green (F-076 regression lock; UI suite re-measurement outstanding) |
 | `apps/web/tests/components/work-item-evidence-panel.test.tsx` | Journey 7's panel: criterion id, the record's check, `recorded` vs `matched`, and a criterion with no evidence said out loud | 5 green |
 | `apps/web/tests/components/open-work-order-form.test.tsx` | Journey 5's form: the owner is required, and the record rendered is the store's | 3 green |
 | `apps/web/tests/components/project-wiki-panel.test.tsx` | Journey 4: approve/reject as the project's **linked lead**, with the reason stated when there is none | 4 green (1 pre-existing, 3 added) |
