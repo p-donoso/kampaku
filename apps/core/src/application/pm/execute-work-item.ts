@@ -5,7 +5,7 @@ import { inferReadOnlyJob } from "./deliverable-requirements.js";
 import { dispatchRequiredChecks, expectsFailingCheck } from "./leaf-checks.js";
 import { baselineBefore, type BaselineObservation } from "./baseline-checks.js";
 import type { AgentStore } from "../../persistence/agent-store.js";
-import type { PmStore, WorkItemRecord } from "../../persistence/pm-store.js";
+import type { PmStore, ProjectDocumentRecord, WorkItemRecord } from "../../persistence/pm-store.js";
 import type { SkillStore } from "../../persistence/skill-store.js";
 import type { Store, JobResultRecord } from "../../persistence/store.js";
 import type { MemoryStore } from "../../persistence/memory-store.js";
@@ -142,12 +142,29 @@ function assertWorkCanBeLeased(ctx: ExecuteWorkItemContext): void {
   );
 }
 
-function buildObjective(title: string, description?: string, acceptanceCriteria: string[] = []): string {
+export function buildObjective(
+  title: string,
+  description?: string,
+  acceptanceCriteria: string[] = [],
+  projectDocuments: ProjectDocumentRecord[] = [],
+): string {
   const parts = [title];
   if (description?.trim()) parts.push(description.trim());
   if (acceptanceCriteria.length > 0) {
     parts.push("Acceptance criteria:");
     for (const criterion of formatAcceptanceCriteriaForWorker(acceptanceCriteria)) parts.push(`- ${criterion}`);
+  }
+  const contracts = projectDocuments.filter((document) =>
+    document.status === "published" &&
+    document.origin === "plan" &&
+    document.maturity === "planned" &&
+    /\b(contract|interface)\b/i.test(`${document.slug} ${document.title}`),
+  );
+  if (contracts.length > 0) {
+    parts.push("Authoritative planned contracts — follow this source text when implementing and verifying the work:");
+    for (const contract of contracts) {
+      parts.push(`### ${contract.title} (${contract.slug})\n${contract.contentMd}`);
+    }
   }
   return parts.join("\n\n");
 }
@@ -231,6 +248,7 @@ export async function executeWorkItem(
     workItem.title,
     workItem.description,
     workItem.acceptanceCriteria,
+    ctx.pmStore.listDocumentsByProject(project.id),
   );
   // The plan's freeze, in the form a tool can enforce.
   //

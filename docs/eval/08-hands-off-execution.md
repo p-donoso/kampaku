@@ -94,6 +94,11 @@ checkout and refuses changed files outside the work item's title/description sco
 the prior completed job's claimed files, so existing unclaimed changes are not charged to the new job. Unit
 regressions are in `apps/core/tests/pm/done-honesty.test.ts`; the live F3/P1 measurement remains outstanding.
 
+**F-094 prompt lock (added 2026-12-02).** Published, planned contract/interface documents now accompany each
+worker objective with their source title and full text. `apps/core/tests/pm/work-item-objective.test.ts` locks
+that shipped text and excludes archived, draft, knowledge, and unrelated pages. Suite 08 must be re-run before
+the row can close.
+
 **U8 keeps its form and narrows in fact.** This run's own row is F-101 below — a documented route that accepts a
 field it never reads — which is a thinner defect than the ones it replaces. [F-096](results/BOARD.md) also narrowed
 without closing: the auto-split of the docs leaf made three slices and **cancelled two of them, and neither
