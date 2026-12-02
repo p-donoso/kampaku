@@ -297,7 +297,11 @@ export async function executeCodingTool(
       // answers only from the declarations, so this pattern widens the syntax, never the authority.
       if (!/^[\w:.@-]+(?:\/[\w:.@-]+)*$/.test(script)) throw new Error("Invalid script name");
       const command = await resolveCheckCommand(root, script);
-      const result = await runToolchainCommand(await realpath(root), command);
+      // Checks must not leave Python bytecode in a project's checkout. Those files are incidental
+      // interpreter output, not deliverables; they otherwise appear as out-of-scope writes at closure.
+      const result = await runToolchainCommand(await realpath(root), command, 180_000, {
+        PYTHONDONTWRITEBYTECODE: "1",
+      });
       return JSON.stringify({
         ok: result.ok,
         script,

@@ -896,6 +896,7 @@ export async function runToolchainCommand(
   root: string,
   command: ToolchainCommand,
   timeoutMs = 180_000,
+  extraEnv: NodeJS.ProcessEnv = {},
 ): Promise<{ ok: boolean; output: string }> {
   const [executable, ...args] = [command.command, ...command.args];
   try {
@@ -905,7 +906,7 @@ export async function runToolchainCommand(
       maxBuffer: 80_000,
       // The environment the declaration states, merged over this process's — never a shell, so nothing else about
       // the command line is interpreted.
-      ...(command.env ? { env: { ...process.env, ...command.env } } : {}),
+      env: { ...process.env, ...command.env, ...extraEnv },
     });
     return { ok: true, output: `${result.stdout}\n${result.stderr}` };
   } catch (error: unknown) {
