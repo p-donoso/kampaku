@@ -68,6 +68,15 @@ describe("a written ban on writing (suite 19 / s19r22)", () => {
     }
   });
 
+  it("does not read a ban on code-level file I/O as a ban on source edits", () => {
+    const implementation =
+      "Implement top_words(text, limit) in src/textstats/words.py. Add no file I/O to the function.";
+
+    expect(bansWriting(implementation)).toBe(false);
+    expect(inferReadOnlyJob(implementation)).toBe(false);
+    expect(inferRequiresDeliverables(implementation)).toBe(true);
+  });
+
   it("reads `change no file, create no file` — the ban the reproduce leaf wrote", () => {
     // Measured 2026-11-23 on suite 19 run `s19r24`, on the plan's own first leaf, verbatim end of its description:
     //   "Fix nothing in this leaf; change no file, create no file."
