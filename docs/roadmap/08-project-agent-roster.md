@@ -6,7 +6,7 @@
 - **Related documents:** [statute](../product/software-factory.md),
   [agnosticism invariants](../concepts/agnosticism-invariants.md),
   [agent hierarchy](../architecture/agent-hierarchy.md), [eval 03](../eval/03-stations-and-staffing.md)
-- **Last reviewed:** 2026-09-23
+- **Last reviewed:** 2026-12-02
 
 ## Purpose
 
@@ -82,14 +82,37 @@ skills), and `agent-scope.ts` (`PLATFORM_ROLE_SUFFIXES` plus `FRONTEND_HINT_WORD
 `BACKEND_HINT_WORDS`, which still carry vocabulary from one past run). That is the over-complexity
 this phase removes, not the seat model.
 
-### What the seat deliberately is not
+### The cargo above the seat, and the memory inside it
 
-- **Not a cloneable template.** A clone would carry a stale prompt and start with empty memory anyway,
-  and the prompt is synthesised per instance from responsibility plus assigned skills. Reuse lives in
-  the skill catalog; copying an agent adds a divergent duplicate with no owner.
-- **Not a per-agent journal.** The journal anchors to `projectId` + `workItemId` with
-  `fromAgentId` / `toAgentId` as attribution, which is correct for handoffs. Only memory is private to
-  a seat.
+[ADR-0007](../adr/0007-cargo-seat-and-memory.md) settles three nouns this document left implicit, and
+supersedes the two bullets that used to sit here.
+
+| Noun | What it is | Whose is it |
+|------|------------|-------------|
+| **Cargo** | A role — identity, skill pack, standing instructions, the level it may claim — versioned | Every project, from the catalog |
+| **Seat** | One instantiation of a cargo in one project: scope, parent, module, provenance | One project |
+| **Memory** | What that seat has learned, append-only, with provenance on every entry | One seat |
+
+**Capability is global, memory is local.** A fresh seat of a proven cargo is still a stranger to that
+repository, which is why *"just create a new agent"* is not free and why `s21r3` spent two 24-call jobs
+rediscovering a checkout the platform already had a seat for. Extend before forking: task count is not a
+reason to fork, only throughput and independence are.
+
+This corrects the two claims that used to be here:
+
+- **A cargo is a template, and that is not a divergent duplicate.** The old bullet refused cloning
+  because *a clone would carry a stale prompt* — true, and the reason the prompt belongs to a versioned
+  catalog entry rather than to a copied instance. Reuse reads the version; it does not fork the text.
+- **Memory is not the journal, and the journal is not memory.** The journal keeps its meaning — the
+  per-item evidence trail (`work_item_journal_entries`, `projectId` + `workItemId` with
+  `fromAgentId` / `toAgentId`) — which is correct for handoffs and public to the project. **Memory** is
+  the seat's own recollection: `craft` entries cross projects, `project` entries do not, and a
+  contradiction is resolved by a new entry that supersedes rather than by an edit.
+
+A capability gap is a manufacturing order, not a wall: the resolver computes the gap, searches the
+catalog, extends an existing seat, or authors a cargo from the closest template — and asks the operator
+only the first time an archetype is invented. The level a cargo claims is earned by the work the seat
+closed, so a newly authored seat's first dispatch is a cheap probe: one leaf, not three.
 
 ## Authority flow
 
@@ -191,6 +214,19 @@ Each instantiated agent should expose:
 - [ ] Define parent, child, lead, and specialist relationships without duplicate classes.
 - [ ] Let the project lead propose staffing from project context.
 - [ ] Support multiple instances of one skill with separate scope and memory.
+- [ ] Introduce the cargo as a versioned catalog entry, and pin `cargoVersion` on every seat and on
+  everything a seat writes ([#139](https://github.com/p-donoso/kampaku/issues/139)).
+- [ ] Resolve a capability gap by manufacturing a seat — search, extend, author, re-check — instead of
+  refusing the dispatch; ask the operator only for a new archetype
+  ([#141](https://github.com/p-donoso/kampaku/issues/141), [F-183](../eval/results/BOARD.md)).
+- [ ] Give the seat a memory with provenance — `cargoVersion`, `scope`, `entryKind`, `outcomeRef`,
+  `supersededBy` — append-only, `craft` crossing projects and `project` not
+  ([#138](https://github.com/p-donoso/kampaku/issues/138)).
+- [ ] Compact that memory into a digest so recall stays cheap whatever the seat's tenure
+  ([#144](https://github.com/p-donoso/kampaku/issues/144)), and support split and merge over its
+  entries ([#143](https://github.com/p-donoso/kampaku/issues/143)).
+- [ ] Grade a seat by the work it closed and not by its call count, and route a minority of jobs to the
+  runner-up cargo so it can be graded too ([#142](https://github.com/p-donoso/kampaku/issues/142)).
 - [ ] Enforce project, module, task, skill, and sandbox boundaries.
 - [ ] Persist reporting lines, delegation, lifecycle, and availability.
 - [ ] Prevent private memory from crossing agent or project boundaries.
