@@ -120,6 +120,7 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 | Test | Locks | Status |
 |------|-------|--------|
 | `apps/core/tests/eval/eval-factory-arc.test.ts` | Beats 1–14 on one fresh instance; product tools contain no scenario bake-in | **To author** |
+| `apps/core/tests/eval/eval-orchestrator-contract.test.ts` | The front office can record a human answer to a line question it receives | Supporting F-076 regression lock; does not replace the arc-level test above |
 | `apps/web/e2e/eval-factory-arc.spec.ts` | The mid-arc UI gate and the three-surface parity across beats | **To author** |
 
 Prior suites' tests are necessary but **not sufficient** for this suite's U4: an arc-level test that

@@ -73,6 +73,7 @@ const requiredFrontOfficeTools = [
   "get_agent_capacity",
   "get_project_journal",
   "get_work_item_journal",
+  "answer_question",
   // **`get_project_knowledge` and `propose_wiki_page` joined on 2026-10-20 (BOARD F-120).** The knowledge
   // surface had no read and no proposal path on this seat, and suite 09 measured both holes in two prompts: an
   // answer of *"no publication state … I will not guess at it"*, and a refusal of a page about unbuilt work.
@@ -149,6 +150,31 @@ describe("front-office authority contract", () => {
 
     const runtimeNames = new Set(KAMPAKU_TOOLS.map((tool) => tool.function.name));
     expect(runtimeNames.has("create_project")).toBe(true);
+  });
+
+  it("lets the front office record the emperor's answer to a question it receives", async () => {
+    const { toolContext, agentStore, questionStore } = freshContext();
+    const lead = agentStore.createSubAgent({
+      slug: "question-asking-lead",
+      name: "Question asking lead",
+      parentId: KAMPAKU_BUILTIN_ID,
+      responsibilities: "Ask the emperor for an unblocker",
+      systemPrompt: "Lead",
+    });
+    const question = questionStore.ask({
+      askedByAgentId: lead.id,
+      question: "Should the lead continue?",
+    });
+
+    const answered = await executeToolCall(
+      toolContext,
+      "answer_question",
+      JSON.stringify({ question_id: question.id, agent_slug: "question-asking-lead", answer: "Continue." }),
+      { agentId: KAMPAKU_BUILTIN_ID },
+      { allowed: new Set(KAMPAKU_BUILTIN_DEFINITION.tools), label: "the front office's toolset" },
+    );
+
+    expect(answered.output).toMatchObject({ status: "answered", answer: "Continue.", answeredByAgentId: KAMPAKU_BUILTIN_ID });
   });
 
   it("denies every line capability, and the denial is real", () => {
