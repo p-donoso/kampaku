@@ -43,6 +43,12 @@ describe("a path a text forbids is not a path it asks for", () => {
     expect(extractImpliedFilePaths("Write src/one.py and tests/two.py.")).toEqual(["src/one.py", "tests/two.py"]);
   });
 
+  it("recognizes text fixtures as requested deliverables", () => {
+    expect(extractImpliedFilePaths("Add tests/fixtures/multiline.txt.")).toEqual([
+      "tests/fixtures/multiline.txt",
+    ]);
+  });
+
   it("keeps a folder-shaped prohibition out of the budget it would otherwise inflate", () => {
     // Three frozen paths used to be three deliverables, which is one over the file budget — so a leaf that
     // asked for nothing to be written was split for asking too much.
