@@ -155,7 +155,35 @@ leaf"*; `b30476df` with *"yes, delegate the journal entry"*. All four are in `lo
 
 ## Result
 
-`10 / 10` on `s21r2` — see § `s21r2` below. `s21r1` scored 6 and closed three board rows.
+**Not green.** `s21r1` scored 6/10 and its three blocking findings are fixed and locked (`F-175`, `F-176`, `F-177`);
+`s21r2` was not completed, so there is no fresh-data-dir verdict. Do not merge the suite's branch until a `s21r3` runs
+the five beats end to end.
+
+### `s21r2` — the plan split correctly, the run did not finish
+
+`s21r2` was a fresh data dir and a fresh checkout (`/home/pdonoso/kampaku-projects/s21r2/maint-cli`, reconstructed
+from the pre-fix commit `cc5037f`). What it measured before it stopped:
+
+* **The plan shape is now right.** Beat 1 produced `Phase 1 — Reproduce the failure and pin the documented grammar`,
+  then `Phase 2 — Repair src/duration.js with the smallest change`, then `Phase 3 — Independent verification` — the
+  split `F-175` asked for, on the first attempt, with no re-plan.
+* **A reproduction job was dispatched first** (`936897b2`, `Reproduce node src/cli.js 1h30m failure…`) and it edited
+  the checkout while it ran: `src/duration.js` and `test/duration.test.js` are modified on disk, and it left
+  `test/zz-scratch-probe.test.js`, a scratch probe file, in the tree. `npm test` is green on that tree (10/10) and
+  `node src/cli.js 1h30m` prints `total: 1h 30m`.
+* **The run then stopped without a verdict.** The chat turn reported that no seat had produced the execution
+  evidence it needed and raised two gates (`6b2f6feb`, `9ecf8b70`); answering them was in flight when Core exited
+  (`pid 588296` gone, worker log ending in `UND_ERR_HEADERS_TIMEOUT` against the model endpoint). Nothing closed,
+  nothing was scored, and the checkout is left in a state no job has verified — which is the same shape as `s21r1`'s
+  first finding, one level up: **the work is on disk and the record of it is not.**
+
+Two more measurements from `s21r2` that are not yet rows, recorded here so the next run starts from them:
+
+* the auto-splitter turned a one-regex defect into **13+ work items and 6 cancelled ones**, and re-assigned two
+  freshly split slices to `kampaku-fullstack` — a platform agent, which the planner prompt forbids on external
+  projects;
+* a leaf whose blocker's clearing condition was *the evidence the blocker prevents* left the tree unreleasable until
+  the emperor answered a gate — a closed loop, not a queue delay.
 
 ## Evidence
 
