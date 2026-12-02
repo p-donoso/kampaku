@@ -323,6 +323,9 @@ It is finding-specific evidence, not a new score for the full suite; the last fu
   `unclaimedOnDisk: []`. The run changed only the six paths permitted by the plan. After worker checks,
   `find … -type d -name __pycache__` returned no paths. PR #118's worker regression lock also passes on the
   merged `develop` commit `9157866`.
+- **F-108 — pass:** public blocker `62ad7184-8e03-4b86-8a34-2d357c354154` was resolved through the triage
+  action with retry instructions. Its act-acceptance item `836af498-5831-40d8-bce8-3aaa602e66d3` then read
+  `done` through `GET /api/v1/work-items/:id`; no manual `projects release` or closure override was used.
 - **Platform isolation — pass:** the platform worktree's before/after status stayed `M apps/web/AGENTS.md`,
   the pre-existing development-server edit recorded before the run; the execution beat added no platform
   changes.
