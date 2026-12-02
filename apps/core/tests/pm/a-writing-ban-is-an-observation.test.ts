@@ -121,4 +121,15 @@ describe("a written ban on writing (suite 19 / s19r22)", () => {
     expect(bansWriting(repair)).toBe(false);
     expect(inferRequiresDeliverables(repair)).toBe(true);
   });
+
+  it("keeps a repair writable when it says existing tests pass with no edits to them", () => {
+    const repair = [
+      "Add count_chars and count_lines to src/textstats/words.py",
+      "The existing test suite must keep passing with no edits to it. Only src/textstats/words.py is written in this leaf.",
+    ].join("\n\n");
+
+    expect(bansWriting(repair)).toBe(false);
+    expect(inferReadOnlyJob(repair)).toBe(false);
+    expect(inferRequiresDeliverables(repair)).toBe(true);
+  });
 });
