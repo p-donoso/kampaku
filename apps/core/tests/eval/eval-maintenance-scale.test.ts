@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { inferReadOnlyJob, requiresCleanCheckout } from "../../src/application/pm/deliverable-requirements.js";
+import {
+  inferReadOnlyJob,
+  inferRequiresDeliverables,
+  requiresCleanCheckout,
+} from "../../src/application/pm/deliverable-requirements.js";
 import { buildDecomposeSystemPrompt } from "../../src/delegator/decompose-intent.js";
 import { complexityBudget, resolvePlanGranularity } from "../../src/delegator/plan-granularity.js";
+import { expandUntilBudget } from "../../src/delegator/expand-phase-leaves.js";
 import { validatePlan } from "../../src/delegator/plan-validation.js";
 import {
   landsAChange,
@@ -153,5 +158,90 @@ describe("eval suite 21 — maintenance and bugfix", () => {
     expect(owesPreChangeEvidence("Before any edit, quote the failing TAP summary.")).toBe(true);
     expect(landsAChange("The completion report quotes the failing output.")).toBe(false);
     expect(landsAChange("Add the compound branch to src/duration.js.")).toBe(true);
+  });
+});
+
+/**
+ * The second run's own shape. `s21r2` split the plan correctly and then wrote the split's first leaf as
+ * *"Reproduce `node src/cli.js 1h30m` failure **and add grammar tests** to test/duration.test.js"*, with a
+ * criterion asking for the run *"on the unmodified checkout"* — a reproduction that modifies the tree it is
+ * observing. Dispatched write-enabled, job `936897b2` did exactly that and left `test/zz-scratch-probe.test.js`
+ * behind.
+ */
+describe("eval suite 21 — a reproduction writes nothing", () => {
+  const reproductionLeaf = {
+    title: "Reproduce `node src/cli.js 1h30m` failure and add grammar tests to test/duration.test.js",
+    description:
+      "AI-executable leaf under \"Phase 1\". Concern: capture the defect before any repair. Read the checkout, run the " +
+      "documented invocation and the repository's declared check, and record what each returned.",
+    acceptance_criteria: [
+      "The completion report quotes the verbatim invocation and result of `node src/cli.js 1h30m` on the unmodified checkout, including its non-zero exit code.",
+      "The produced file test/duration.test.js contains assertions for `45m`, `2h` and `1h30m`.",
+    ],
+  };
+
+  const pureReproductionLeaf = {
+    title: "Reproduce the refused compound duration",
+    description:
+      "AI-executable leaf under \"Phase 1\". Concern: capture the defect as it stands. Read the checkout, run the " +
+      "documented invocation and the repository's declared check, and record verbatim what each returned.",
+    acceptance_criteria: [
+      "`node src/cli.js 1h30m` exits non-zero on the unmodified checkout, and the completion report quotes its stderr.",
+      "`npm test` exits 0 before the change and the completion report quotes its TAP summary.",
+    ],
+  };
+
+  it("refuses the plan shape where the reproduction also adds tests", () => {
+    const plan = { work_items: [reproductionLeaf] };
+    const result = validatePlan(plan, { intent: "has a bug: 1h30m is rejected", granularity: "standard" });
+    expect(
+      result.issues.find((issue) => issue.code === "pre_change_evidence_in_change_leaf"),
+      JSON.stringify(result.issues, null, 1),
+    ).toBeDefined();
+  });
+
+  it("dispatches a pure reproduction read-only and owing no deliverable", () => {
+    expect(inferReadOnlyJob(pureReproductionLeaf.description, pureReproductionLeaf.acceptance_criteria)).toBe(true);
+    expect(inferRequiresDeliverables(pureReproductionLeaf.description, pureReproductionLeaf.acceptance_criteria)).toBe(
+      false,
+    );
+    // The control: the change leaf still writes, and is still expected to.
+    expect(inferReadOnlyJob("Add the compound branch to src/duration.js so 1h30m parses.")).toBe(false);
+  });
+
+  it("does not expand a defect report into a thirteen-item tree", async () => {
+    const plan = {
+      work_items: [
+        {
+          title: "Phase 1 — Reproduce the failure",
+          description:
+            "Reproduce the defect with the repository's declared check and record the failing output verbatim. " +
+            "Change no file while doing it; the checkout must be observed exactly as handed over.",
+          acceptance_criteria: ["`node src/cli.js 1h30m` on the unmodified checkout exits non-zero."],
+        },
+        {
+          title: "Phase 2 — Repair src/duration.js",
+          description:
+            "Add the compound branch to src/duration.js and extend test/duration.test.js, leaving every other file " +
+            "as it is. The check is npm test, declared by the repository itself, and it must exit 0.",
+          acceptance_criteria: ["`npm test` exits 0 and its TAP summary is quoted."],
+        },
+      ],
+    };
+    const expanded = await expandUntilBudget({
+      plan,
+      intent: "The project has a bug: when I run node src/cli.js 1h30m I get an error instead of 1h 30m.",
+      granularity: "standard",
+      mode: "incremental",
+    });
+    expect(expanded.work_items).toHaveLength(2);
+    // The control: a feature request is still expanded, because a whole program is not one concern.
+    const feature = await expandUntilBudget({
+      plan: { work_items: [plan.work_items[1]!] },
+      intent: "Build a CSV-to-JSON CLI with tests, CI and documentation.",
+      granularity: "standard",
+      mode: "greenfield",
+    });
+    expect(feature.work_items.length).toBeGreaterThanOrEqual(1);
   });
 });

@@ -9,48 +9,36 @@
  * any edit and quote the failing output*), the change (`ac-2`), and the pre-fix quote in the completion report
  * (`ac-6`). A job is one dispatch: the first session edited the file, died at its step limit, and the pre-fix
  * evidence could never be captured again without reverting a correct fix. The next turn refused to fabricate it
- * and raised a gate — honestly, and three quarters of a second too late: **nothing in the product said the plan
- * was impossible.** The suite's central promise (*reproduce, fix, verify*) is a plan-shape promise, so it is
- * checked at plan time, where the model can still repair the plan.
+ * and raised a gate — honestly, and two turns too late: **nothing in the product said the plan was impossible.**
+ * The suite's promise (*reproduce, fix, verify*) is a plan-shape promise, so it is checked at plan time, where the
+ * model can still repair the plan.
  *
- * Two readings, both narrow on purpose:
+ * Three readings, all narrow on purpose, and the two vocabularies live in
+ * `application/pm/reproduction-evidence.ts` so the obligation classifier can read them too:
  *
- * - {@link owesPreChangeEvidence} — the text requires a measurement taken **before** the change exists. That
- *   requirement can only be met by a leaf that runs before any edit, or by the first steps of a job that has not
- *   written yet; a leaf that also lands the change cannot meet it at all.
+ * - {@link owesPreChangeEvidence} — the text requires a measurement taken **before** the change exists;
+ * - {@link landsAChange} — the text asks for the work to be done, negations respected;
  * - {@link maintenanceReproductionBlock} — what the planner is told when the intent is a defect report, so the
- *   first attempt is shaped right rather than repaired after a wasted run.
+ *   first attempt is shaped right instead of repaired after a wasted run.
  */
 
-import { asksForAChange } from "../application/pm/deliverable-requirements.js";
+import { asksForAChange, bansWriting } from "../application/pm/deliverable-requirements.js";
+import { owesPreChangeEvidence, readsAsDefectReport } from "../application/pm/reproduction-evidence.js";
+
+export { owesPreChangeEvidence, readsAsDefectReport };
 
 /**
- * A measurement that only exists before the change does.
+ * A leaf that lands a change, read from its own prose (negations respected).
  *
- * The vocabulary is what plans actually write: suite 21's `s21r1` plan said *"Before any edit, run npm test …"*
- * and *"quote the pre-fix reproduction … captured before any edit"*; suite 19's repairs said *"baseline evidence:
- * reproduce both failures"*. `failing-before` is the phrase this lab uses for the pair, and it is here so a
- * criterion can name the pair without naming a job.
+ * A **ban** settles it before the verbs are read: *"change no file in the checkout while doing it"* is how a
+ * reproduction states its own read-only-ness, and `asksForAChange` reads the `change` and not the `no` that follows
+ * it. The ban is the stronger statement, so it wins — measured on the reproduction leaf this suite's split plan
+ * writes.
  */
-const PRE_CHANGE_EVIDENCE_PATTERNS: RegExp[] = [
-  /\bbefore\s+(?:any|the\s+first|your|our)\s+(?:edit|edits|change|changes|modification|modifications|write)\b/i,
-  /\bbefore\s+(?:you|we|the\s+job|the\s+worker)\s+(?:change|edit|touch|modify|write)\b/i,
-  /\bpre-?fix\b/i,
-  /\bfailing[- ]before\b/i,
-  /\bprior\s+to\s+(?:the|any)\s+(?:fix|change|edit|modification)\b/i,
-  /\breproduc\w*\s+(?:the\s+)?(?:failure|defect|bug)\s+before\b/i,
-  /\bthe\s+(?:failing|broken)\s+(?:output|run|exit\s+code)\b[^.\n]{0,60}\bbefore\b/i,
-];
-
-/** Whether this piece of text owes a measurement taken before the change exists. */
-export function owesPreChangeEvidence(text: string): boolean {
-  if (!text) return false;
-  return PRE_CHANGE_EVIDENCE_PATTERNS.some((pattern) => pattern.test(text));
-}
-
-/** A leaf that lands a change, read from its own prose (negations respected). */
 export function landsAChange(text: string): boolean {
-  return asksForAChange(text ?? "");
+  const whole = text ?? "";
+  if (bansWriting(whole)) return false;
+  return asksForAChange(whole);
 }
 
 /** Every criterion of a leaf that owes pre-change evidence. */
@@ -63,46 +51,56 @@ export function preChangeCriteriaOf(leaf: {
   return criteria;
 }
 
-/**
- * Whether the intent is a **defect report**, which is the shape that owes a reproduction.
- *
- * Deliberately the words an operator uses — *"has a bug"*, *"when I run X I get Y"*, *"instead of"*, *"broken"*,
- * *"regression"* — and not a taxonomy. A feature request that happens to say *reproduce* is not read as a defect
- * unless it also names a failure, so the directive stays where the promise does.
- */
-const DEFECT_REPORT_PATTERNS: RegExp[] = [
-  /\b(?:has|have|there\s+is)\s+(?:a\s+)?(?:bug|defect|regression)\b/i,
-  /\bwhen\s+i\s+(?:run|do|use|click|call|open)\b[^.\n]{0,120}\b(?:i\s+get|it\s+(?:says|returns|prints|fails)|it\s+throws|instead\s+of)\b/i,
-  /\binstead\s+of\b/i,
-  /\b(?:is|are)\s+broken\b/i,
-  /\bregression\b/i,
-  /\bfix\s+(?:the\s+)?(?:bug|defect|failure|regression)\b/i,
-];
+/** The text a leaf is judged on: its title, its description and its criteria, as one paragraph. */
+export function leafTextOf(leaf: {
+  title?: string | undefined;
+  description?: string | undefined;
+  acceptance_criteria?: string[] | undefined;
+}): string {
+  return [leaf.title ?? "", leaf.description ?? "", ...(leaf.acceptance_criteria ?? [])].join("\n");
+}
 
-/** Whether the emperor's words describe a defect that must be reproduced before it is repaired. */
-export function readsAsDefectReport(intent: string): boolean {
-  if (!intent) return false;
-  return DEFECT_REPORT_PATTERNS.some((pattern) => pattern.test(intent));
+/**
+ * Whether this leaf is a **reproduction**: it owes the pre-change measurement and it does not land the change.
+ *
+ * That is the first half of the split, and it is what makes the job read-only — see
+ * `inferReadOnlyJob` in `application/pm/deliverable-requirements.ts`. A leaf that owes the measurement *and*
+ * writes is refused at plan time instead, because it cannot satisfy its own criterion.
+ */
+export function isReproductionLeaf(leaf: {
+  title?: string | undefined;
+  description?: string | undefined;
+  acceptance_criteria?: string[] | undefined;
+}): boolean {
+  const text = leafTextOf(leaf);
+  if (!owesPreChangeEvidence(text) && !owesPreChangeEvidence((leaf.acceptance_criteria ?? []).join("\n"))) {
+    return false;
+  }
+  return !landsAChange(text);
 }
 
 /**
  * The planner directive for a defect report.
  *
- * It names the split, because that is the thing the plan got wrong: **a plan for a defect has two leaves, and the
- * reproduction is the first one.** The second leaf may quote the first leaf's output; it may not produce it.
- * Returns `""` for a non-defect intent, so a greenfield plan keeps the plan it deserves and nothing here fires.
+ * It names the split, because that is the thing the plan got wrong twice: **a plan for a defect has three leaves
+ * at most, and the reproduction is the first one.** The second may quote the first's output; it may not produce
+ * it. Returns `""` for a non-defect intent, so a greenfield plan keeps the plan it deserves and nothing here fires.
  */
 export function maintenanceReproductionBlock(intent: string): string {
   if (!readsAsDefectReport(intent)) return "";
   return [
     "This request is a defect report: it must be reproduced before it is repaired.",
-    "- Leaf 1 reproduces the defect with the repository's own declared check or command, and records the failing",
-    "  output, its exit code, and the exact invocation. It changes no file.",
+    "- The plan has two or three leaves in total. Do not split it further: one defect is one concern.",
+    "- Leaf 1 reproduces the defect with the repository's own declared check or command and records the failing",
+    "  output, its exit code, and the exact invocation. It **changes no file** — do not add, extend or edit any",
+    "  test in it, and do not ask it to write a reproduction script into the checkout.",
     "- Leaf 2 makes the smallest change that fixes that reproduction, and its criteria quote leaf 1's recorded",
     "  failing output. It does not ask to capture the failure itself.",
+    "- Do not plan a new documentation page, an audit file or an evidence directory for this request: the",
+    "  completion report is where the evidence goes.",
     "- Do not put a pre-change measurement and a code change in the same leaf: one job is one dispatch, so a leaf",
     "  asked for both edits before it measures and can never satisfy its own criterion.",
-    "- Neither leaf may add a dependency, restructure the repository, or reformat files the defect did not touch.",
+    "- No dependency, restructuring, or formatting change the defect does not require.",
   ].join("\n");
 }
 

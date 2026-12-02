@@ -36,6 +36,8 @@
  * refused for landing no file, the plan's own lead amended it to write `docs/evidence/…` into the checkout it exists
  * to prove untouched. One missed hyphen put a new top-level entry in a legacy tree.
  */
+import { owesPreChangeEvidence } from "./reproduction-evidence.js";
+
 const EVIDENCE_ONLY_PATTERN =
   /\b(?:review[- ]only|read[- ]only|investigate[- ]only|analysis[- ]only|verification[- ]only|evidence[- ]only|audit[- ]only|inspection[- ]only|no file changes|no code changes|no (?:source )?edits?\b(?!\s+to\b)|writ(?:e|es|ing|ten) no (?:files?|changes?)|make no (?:source )?(?:edits?|changes?)|writes no file)\b/i;
 
@@ -300,6 +302,17 @@ export function isEvidenceOnlyObjective(
   ) {
     return true;
   }
+  /**
+   * **A reproduction measures the tree as it stands, so it writes nothing.**
+   *
+   * Measured 2026-12-02 on eval suite 21's run `s21r2`. The plan split correctly — reproduce first, then repair —
+   * and the reproduction leaf still read *"Reproduce `node src/cli.js 1h30m` failure **and add grammar tests to
+   * test/duration.test.js**"*, with a criterion asking for the run *"on the unmodified checkout"*. Dispatched
+   * write-enabled, that job modifies the tree it was sent to observe and leaves a scratch probe file behind, which
+   * is what happened. The reading is the pair, not either half: text that owes the pre-change measurement and asks
+   * for no change is an observation, whatever verbs the rest of its prose uses to describe what it recorded.
+   */
+  if (owesPreChangeEvidence(objective) && !asksForAChange(objective)) return true;
   return PROOF_VERB_PATTERN.test(objective) && !asksForAChange(objective);
 }
 
