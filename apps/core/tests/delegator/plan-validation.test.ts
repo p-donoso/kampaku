@@ -9,6 +9,31 @@ import { expandPhaseLeavesStub, findNodesNeedingExpansion } from "../../src/dele
 import type { PlannedProject } from "../../src/delegator/types.js";
 
 describe("plan validation", () => {
+  it("rejects dependency edges that deadlock plan containment or form a cycle (F-132)", () => {
+    const validate = (work_items: PlannedProject["work_items"]) => validatePlan(
+      { work_items },
+      { intent: "small change", granularity: "standard", mode: "incremental" },
+    );
+
+    const ownChild = validate([
+      { title: "Phase", description: "Container", priority: 0, depends_on: ["Leaf"] },
+      { title: "Leaf", description: "Implement src/a.ts", priority: 1, parent_ref: "Phase", acceptance_criteria: ["make check passes"] },
+    ]);
+    expect(ownChild.issues.filter((issue) => issue.code === "invalid_dependency_graph")).toHaveLength(1);
+
+    const childParent = validate([
+      { title: "Phase", description: "Container", priority: 0 },
+      { title: "Leaf", description: "Implement src/a.ts", priority: 1, parent_ref: "Phase", depends_on: ["Phase"], acceptance_criteria: ["make check passes"] },
+    ]);
+    expect(childParent.issues.filter((issue) => issue.code === "invalid_dependency_graph")).toHaveLength(1);
+
+    const cycle = validate([
+      { title: "First", description: "Implement src/a.ts", priority: 0, depends_on: ["Second"], acceptance_criteria: ["make check passes"] },
+      { title: "Second", description: "Implement src/b.ts", priority: 1, depends_on: ["First"], acceptance_criteria: ["make check passes"] },
+    ]);
+    expect(cycle.issues.some((issue) => issue.code === "invalid_dependency_graph" && issue.message.includes("cycle"))).toBe(true);
+  });
+
   it("counts major features from intent", () => {
     expect(
       countIntentFeatures("canvas editor, BYOT upload, SSIM loop, wiki, CI, and audit"),

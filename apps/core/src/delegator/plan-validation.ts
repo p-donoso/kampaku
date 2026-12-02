@@ -127,7 +127,8 @@ export interface PlanValidationIssue {
     | "too_few_leaves_in_phase"
     | "invalid_vertical_slice"
     | "undefined_requirement_reference"
-    | "dangling_parent_ref";
+    | "dangling_parent_ref"
+    | "invalid_dependency_graph";
   message: string;
   title?: string;
 }
@@ -554,6 +555,75 @@ export function validatePlan(
         "reference is a plan defect, not a wiring one.",
     });
   }
+
+  // Containment is already an ordering relation: children must finish before their container can close.
+  // Explicit dependency edges against that relation deadlock dispatch (F-132), so reject them while the
+  // model can still repair the plan instead of persisting work that can never be released.
+  const itemByTitle = new Map(items.map((item) => [item.title.toLowerCase(), item]));
+  const parentByTitle = new Map(items.map((item) => [item.title.toLowerCase(), item.parent_ref?.toLowerCase()]));
+  const dependencyByTitle = new Map(items.map((item) => [
+    item.title.toLowerCase(),
+    (item.depends_on ?? []).map((dependency) => dependency.toLowerCase()),
+  ]));
+  for (const item of items) {
+    const key = item.title.toLowerCase();
+    for (const dependency of dependencyByTitle.get(key) ?? []) {
+      const dependencyItem = itemByTitle.get(dependency);
+      if (!dependencyItem) continue;
+      const dependencyKey = dependencyItem.title.toLowerCase();
+      if (dependencyKey !== parentByTitle.get(key)) {
+        let ancestor = parentByTitle.get(key);
+        while (ancestor) {
+          if (ancestor === dependencyKey) {
+          issues.push({
+            code: "invalid_dependency_graph",
+            title: item.title,
+            message: `"${item.title}" depends on its ancestor "${dependencyItem.title}"; the ancestor already waits for its children. Remove this dependency to avoid a deadlock.`,
+          });
+          break;
+          }
+          ancestor = parentByTitle.get(ancestor);
+        }
+      }
+      if (dependencyKey === parentByTitle.get(key)) {
+        issues.push({
+          code: "invalid_dependency_graph",
+          title: item.title,
+          message: `"${item.title}" depends on its parent "${dependencyItem.title}"; the parent already waits for this child. Remove this dependency to avoid a deadlock.`,
+        });
+      }
+      // A container cannot depend on its descendant: its completion is derived from that descendant.
+      let descendantParent = parentByTitle.get(dependencyKey);
+      while (descendantParent) {
+        if (descendantParent === key) {
+          issues.push({
+            code: "invalid_dependency_graph",
+            title: item.title,
+            message: `"${item.title}" depends on its descendant "${dependencyItem.title}"; a container cannot wait on a child it contains. Remove this dependency to avoid a deadlock.`,
+          });
+          break;
+        }
+        descendantParent = parentByTitle.get(descendantParent);
+      }
+    }
+  }
+  const visitingDependencies = new Set<string>();
+  const visitedDependencies = new Set<string>();
+  const visitDependencies = (key: string, path: string[]): void => {
+    if (visitingDependencies.has(key)) {
+      const cycle = [...path, key].map((title) => itemByTitle.get(title)?.title ?? title).join(" → ");
+      issues.push({ code: "invalid_dependency_graph", title: itemByTitle.get(key)?.title, message: `Dependency cycle: ${cycle}. Remove an edge so the plan can be executed.` });
+      return;
+    }
+    if (visitedDependencies.has(key)) return;
+    visitingDependencies.add(key);
+    for (const dependency of dependencyByTitle.get(key) ?? []) {
+      if (itemByTitle.has(dependency)) visitDependencies(dependency, [...path, key]);
+    }
+    visitingDependencies.delete(key);
+    visitedDependencies.add(key);
+  };
+  for (const key of itemByTitle.keys()) visitDependencies(key, []);
 
   // An acceptance criterion may only cite requirements the plan itself declares. Checked for every item and
   // not just leaves, because the measured case was the **phase container's** own criterion — the one the phase
