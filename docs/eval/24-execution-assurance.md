@@ -103,6 +103,7 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 | Attempt-history and traceability tests | Append-only attempts with ids and output hashes | Exist; re-run and cite |
 | `apps/core/tests/pm/done-honesty.test.ts` | Closure refuses missing `filesChanged` claims and out-of-scope checkout writes, while ignoring paths claimed before dispatch | Green (F-097 regression locks; fresh suite 08/24 measurement still required) |
 | `apps/core/tests/pm/work-item-objective.test.ts` | Published planned contract/interface source text reaches the objective, while stale or unrelated documents are excluded | Green (F-094 regression lock; fresh suite 08/11/24 measurement still required) |
+| `apps/core/tests/pm/leaf-splitter.test.ts`, `apps/core/tests/pm/criterion-checks.test.ts` | Split slices retain the parent's shared declaration criterion and frozen path; an absent declaration cannot pass through a skipped check | Green (F-090 regression lock; live suite 08 remeasurement outstanding) |
 
 ## Pass
 

@@ -300,12 +300,19 @@ The `s08r10` re-read below is kept for its own measurements; where the two disag
 | `apps/core/tests/eval/eval-orchestrator-contract.test.ts` | A line question addressed to the front office can be answered there by the emperor, and the answer is recorded under the authenticated front-office actor | Green (F-076 regression lock; suite re-measurement outstanding) |
 | `apps/core/tests/persistence/blockage-store.test.ts`, `apps/core/tests/agents/report-blocker.test.ts`, `apps/web/tests/components/pending-blockers-card.test.tsx` | A blocker with no separate superior seat has a one-agent route, explicit self-resolution, and truthful triage and operator messages | Green (F-106 targeted regression lock) |
 | `apps/core/tests/agents/durable-state-answered-gates.test.ts`, `apps/core/tests/persistence/question-store.test.ts` | The next turn receives the prior answer; an identical gate with a fresh id is replaced with an answer-on-record notice and does not reopen | Green (F-107 targeted regression lock) |
+| `apps/core/tests/pm/leaf-splitter.test.ts`, `apps/core/tests/pm/criterion-checks.test.ts` | Split slices retain shared declaration criteria and frozen paths; an absent `[project.scripts]` declaration remains a human decision when a test can skip it | Green (F-090 regression lock; live suite 08 remeasurement outstanding) |
 | `apps/core/tests/eval/eval-stack-liveness.test.ts` | A started stack means a worker that registered **and stayed up**: the wait is exercised behaviourally against a fake Core (none, one, one that registers late, an unreachable Core); `start.sh` cannot reach its success banner without it and prints the worker's own log tail; `workersOnline` counts sightings and stops counting a worker that goes quiet | **Authored here — 10 green. Verified red without the fix: 1 of 10 failed against the pre-`652ed43` `start.sh`** |
 | `apps/core/tests/eval/eval-plan-quality.test.ts` · `eval-plan-apply-tool.test.ts` · `eval-plan-durability.test.ts` · `apps/worker/tests/project-toolchain.test.ts` | Suite 07's plan promise, which this suite consumes: the plan a run executes is `todo`-only, readable back, and its checks come from the checkout | Green — full core run `743 passed, 1 skipped, 1 failed` (the failure is [F-020](results/BOARD.md)'s load artifact, green in isolation in 220 ms; recorded below) |
 | `apps/web` (33 files) | The surfaces the operator reads, including the pending-question card this suite answers gates through | Green — 79 tests |
 
 The suite file also carries `apps/core/tests/pm/*`: the job lifecycle and ordering the release path uses.
 They are not cited as this suite's lock because they do not exercise the clauses above.
+
+**F-090 regression lock (added 2026-12-02).** An overweight Python packaging leaf is split with its shared
+`pyproject.toml` declaration criterion intact on every slice, while a test-file criterion stays with one slice.
+Each slice carries the frozen path as a constraint and does not name it in its objective. The declaration
+criterion routes to `request_review`, so a test that skips while `[project.scripts]` is absent cannot satisfy it.
+The lock is in `apps/core/tests/pm/leaf-splitter.test.ts`; suite 08's live F3/F4 remeasurement remains open.
 
 ## Pass
 

@@ -9,6 +9,7 @@ import { createDb } from "../../src/persistence/db.js";
 import { AgentStore } from "../../src/persistence/agent-store.js";
 import { PmStore } from "../../src/persistence/pm-store.js";
 import { Store } from "../../src/persistence/store.js";
+import { parseCriterionChecks } from "../../src/application/pm/criterion-checks.js";
 
 describe("leaf splitter", () => {
   let dataDir: string;
@@ -82,5 +83,46 @@ describe("leaf splitter", () => {
     expect(
       children.every((child) => !child.acceptanceCriteria.some((criterion) => criterion.includes("src/legacy.ts"))),
     ).toBe(true);
+  });
+
+  it("keeps a parent declaration criterion verifiable when a split check skips the missing declaration", () => {
+    dataDir = mkdtempSync(join(tmpdir(), "kampaku-split-declaration-"));
+    const { db } = createDb(join(dataDir, "t.db"));
+    const store = new Store(db);
+    const pmStore = new PmStore(db);
+    const agentStore = new AgentStore(db);
+    const project = createProject(store, { slug: "textstats", name: "Textstats", status: "active" });
+    const now = new Date().toISOString();
+    const id = uuidv4();
+    const declarationCriterion = "pyproject.toml declares [project.scripts] with a textstats entry point.";
+    const testCriterion = "tests/test_entrypoint.py verifies the textstats console entry point.";
+    const item = pmStore.createWorkItem({
+      id,
+      projectId: project.id,
+      title: "Package and console-script entry point",
+      description:
+        "Create src/textstats/__init__.py, src/textstats/words.py, src/textstats/cli.py, tests/test_entrypoint.py, and pyproject.toml. Do not edit src/textstats/legacy.py.",
+      status: "todo",
+      priority: 0,
+      sortOrder: 0,
+      acceptanceCriteria: [declarationCriterion, testCriterion],
+      frozenPaths: ["src/textstats/legacy.py"],
+      dependsOn: [],
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    ensureLeafSplitWorkItem(pmStore, agentStore, store, item);
+    const slices = pmStore.listWorkItemsByProject(project.id).filter((row) => row.parentId === id);
+    expect(slices.length).toBeGreaterThan(1);
+    expect(slices.every((slice) => slice.frozenPaths.includes("src/textstats/legacy.py"))).toBe(true);
+    expect(slices.every((slice) => !slice.description.includes("src/textstats/legacy.py"))).toBe(true);
+    // The splitter's generated tests may skip while the declaration is absent. This parent criterion is shared
+    // across the slices, and its verification stays a human artifact decision instead of inheriting that green skip.
+    expect(slices.every((slice) => slice.acceptanceCriteria.includes(declarationCriterion))).toBe(true);
+    expect(
+      parseCriterionChecks([{ id: "ac-declaration", text: declarationCriterion }])[0],
+    ).toMatchObject({ kind: "manual", automated: false, verifier: "request_review" });
+    expect(slices.filter((slice) => slice.acceptanceCriteria.includes(testCriterion))).toHaveLength(1);
   });
 });
