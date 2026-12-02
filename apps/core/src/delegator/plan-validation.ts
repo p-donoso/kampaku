@@ -21,7 +21,7 @@ export const VERIFIABLE_AC_PATTERN =
  * longer one at all.
  */
 const FILE_PATH_PATTERN =
-  /(?:[\w@./-]+\/)*[\w.-]+\.(?:tsx|mjs|cjs|jsx|json|ya?ml|css|svg|ts|js|py|go|rs|md)(?![\w])/gi;
+  /(?:[\w@./-]+\/)*[\w.-]+\.(?:tsx|mjs|cjs|jsx|json|ya?ml|css|svg|ts|js|py|go|rs|md|txt)(?![\w])/gi;
 
 /**
  * npm script names named by text, kept for the planners' own budget heuristic
