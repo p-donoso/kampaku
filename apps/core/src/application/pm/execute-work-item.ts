@@ -286,6 +286,7 @@ export async function executeWorkItem(
       blockageStore: ctx.blockageStore,
       journalStore: ctx.journalStore,
       agentStore: ctx.agentStore,
+      closureRead: { store: ctx.store },
     });
     if (gate.gated) {
       throw new ExecuteWorkItemError(

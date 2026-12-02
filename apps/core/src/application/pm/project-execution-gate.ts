@@ -105,19 +105,29 @@ export function getProjectExecutionGate(input: ProjectExecutionGateInput): Proje
   // `s05r3`: the release gate was asked in a conversation with no project attached, the operator had not
   // answered it, and `Start now` queued two jobs anyway.
   const unscoped = questionStore?.listPendingUnscoped() ?? [];
-  if (unscoped.length > 0) {
+  const project = closureRead?.store.getProject(projectId);
+  const projectCanDispatch = !project || (project.status !== "completed" && project.status !== "archived");
+  if (unscoped.length > 0 && projectCanDispatch) {
     const named = unscoped
       .slice(0, 3)
       .map((question) => question.id.slice(0, 8))
       .join(", ");
+    const heldProjects = closureRead?.store
+      .listProjects()
+      .filter((project) => project.status !== "completed" && project.status !== "archived")
+      .map((project) => project.slug);
+    const impact = heldProjects
+      ? heldProjects.length > 0
+        ? ` It blocks dispatch for these projects: ${heldProjects.join(", ")}.`
+        : " No current project can dispatch; newly created projects will also be held until it is answered."
+      : " It is filed at factory scope and holds every project's execution line.";
     return {
       gated: true,
       reason: "pending_questions",
       detail:
         `${unscoped.length} pending question${unscoped.length === 1 ? "" : "s"} belong${unscoped.length === 1 ? "s" : ""} ` +
         `to no project (${named}${unscoped.length > 3 ? ", …" : ""}). An unanswered decision that names no ` +
-        "container still holds the line: answer it with `kampaku questions answer <id> <choice>`, or scope the " +
-        "question to a project so it stops that project only.",
+        "container is filed at factory scope; answer it with `kampaku questions answer <id> <choice>`." + impact,
     };
   }
 

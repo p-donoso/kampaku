@@ -100,6 +100,37 @@ describe("project execution gate", () => {
     );
   });
 
+  it("names every project held by a factory-scoped pending question", () => {
+    const { store, pmStore, agentStore, questionStore } = createStores();
+    const first = createProject(store, { slug: "textstats", name: "Textstats", status: "planning" });
+    const second = createProject(store, { slug: "payments", name: "Payments", status: "active" });
+    const completed = createProject(store, { slug: "archive", name: "Archive", status: "completed" });
+    const kampaku = agentStore.getKampakuAgent();
+    const { question } = questionStore.askEmperor({
+      askedByAgentId: kampaku.id,
+      question: "Which project should receive the notification?",
+    });
+
+    expect(question.projectId).toBeUndefined();
+    const gate = getProjectExecutionGate({
+      pmStore,
+      projectId: first.id,
+      questionStore,
+      closureRead: { store },
+    });
+
+    expect(gate.gated).toBe(true);
+    expect(gate.detail).toContain("factory scope");
+    expect(gate.detail).toContain("answer it with `kampaku questions answer");
+    expect(gate.detail).toContain("textstats");
+    expect(gate.detail).toContain("payments");
+    expect(gate.detail).not.toContain(completed.slug);
+    expect(getProjectExecutionGate({ pmStore, projectId: second.id, questionStore, closureRead: { store } }).detail)
+      .toBe(gate.detail);
+    expect(getProjectExecutionGate({ pmStore, projectId: completed.id, questionStore, closureRead: { store } }).gated)
+      .toBe(false);
+  });
+
   it("does not advance while gated even if auto-execute is enabled", async () => {
     const { store, pmStore, agentStore, questionStore, blockageStore, skillStore, conversationStore, memoryStore, config } = createStores();
     const project = createProject(store, { slug: "wait", name: "Wait", status: "planning" });
