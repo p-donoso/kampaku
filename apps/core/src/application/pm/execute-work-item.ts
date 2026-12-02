@@ -1,11 +1,11 @@
 import type { AppConfig } from "../../config.js";
 import { createGoalWithPlan } from "../../planner/create-goal.js";
-import { deriveFrozenPaths } from "../../delegator/plan-validation.js";
+import { deriveFrozenPaths, extractImpliedFilePaths } from "../../delegator/plan-validation.js";
 import { inferReadOnlyJob } from "./deliverable-requirements.js";
 import { dispatchRequiredChecks, expectsFailingCheck } from "./leaf-checks.js";
 import { baselineBefore, type BaselineObservation } from "./baseline-checks.js";
 import type { AgentStore } from "../../persistence/agent-store.js";
-import type { PmStore, WorkItemRecord } from "../../persistence/pm-store.js";
+import type { PmStore, ProjectDocumentRecord, WorkItemRecord } from "../../persistence/pm-store.js";
 import type { SkillStore } from "../../persistence/skill-store.js";
 import type { Store, JobResultRecord } from "../../persistence/store.js";
 import type { MemoryStore } from "../../persistence/memory-store.js";
@@ -142,12 +142,29 @@ function assertWorkCanBeLeased(ctx: ExecuteWorkItemContext): void {
   );
 }
 
-function buildObjective(title: string, description?: string, acceptanceCriteria: string[] = []): string {
+export function buildObjective(
+  title: string,
+  description?: string,
+  acceptanceCriteria: string[] = [],
+  projectDocuments: ProjectDocumentRecord[] = [],
+): string {
   const parts = [title];
   if (description?.trim()) parts.push(description.trim());
   if (acceptanceCriteria.length > 0) {
     parts.push("Acceptance criteria:");
     for (const criterion of formatAcceptanceCriteriaForWorker(acceptanceCriteria)) parts.push(`- ${criterion}`);
+  }
+  const contracts = projectDocuments.filter((document) =>
+    document.status === "published" &&
+    document.origin === "plan" &&
+    document.maturity === "planned" &&
+    /\b(contract|interface)\b/i.test(`${document.slug} ${document.title}`),
+  );
+  if (contracts.length > 0) {
+    parts.push("Authoritative planned contracts — follow this source text when implementing and verifying the work:");
+    for (const contract of contracts) {
+      parts.push(`### ${contract.title} (${contract.slug})\n${contract.contentMd}`);
+    }
   }
   return parts.join("\n\n");
 }
@@ -231,6 +248,7 @@ export async function executeWorkItem(
     workItem.title,
     workItem.description,
     workItem.acceptanceCriteria,
+    ctx.pmStore.listDocumentsByProject(project.id),
   );
   // The plan's freeze, in the form a tool can enforce.
   //
@@ -603,6 +621,12 @@ function decideClosureAgainstJob(
     checkoutPath,
     completionCtx?.store?.getProject(workItem.projectId)?.slug,
   );
+  const filesChanged = result.output && typeof result.output === "object"
+    ? (result.output as Record<string, unknown>).filesChanged
+    : undefined;
+  const baselineChangedPaths = baseline?.changedPaths ?? (Array.isArray(filesChanged)
+    ? filesChanged.filter((path): path is string => typeof path === "string")
+    : []);
   const output = result.output && typeof result.output === "object"
     ? (result.output as Record<string, unknown>)
     : {};
@@ -663,6 +687,8 @@ function decideClosureAgainstJob(
       container: pmStore.listWorkItemsByProject(workItem.projectId).some((item) => item.parentId === workItem.id),
       // The checkout, so Core can answer a criterion about a path it is already holding (BOARD F-145).
       ...(checkoutPath ? { checkoutPath } : {}),
+      allowedPaths: extractImpliedFilePaths([workItem.title, workItem.description ?? ""].join("\n")),
+      baselineChangedPaths,
       // And a red that was already red when this job started is not this job's doing.
       ...(baseline ? { baseline } : {}),
     },

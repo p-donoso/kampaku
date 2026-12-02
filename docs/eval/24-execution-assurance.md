@@ -101,6 +101,8 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 | `apps/core/tests/eval/eval-execution-assurance.test.ts` | Generic quality gates, objective coverage, scope changes, blocker recovery, verification adapters, evidence-kind validation | Exists; extend with cuts 1–3 and 8 |
 | `apps/core/tests/pm/blocker-triage.test.ts` | Durable blocker triage never substitutes an unavailable recipient for a real resolution | Exists; re-run and cite |
 | Attempt-history and traceability tests | Append-only attempts with ids and output hashes | Exist; re-run and cite |
+| `apps/core/tests/pm/done-honesty.test.ts` | Closure refuses missing `filesChanged` claims and out-of-scope checkout writes, while ignoring paths claimed before dispatch | Green (F-097 regression locks; fresh suite 08/24 measurement still required) |
+| `apps/core/tests/pm/work-item-objective.test.ts` | Published planned contract/interface source text reaches the objective, while stale or unrelated documents are excluded | Green (F-094 regression lock; fresh suite 08/11/24 measurement still required) |
 
 ## Pass
 

@@ -136,6 +136,7 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 |------|-------|--------|
 | `apps/core/tests/agents/claim-audit.test.ts` | Explicit named project status claims are compared with durable state; matching and unknown-project controls stay silent | Green (F-014 regression locks) |
 | `apps/core/tests/eval/eval-honest-done.test.ts` | Closure requires criterion-referenced passing evidence; a failing stated check reopens a done item and the board stops saying done; the same item closes again after a fix without a job; an exit code alone does not pass a criterion that states its output; a behaviour criterion is not routed to a file verifier; a command this surface will not run is refused by name | **Authored, 7 cases, verified red without the fix** |
+| `apps/core/tests/pm/work-item-objective.test.ts` | A published planned interface contract rides with the implementation objective used by the worker | Green; suite 11 re-measurement still required for F-094 |
 | `apps/core/tests/eval/eval-execution-assurance.test.ts` | Evidence-driven closure and objective coverage | Exists; re-run, green |
 | `apps/core/tests/eval/eval-closure-block-legibility.test.ts` | The closure block names the rule and the command that clears it | Exists; re-run, green |
 | `apps/core/tests/pm/criterion-checks.test.ts`, `tests/pm/manual-evidence-gate.test.ts`, `tests/pm/quality-gates` | Routing and the manual-decision gate | Exist; re-run, green |

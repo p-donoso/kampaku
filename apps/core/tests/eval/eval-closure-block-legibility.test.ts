@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -226,6 +226,8 @@ describe("eval 14/24 — the closure block the operator can read and discharge",
     } = {},
   ) {
     mkdirSync(f.checkout, { recursive: true });
+    // This fixture's job claims README.md; closure now verifies claims against disk, so model the stated artifact.
+    writeFileSync(join(f.checkout, "README.md"), "CLI documentation\n");
     const now = new Date().toISOString();
     const project = f.store.createProject({
       id: "project-textstats",

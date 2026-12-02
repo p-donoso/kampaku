@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -82,6 +82,8 @@ describe("answered evidence gates close the work they were blocking", () => {
   function seedLeaf(f: ReturnType<typeof fixture>) {
     const checkout = mkdtempSync(join(tmpdir(), "kampaku-manual-checkout-"));
     checkoutDirs.push(checkout);
+    mkdirSync(join(checkout, "src/textstats"), { recursive: true });
+    writeFileSync(join(checkout, "src/textstats/stats.py"), "# statistics module\n");
     const lead = f.agentStore.createSubAgent({
       slug: "cli-lead",
       name: "CLI lead",
