@@ -445,7 +445,7 @@ export interface AgentBlockage {
   recipientAgentSlug: string;
   escalationPathSlugs: string[];
   resolution?: string;
-  resolutionKind?: "resolved" | "delegated" | "converted_to_question" | "escalated";
+  resolutionKind?: "resolved" | "self_resolved" | "delegated" | "converted_to_question" | "escalated";
   createdAt: string;
 }
 

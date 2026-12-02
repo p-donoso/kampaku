@@ -45,8 +45,11 @@ function buildTriageObjective(
   blockedWorkItem: WorkItemRecord | undefined,
   reporterSlug: string,
 ): string {
+  const selfRouted = blocker.reportedByAgentId === blocker.recipientAgentId;
   const lines = [
-    "Triage a pending blocker reported by a subordinate before their blocked task can retry.",
+    selfRouted
+      ? "Triage the blocker you reported. No separate superior seat can receive it; resolve it yourself or escalate to Kampaku if an emperor decision is needed."
+      : "Triage a pending blocker reported by a subordinate before their blocked task can retry.",
     "",
     `blocker_id: ${blocker.id}`,
     `Reporter agent slug: ${reporterSlug}`,
@@ -73,7 +76,7 @@ function buildTriageObjective(
     "Required actions (pick one path):",
     "- resolve_blocker with clear instructions when the original assignee can retry safely.",
     "- delegate_blocker to split prerequisite work to another agent when scope must change.",
-    "- convert_blocker_to_question when the emperor must decide.",
+    ...(selfRouted ? [] : ["- convert_blocker_to_question when the emperor must decide."]),
     "- escalate_blocker upward only when you cannot decide.",
     "Do not retry the blocked coding task yourself; coordinate via blocker tools.",
   );

@@ -39,6 +39,7 @@ export function PendingBlockers({ initialBlockers }: { initialBlockers: AgentBlo
       {error && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-400">{error}</p>}
       {blockers.map((item) => {
         const awaitingEmperor = item.recipientAgentSlug === "kampaku";
+        const selfRouted = item.reportedByAgentId === item.recipientAgentId;
         return (
           <article key={item.id} className="rounded-lg border border-red-500/30 bg-red-500/5 p-3">
             <div className="mb-2 flex items-center gap-2 text-[11px]">
@@ -63,7 +64,11 @@ export function PendingBlockers({ initialBlockers }: { initialBlockers: AgentBlo
                 </button>
               </div>
             ) : (
-              <p className="mt-3 text-xs text-zinc-500">Awaiting resolution or escalation from the superior.</p>
+              <p className="mt-3 text-xs text-zinc-500">
+                {selfRouted
+                  ? "Assigned back to the reporter for self-resolution; escalate it to Kampaku if an emperor decision is needed."
+                  : "Awaiting resolution or escalation from the superior."}
+              </p>
             )}
           </article>
         );
