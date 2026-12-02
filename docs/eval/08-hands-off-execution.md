@@ -323,6 +323,9 @@ It is finding-specific evidence, not a new score for the full suite; the last fu
   `unclaimedOnDisk: []`. The run changed only the six paths permitted by the plan. After worker checks,
   `find … -type d -name __pycache__` returned no paths. PR #118's worker regression lock also passes on the
   merged `develop` commit `9157866`.
+- **Platform isolation — pass:** the platform worktree's before/after status stayed `M apps/web/AGENTS.md`,
+  the pre-existing development-server edit recorded before the run; the execution beat added no platform
+  changes.
 - **Project gate:** final `make check` exited 0 with 31 tests (`OK`); the output is preserved in
   `.kampaku/runs/s08r25/make-check-finalphase.txt` in the run record.
 
