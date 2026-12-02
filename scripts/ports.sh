@@ -89,8 +89,21 @@ case "$command" in
     shift || true
     want="${1:-1}"
     found=0
+    # **A port the block already assigns is not free for something else.** This walked the block and
+    # answered "free" for any port nothing was listening on, so the first answer after `new` was 28001 — the
+    # model endpoint's own port, in a run that had not started the model endpoint yet. Measured 2026-11-26
+    # opening eval suite 20 (`s20r1`): the harness took 28000/28001 as Core and web, and the run's Core would
+    # have held the port the request to the model endpoint needed. A *declared* assignment is not a candidate,
+    # whether or not a listener happens to be there at this moment.
+    declared=("$KAMPAKU_CORE_PORT" "$KAMPAKU_WEB_PORT" "$KAMPAKU_MODEL_ENDPOINT_PORT" \
+      "$PLAYWRIGHT_CORE_PORT" "$PLAYWRIGHT_WEB_PORT")
     for ((port = BLOCK_START; port <= BLOCK_END; port++)); do
       [[ $found -ge $want ]] && break
+      assigned=0
+      for taken in "${declared[@]}"; do
+        [[ "$taken" == "$port" ]] && assigned=1 && break
+      done
+      [[ $assigned -eq 1 ]] && continue
       if is_free "$port"; then
         echo "$port"
         found=$((found + 1))

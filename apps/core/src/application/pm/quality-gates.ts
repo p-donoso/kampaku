@@ -1,8 +1,18 @@
+import { isFailureAboutAnUnpromisedPath } from "./evidence-review.js";
+
 export interface QualityGateInput {
   summary?: string;
   iterationLimitReached?: boolean;
   requiredChecks?: Record<string, unknown>;
-  evidence?: Array<{ passed?: unknown; verified?: unknown; reference?: unknown; subject?: unknown }>;
+  evidence?: Array<{ passed?: unknown; verified?: unknown; reference?: unknown; subject?: unknown; subjectType?: unknown }>;
+  /**
+   * The item the evidence is about, when the caller holds it.
+   *
+   * Read for **one** question: does this item promise the path a red record names?
+   * (`isFailureAboutAnUnpromisedPath`, suite 20 run `s20r5` / BOARD F-173.) Absent means every red record counts —
+   * the neutral reading, which is what a caller holding only the records gets.
+   */
+  workItem?: { title?: string; description?: string; acceptanceCriteria?: string[] };
   content?: string;
   /**
    * Whether this item was asked to **observe** rather than to change anything.
@@ -64,7 +74,9 @@ export function evaluateQualityGate(input: QualityGateInput): { ok: boolean; rea
   } else if (input.evidenceOnly !== true && input.container !== true && input.evidence?.some(
       (entry) =>
         entry.passed !== true &&
-        input.baseline?.failedSubjects?.has(String(entry.subject ?? "")) !== true,
+        input.baseline?.failedSubjects?.has(String(entry.subject ?? "")) !== true &&
+        // A red record about a path nobody asked this leaf for is not this leaf's failure (suite 20 / F-173).
+        !(input.workItem ? isFailureAboutAnUnpromisedPath(input.workItem, entry) : false),
     )) {
     reasons.push("Evidence is failed, unverified, or unreferenced.");
   }

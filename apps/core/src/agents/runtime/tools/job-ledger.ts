@@ -34,7 +34,7 @@
 
 import { execFileSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { JobRecord } from "../../../persistence/store.js";
 import type { KampakuToolContext } from "./index.js";
 
@@ -84,6 +84,29 @@ export interface JobLedgerResult {
 /** How many jobs, and how many paths per job, the result carries before it says what it left out. */
 const MAX_JOBS = 50;
 const MAX_PATHS_PER_JOB = 200;
+
+/**
+ * How far before an abandoned job's lease started a file's modification still counts as that job's.
+ *
+ * A minute, because the job's own writes settle after the lease is created and a filesystem's timestamps are not the
+ * platform's clock. Small on purpose: the window is evidence, not a licence to attribute old work to a dead lease.
+ */
+const ABANDONED_WINDOW_SLACK_MS = 60_000;
+
+/**
+ * Whether a path was last written inside a window.
+ *
+ * Read from the filesystem, which is the only record an interrupted job leaves: it has no result, so its claims are
+ * whatever the disk says about when each file changed.
+ */
+function modifiedInside(root: string, path: string, from: number, to: number): boolean {
+  try {
+    const changed = statSync(join(root, path.replace(/\/+$/, ""))).mtimeMs;
+    return changed >= from && changed <= to;
+  } catch {
+    return false;
+  }
+}
 
 /** One checkout's changed paths, or the reason the read could not be produced. */
 interface ChangedPaths {
@@ -344,6 +367,24 @@ export function executeGetJobLedger(ctx: KampakuToolContext, args: GetJobLedgerA
   // Which checkouts this ledger's claims live in, so the *present but unclaimed* half is computed where
   // the writes actually happened rather than against a path the reader guessed.
   const checkouts = [...new Set(entries.map((entry) => entry.repositoryPath).filter((path): path is string => path !== null))];
+  // **What an abandoned lease wrote is nobody else's claim.** The subtraction above is only sound while every
+  // write on disk belongs to a job that reported it. An interrupted job reports nothing at all — it has no result
+  // record — so its writes fall through to "claimed by an earlier job" and disappear from this ledger exactly when
+  // a reader most needs them. Measured 2026-11-26 on eval suite 20's sixth run (`s20r6`): job `903d1189` appended
+  // `tax_cents` and raised the service to 1.5.0 before the worker was killed, the earlier 1.4.0 job already claimed
+  // `src/contract.js`, `unclaimedOnDisk` read empty for both checkouts, and the answer to *"is this change
+  // complete"* was *"nothing about tax_cents has landed, the service is still 1.4.0"* over a checkout that said
+  // otherwise. The lease window is the evidence the store already holds: a path modified inside it was written by
+  // that lease.
+  const abandonedWindows = listed
+    .filter((job) => job.status === "expired")
+    .map((job) => ({
+      jobId: job.id,
+      from: Date.parse(job.createdAt ?? "") - ABANDONED_WINDOW_SLACK_MS,
+      to: job.leaseExpiresAt ? Date.parse(job.leaseExpiresAt) : Date.now() + ABANDONED_WINDOW_SLACK_MS,
+    }))
+    .filter((window) => Number.isFinite(window.from) && Number.isFinite(window.to));
+
   const unclaimedOnDisk = checkouts.map((repositoryPath) => {
     if (!existsSync(repositoryPath)) {
       return {
@@ -356,9 +397,24 @@ export function executeGetJobLedger(ctx: KampakuToolContext, args: GetJobLedgerA
     }
     const changed = changedPathsInCheckout(repositoryPath);
     if (!changed.paths) return { repositoryPath, paths: [], needs: changed.needs };
+    const writtenByAnAbandonedLease = changed.paths.filter((path) =>
+      abandonedWindows.some((window) => modifiedInside(repositoryPath, path, window.from, window.to)),
+    );
+    const paths = [
+      ...changed.paths.filter((path) => !isPathClaimed(path, claimed)),
+      ...writtenByAnAbandonedLease,
+    ];
     return {
       repositoryPath,
-      paths: changed.paths.filter((path) => !isPathClaimed(path, claimed)).sort(),
+      paths: [...new Set(paths)].sort(),
+      ...(writtenByAnAbandonedLease.length > 0
+        ? {
+            needs:
+              `${writtenByAnAbandonedLease.join(", ")} changed during the lease of an abandoned job ` +
+              `(${abandonedWindows.map((window) => window.jobId).join(", ")}), so the work is on disk and ` +
+              "nothing recorded it: read it as written-but-unverified, not as another job's claim.",
+          }
+        : {}),
     };
   });
 

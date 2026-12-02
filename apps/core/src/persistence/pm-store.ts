@@ -92,6 +92,16 @@ export interface WorkItemRecord {
    * prose states. Empty means the plan forbids nothing.
    */
   frozenPaths: string[];
+  /**
+   * The linked repository this item's job works in, as its **url**.
+   *
+   * Absent means the project's primary repository, which is every item written before a project could hold
+   * more than one. Present means a leaf that said which side of a cross-repository change it belongs to, and
+   * the dispatch honours it: a job is leased into this checkout, not into `repositories[0]`. Measured
+   * 2026-11-26 on `ffc65bb` — every job reached the first repository, so the second side of a change could not
+   * be touched by any job at all.
+   */
+  repository?: string;
   dependsOn: string[];
   complexity?: WorkItemComplexity;
   goalId?: string;
@@ -276,6 +286,7 @@ export class PmStore extends BaseStore {
       // from a fixture or from an older path may not carry the field. Absent means "this item freezes nothing",
       // which is also what every row written before the column reads back as.
       frozenPathsJson: (item.frozenPaths ?? []).length > 0 ? JSON.stringify(item.frozenPaths) : null,
+      repository: item.repository ?? null,
       dependsOnJson: JSON.stringify(item.dependsOn),
       complexityJson: item.complexity ? JSON.stringify(item.complexity) : null,
       goalId: item.goalId ?? null,
@@ -337,6 +348,7 @@ export class PmStore extends BaseStore {
         routingReason: updated.routingReason ?? null,
         acceptanceCriteriaJson: JSON.stringify(updated.acceptanceCriteria),
         frozenPathsJson: (updated.frozenPaths ?? []).length > 0 ? JSON.stringify(updated.frozenPaths) : null,
+        repository: updated.repository ?? null,
         dependsOnJson: JSON.stringify(updated.dependsOn),
         complexityJson: updated.complexity ? JSON.stringify(updated.complexity) : null,
         goalId: updated.goalId ?? null,
@@ -594,6 +606,7 @@ export class PmStore extends BaseStore {
       assignedByAgentId: row.assignedByAgentId ?? undefined,
       routingReason: row.routingReason ?? undefined,
       frozenPaths: row.frozenPathsJson ? (JSON.parse(row.frozenPathsJson) as string[]) : [],
+      repository: row.repository ?? undefined,
       acceptanceCriteria: row.acceptanceCriteriaJson
         ? (JSON.parse(row.acceptanceCriteriaJson) as string[])
         : [],

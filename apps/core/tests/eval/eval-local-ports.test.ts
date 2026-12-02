@@ -165,9 +165,41 @@ describe("the local port block is declared once and read everywhere", () => {
     expect(statSync(probe).mode & 0o111, "scripts/ports.sh must be executable").toBeGreaterThan(0);
 
     const source = read("scripts/ports.sh");
+
     for (const command of ["list", "check", "free"]) {
       expect(source, `scripts/ports.sh must implement ${command}`).toContain(command);
     }
+  });
+
+  // **`free` never offers a port the block already assigns.** It walked the block and answered "free" for
+  // anything without a listener, so the first two answers on an idle machine were 28000 and 28001 — the
+  // second of which the block assigns to the model endpoint. Measured 2026-11-26 opening eval suite 20:
+  // the run's Core would have held the port its own request to the model needed. A declared assignment is
+  // not a candidate, whatever happens to be listening at the moment the question is asked.
+  it("offers only ports the block does not already assign", () => {
+    const assigned = Object.values(ports);
+    // A **live stack in this block is not a failure of the probe** — it is the case the probe is for. So the
+    // command may legitimately answer "only N free port(s)" and exit 1 on a machine running an eval suite, and
+    // asking for more ports than the block has left would make this lock depend on what else the operator is
+    // running. Ask for two, keep whatever came back, and check every answer against the declaration.
+    let free: string[] = [];
+    try {
+      free = execFileSync("bash", [join(root, "scripts/ports.sh"), "free", "2"], {
+        encoding: "utf8",
+        timeout: 30_000,
+        stdio: ["ignore", "pipe", "pipe"],
+      })
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
+    } catch (error) {
+      free = String((error as { stdout?: string }).stdout ?? "")
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
+    }
+
+    for (const port of free) expect(assigned).not.toContain(port);
   });
 
   /**

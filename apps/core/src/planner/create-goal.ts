@@ -5,6 +5,7 @@ import { planGoal } from "./plan.js";
 import type { ProjectJobContext } from "../application/pm/project-repository.js";
 import { constrainPlanToProject } from "../application/pm/project-repository.js";
 import { inferReadOnlyJob, inferRequiresDeliverables } from "../application/pm/deliverable-requirements.js";
+import { foreignCheckoutPaths } from "../application/pm/plan-repositories.js";
 import { inferPassingCheckScripts, inferRequiredChecksFromObjective } from "../application/pm/work-item-checks.js";
 import { dispatchRequiredChecks, expectsFailingCheck } from "../application/pm/leaf-checks.js";
 import { declarationsOf } from "../delegator/check-validation.js";
@@ -42,7 +43,10 @@ export interface CreateGoalRequest {
   projectId: string;
   objective: string;
   priority?: number;
-  repositoryRole?: RepositoryRole;
+  /** The role the project declares for the repository this job lands in. Free text, not the platform's enum. */
+  repositoryRole?: string;
+  /** The url of that repository, so the job carries which side of a multi-repository project it works in. */
+  repositoryUrl?: string;
   projectContext?: ProjectJobContext;
   memoryContext?: string;
   plannedTask?: PlannedTask;
@@ -98,11 +102,17 @@ export function resolveJobWritingPolicy(input: {
    */
   criteria?: string[];
   observationOnly?: boolean;
+  /**
+   * The project's **other** checkouts, so a clean-tree claim about one of them is not read as this leaf's ban
+   * (`foreignCheckoutPaths`, suite 20 run `s20r6`). Absent means the reading is unchanged.
+   */
+  foreignCheckouts?: string[];
 }): { readOnly: boolean; requiresDeliverables: boolean } {
   if (input.observationOnly === true) return { readOnly: true, requiresDeliverables: false };
+  const foreign = input.foreignCheckouts ?? [];
   return {
-    readOnly: inferReadOnlyJob(input.prose, input.criteria),
-    requiresDeliverables: inferRequiresDeliverables(input.prose, input.criteria),
+    readOnly: inferReadOnlyJob(input.prose, input.criteria, foreign),
+    requiresDeliverables: inferRequiresDeliverables(input.prose, input.criteria, foreign),
   };
 }
 
@@ -179,6 +189,11 @@ export async function createGoalWithPlan(
     prose: request.leafProse ?? request.objective,
     ...(request.leafCriteria ? { criteria: request.leafCriteria } : {}),
     ...(request.observationOnly === true ? { observationOnly: true } : {}),
+    // Which checkouts are somebody else's, so the leaf's isolation claim about them is not read as its own ban.
+    foreignCheckouts: foreignCheckoutPaths(
+      request.projectContext ? { repositories: request.projectContext.repositories } : undefined,
+      request.projectContext?.repositoryUrl ?? request.repositoryUrl,
+    ),
   });
   const readOnly = writingPolicy.readOnly;
   const requiredChecks = dispatchRequiredChecks(
@@ -222,6 +237,9 @@ export async function createGoalWithPlan(
     prompt,
     repositoryRole: taskPlan.repositoryRole,
     repositoryPath: request.projectContext?.repositoryPath,
+    // Which linked repository this job was released for. Optional, and absent for every single-repository
+    // project: a job there has only one place it could land, and saying so adds a field nobody reads.
+    repositoryUrl: request.repositoryUrl ?? request.projectContext?.repositoryUrl,
     workspaceDir: request.projectContext?.workspaceDir,
     // **Always sent, even when empty.** An empty list is the decision that this leaf owes no green check — the
     // baseline leaf, the repair leaf whose sibling's check is still red — and leaving the field out made it

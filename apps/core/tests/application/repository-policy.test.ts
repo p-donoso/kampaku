@@ -328,6 +328,59 @@ describe("repository policy", () => {
     }
   });
 
+  /**
+   * The multi-repository case eval suite 20 depends on.
+   *
+   * A project that links a service and a client is the shape the suite measures, and the validation that
+   * guarded it was written for a list of one: every check ran per entry, so the **set** was never checked at
+   * all. Two consequences, both measured 2026-11-26 on `ffc65bb` while opening the suite: a second link could
+   * repeat the first one's role and nothing noticed, and a role outside the platform's own five directory names
+   * was stored and then silently rewritten to `web` at dispatch, so the record and the work disagreed about
+   * which repository was which.
+   */
+  it("validates a multi-repository project as a set, keeping each declared role", () => {
+    const { dir } = setup();
+    const service = join(dir, "orders-service");
+    const client = join(dir, "orders-client");
+    mkdirSync(service, { recursive: true });
+    mkdirSync(client, { recursive: true });
+
+    const validated = validateRepositories([
+      { url: `file://${service}`, role: "service" },
+      { url: `file://${client}`, role: "client" },
+    ]);
+
+    expect(validated.map((repository) => repository.role)).toEqual(["service", "client"]);
+    expect(new Set(validated.map((repository) => repository.url)).size).toBe(2);
+  });
+
+  it("refuses a multi-repository set when one link is wrong, naming the failing link", () => {
+    const { dir } = setup();
+    const service = join(dir, "orders-service");
+    mkdirSync(service, { recursive: true });
+
+    // The set is validated as a whole: a good first link does not carry a bad second one through.
+    expect(() =>
+      validateRepositories([
+        { url: `file://${service}`, role: "service" },
+        { url: `file://${join(dir, "orders-client")}`, role: "client" },
+      ]),
+    ).toThrow(/orders-client.*does not exist as a directory/s);
+  });
+
+  it("refuses two links to the same checkout, which is one repository wearing two roles", () => {
+    const { dir } = setup();
+    const service = join(dir, "orders-service");
+    mkdirSync(service, { recursive: true });
+
+    expect(() =>
+      validateRepositories([
+        { url: `file://${service}`, role: "service" },
+        { url: `file://${service}`, role: "client" },
+      ]),
+    ).toThrow(/twice|same checkout|duplicate/i);
+  });
+
   it("honours the explicit workspace opt-in", () => {
     const { dir, workspaceRoot } = setup();
     const insidePath = join(workspaceRoot, "voice-language-trainer");

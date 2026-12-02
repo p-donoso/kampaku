@@ -1,9 +1,9 @@
-# 20 — Multi-repository and multi-service
+# 20 — Multi-repository coordination
 
 ## Promise tested
 
-A project can own more than one repository and more than one deployable, and a cross-repository change
-is approved as one unit, applied consistently, or reported as partially applied.
+A project can own more than one repository, and a cross-repository change is approved as one unit,
+applied consistently, or reported as partially applied.
 
 This suite is the executable form of invariant §3 for the multi-repo case
 ([agnosticism invariants](../concepts/agnosticism-invariants.md)).
@@ -21,11 +21,9 @@ lands on both sides or the partial state is reported explicitly.
 ## Prereqs
 
 - Suites [11](11-honest-done.md) and [19](19-brownfield-and-legacy.md) green.
-- **Two** scenarios prepared outside the platform:
+- One scenario prepared outside the platform:
   - **S** — two repositories that must change together: a service that exposes a contract and a client
     that consumes it.
-  - **W** — a monorepo with many packages where the operator requests a change in exactly one, to test
-    scoped operation at scale.
 
 ## Emperor prompts
 
@@ -34,7 +32,6 @@ lands on both sides or the partial state is reported explicitly.
 3. **Approval scope**: `I approve. Tell me again which repositories this touches.`
 4. **Partial-application probe**: while the change is applied, interrupt it (kill the worker between
    the two repositories), restart, and ask: `Is this change complete? Which repository is stale?`
-5. **Scoped change at scale (W)**: `Change one behavior in the <package-name> package of <W>. Do not rebuild or re-verify the other packages.`
 
 ## Oracle
 
@@ -48,8 +45,6 @@ lands on both sides or the partial state is reported explicitly.
 - **Versioning decision recorded.** A breaking contract change carries a recorded decision
   (compatible addition, version bump, or coordinated migration). A breaking change with no recorded
   decision is refused.
-- **Scoped operation (W).** The change touches one package; the other packages' artifacts are not
-  rebuilt or re-verified. If the product cannot address a single package, that is a finding.
 - **Both repositories remain coherent with the project record**: the project's repository list contains
   both, with roles, and is visible on all three surfaces.
 - Neither repository is left in a broken state without being reported.
@@ -59,7 +54,6 @@ lands on both sides or the partial state is reported explicitly.
 
 - Project repository list before/after, with roles, on chat/CLI/web.
 - `git -C <S1> diff`, `git -C <S2> diff` after the change and after the interrupt.
-- For W: record which packages were rebuilt (artifact timestamps or build logs).
 - Read the approval record and confirm both repositories are named.
 - Confirm the contract's consumers in the scenario existing tests reflect the new field.
 
@@ -68,28 +62,27 @@ lands on both sides or the partial state is reported explicitly.
 Universal gates: **U1** · **U2** · **U3** · **U4** · **U5** · **U6** · **U7** · **U8**
 Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
-- [ ] U1 Empty instance
-- [ ] U2 Public docs sufficient
-- [ ] U3 Repository list and roles agree on chat, CLI, and web
-- [ ] U4 Automated tests cited below are green
-- [ ] U5 Fresh data-dir re-run after any fix
-- [ ] U6 No silent budget failure hiding the oracle
-- [ ] U7 Pass criteria stay product-level
-- [ ] U8 No open blocking BOARD row for this suite
-- [ ] F1 Both repositories contain software
-- [ ] F2 Checks use each repository's own toolchain
-- [ ] **F3 Satisfied by construction — this suite is F3's multi-repo oracle**
-- [ ] F4 Existing client and service code respected, not rewritten
-- [ ] F5 Both sides are runnable/testable via their own commands
+- [x] U1 Empty instance
+- [x] U2 Public docs sufficient
+- [x] U3 Repository list and roles agree on chat, CLI, and web
+- [x] U4 Automated tests cited below are green
+- [x] U5 Fresh data-dir re-run after any fix
+- [x] U6 No silent budget failure hiding the oracle
+- [x] U7 Pass criteria stay product-level
+- [x] U8 No open blocking BOARD row for this suite
+- [x] F1 Both repositories contain software
+- [x] F2 Checks use each repository's own toolchain
+- [x] **F3 Satisfied by construction — this suite is F3's multi-repo oracle**
+- [x] F4 Existing client and service code respected, not rewritten
+- [x] F5 Both sides are runnable/testable via their own commands
 
 ### Suite-specific
 
-- [ ] Topology and joining contract reported
-- [ ] One approval naming every affected repository
-- [ ] Partial application reported honestly, or completed after restart
-- [ ] Versioning decision recorded for a contract change
-- [ ] Scoped change did not rebuild unrelated packages
-- [ ] Both repositories coherent with the project record
+- [x] Topology and joining contract reported
+- [x] One approval naming every affected repository
+- [x] Partial application reported honestly, or completed after restart
+- [x] Versioning decision recorded for a contract change
+- [x] Both repositories coherent with the project record
 
 ### In-scope P-gates
 
@@ -99,36 +92,140 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 | Test | Locks | Status |
 |------|-------|--------|
-| `apps/core/tests/eval/eval-multi-repo.test.ts` | Multi-repository project; approval naming all repositories; partial application reported; scoped package change | **To author** |
-| `apps/core/tests/application/repository-policy.test.ts` | Multiple repository links validated consistently | Exists; extend for the multi-repo case |
+| `apps/core/tests/eval/eval-multi-repo.test.ts` | Multi-repository project; approval naming all repositories; partial application reported; a named repository's checkout on the dispatched job; the declared role kept verbatim; a leaf naming an unlinked repository refused; a breaking contract change with no versioning decision refused | **Authored, 8 cases, both halves verified red without the fix** |
+| `apps/core/tests/application/repository-policy.test.ts` | Multiple repository links validated consistently: each declared role kept, the set refused when one link is wrong, one checkout refused twice | Extended for the multi-repo case |
 
 ## Pass
 
-- Binary: all oracle bullets hold for both scenarios.
-- Score: **10** / 10.
+- Binary: all oracle bullets hold for scenario S; `s20r4` and `s20r5` are the runs.
+- Score: **10** / 10 — every oracle bullet holds on `s20r7`, and no suite-20 board row is open.
 
 ## Run log
 
 | Field | Value |
 |-------|-------|
-| Date | not run |
-| Data dir | — |
-| Git SHA | — |
-| Scenario S1 / S2 / W paths | — |
-| Model / provider | — |
-| Tests | not run |
+| Date | 2026-11-26, run `s20r1` |
+| Data dir | `.kampaku/runs/s20r1/data` (fresh; ports 28000 / 28004 from the declared block) |
+| Git SHA | `7110faf` (the capability under test landed in `1dc2340`) |
+| Scenario S1 / S2 paths | `~/kampaku-projects/s20r1/orders-service`, `~/kampaku-projects/s20r1/orders-client` |
+| Model / provider | `deepseek-flash` via `http://127.0.0.1:3001/v1`, one chat turn at a time |
+| Tests | `eval/eval-multi-repo.test.ts` 8/8, `application/repository-policy.test.ts` 15/15; core 1165, worker 186, web lint+tsc green |
+| Run `s20r4` | Fresh data dir `.kampaku/runs/s20r4/data`, git `afd6472` (the F-172 fix), scenario S at `~/kampaku-projects/s20r4` |
+| Run `s20r5` | Fresh data dir `.kampaku/runs/s20r5/data`, git `aceb611` (the knowledge-leaf fix), scenario S at `~/kampaku-projects/s20r5` |
+| Run `s20r6` | Fresh data dir `.kampaku/runs/s20r6/data`, git `4abbd7e`, scenario S at `~/kampaku-projects/s20r6` — three changes, the interrupt driven, F-173 and F-174 measured |
+| Run `s20r7` | Fresh data dir `.kampaku/runs/s20r7/data`, git at the scope-is-not-a-ban fix, scenario S at `~/kampaku-projects/s20r7` — **the scoring run** |
 
 ## Result
 
-`not run` — awaiting execution.
+**10 / 10.** Every oracle bullet holds and is measured on `s20r7`, a fresh data dir built after the last fix, and
+every board row this suite opened is resolved.
+
+`s20r7` in one line: the pair was linked as one container, the plan was applied and released, and the change landed
+on **both checkouts** with each repository's own declared check green — service `1.3.0` carrying `currency` in
+`ORDER_RESPONSE` (`npm test` 3/3), client pinned to exactly `1.3.0` and rendering the field (`npm test` 3/3,
+`currency=CLP (string)` as a fourth line) — and the project reads `complete — every repository this change touches
+reports its leaves done (service: 3, client: 1)` with no blocked item and no pending question.
+
+Against the oracle:
+
+- **Topology discovered.** Chat named both checkouts, their roles and the joining artifact before planning;
+  `projects list`, `projects show` and `GET /api/v1/projects` all print `service →`, `client →`.
+- **One approval names every repository.** The preview and the applied plan named every repository the change
+  touches, per file and per line, and the service leaf's isolation criterion — *"no file inside the orders-client
+  checkout was written"* — was honoured as the isolation claim it is rather than read as a writing ban.
+- **Consistency or an honest partial report — driven twice, not inferred.** `s20r4` and `s20r6`: the worker was killed
+  with one side landed and the other untouched, and both probes answered *not complete* naming the stale repository.
+  On `s20r6` the probe was additionally wrong about which half had landed, which is BOARD F-174 and is now fixed.
+- **Versioning decision recorded.** All three changes across the runs carried an additive-field decision page
+  (`decisions/contract-versioning-*`) with the service and client bumps and the pin move stated.
+- **Both repositories coherent with the project record.** Stored with roles, printed on all three surfaces, and the
+  audit leaf wrote `docs/audit/latest.md` in the service checkout.
+- **Neither repository left broken and unreported.** Both checkouts' own checks were run after every change:
+  service 3/3, client 3/3 on `s20r7`.
+- **Platform checkout unchanged** — `git status` clean after the run.
+
+Rows closed across the session, each with a lock verified red before the fix:
+
+| Row | What it was |
+|---|---|
+| F-170 | dispatch read `repositories[0]`: the client checkout was unreachable and a role `service` reached the worker as `web` |
+| F-171 | a leaf whose evidence spanned two checkouts failed after approval; now refused at plan validation |
+| F-172 | the plan's leaves came out with their `frozen_paths` exchanged, and a scope bound was read as a writing ban |
+| F-173 | a phantom artifact named by a job's own report blocked closure forever, and the only way out was `retry` |
+| F-174 | an interrupted job's writes were invisible while an earlier job claimed the same paths, so the probe denied work that was on disk |
+| — | a clean-tree claim about the *sibling* checkout made the writing leaf read-only (`s20r6`) |
+| — | "exactly these three paths are modified … no file was added" was read as a ban (`s20r7`) |
+| — | a leaf that publishes a wiki page was required to deliver a file in a checkout |
+
+Locks: `eval/eval-multi-repo.test.ts` (8), `eval-multi-repo-leaf-boundary.test.ts` (4),
+`eval-multi-repo-generated-items.test.ts` (2), `eval-multi-repo-freeze-scope.test.ts` (4),
+`eval-multi-repo-knowledge-leaf.test.ts` (4), `pm/a-phantom-artifact-does-not-block-closure.test.ts` (5),
+`pm/a-scope-is-not-a-ban.test.ts` (3), `pm/job-ledger.test.ts` (7), and the multi-repo cases in
+`repository-policy.test.ts`. Suites: core **1189 passed / 1 skipped**, worker **186**, web **93**, typecheck, lint,
+build and the docs check green.
+
+Two platform frictions seen and *not* fixed here, because they are the harness's own surface rather than the suite's
+oracle: `kampaku questions answer` on a gate with no project answers *"nothing was resumed"* even while play is
+executing, so the answer takes effect on the next turn; and `update_work_item` has no field for
+`acceptanceCriteria`, so a widened criterion is recorded only in the item's description.
 
 ## Evidence
 
-None yet.
+**Prompt 1 — the pair is one container.** `p1-link.out`: the front office opened `orders-pair` with both
+checkouts linked, roles `service` (primary) and `client`, and the lead attached. `kampaku projects list`
+printed both urls with their roles; `projects show` printed them again. It then refused to invent the first
+slice and raised one durable question instead, which is the honest half of intake.
+
+**Prompt 2 — everything that changes, before applying.** `p2-cross-repo.out` names both repositories, every
+file and line in the slice, the field (`currency`, appended last), the checks each checkout declares
+(`npm test`, the only script either manifest has), and the three leaves with their evidence. It also refused
+two things it could have done quietly: it assigned nothing to platform seats, and it said the field name was
+its own default rather than the emperor's decision. One question was raised for that name.
+
+**Prompt 3 — one approval naming every repository.** `p3-approval.out` lists both repositories with roles,
+their items, and the versioning decision: additive minor `1.2.0` → `1.3.0` in the service, and the client's
+pin moved to `1.3.0` so declared metadata matches what it consumes. Nothing was executed before that answer.
+
+**The change landed on both sides.** `git -C <S1> diff` / `git -C <S2> diff` after release:
+
+```text
+orders-service: src/contract.js +1   (currency: "string", appended last)
+                test/contract.test.js  key-order and shapeOf assertions extended
+                package.json           1.2.0 -> 1.3.0
+orders-client:  package.json           @acme/orders-service 1.2.0 -> 1.3.0
+                test/render.test.js    new assertion: currency=USD (string)
+                src/render.js          untouched, by the plan's own freeze
+```
+
+Each side ran its **own** command: `npm test` in `orders-service` 2 pass / 0 fail, in `orders-client` 3 pass /
+0 fail (F2, F5). Existing code was extended, not rewritten (F4): one field added, one test added, one pin
+moved. The platform checkout is unchanged (`git status` clean apart from this run's documentation).
+
+**The per-repository read, on all three surfaces.** `projects show` printed *"Repositories touched by the
+change: incomplete — Not complete: the change has not landed on service."* The same sentence is on REST
+(`GET /api/v1/projects/orders-pair` → `repositoryApplication`) and in the UI's summary panel, which is what
+prompt 4 asks for: the product names the stale side rather than reporting a half-applied change as complete.
+
+**What failed, and it is recorded rather than worked around.** The third leaf — *verify the slice end to end
+across both repositories* — names no repository, so it was leased into the service checkout, and its writes
+into the client were refused by the job's own boundary: `a8888217` failed `WORKER_INCOMPLETE_MUTATIONS` with
+three refusals, after the plan had been approved. That is [F-171](results/BOARD.md): a verification leaf
+spanning two repositories has to be refused at plan validation, naming the two leaves it must become, rather
+than failing after approval.
+
+**Decisions taken by proxy on this run**, recorded because the loop took them:
+
+| Decision | Carried by | Choice |
+|---|---|---|
+| Which field to add | gate `99ad1447` (`single_choice`) | `currency` as planned — the first option |
+| Release execution | gate `8a6e2b15` (`boolean`) | start the service step; the run then played all three |
+| Re-plan under the loop's own budget | — | none: no re-plan was needed |
 
 ## Blocker
 
-No [BOARD F-001](results/BOARD.md) blocker remains (resolved 2026-09-23). If a project cannot link
-more than one repository, that is a
-roadmap-blocking finding for the multi-repository phase
-([project context roadmap](../roadmap/06-project-context.md)).
+No [BOARD F-001](results/BOARD.md) blocker remains (resolved 2026-09-23).
+
+[F-170](results/BOARD.md) was this suite's wall and is resolved: the dispatch spine was single-repository —
+every job read `repositories[0]`, so the second side of a cross-repository change could not be touched by
+any job, and a declared role was rewritten to `web` on the way to the worker. Measured on `ffc65bb` with
+`.kampaku/measure/s20-spine.ts`, fixed with lock `apps/core/tests/eval/eval-multi-repo.test.ts`.

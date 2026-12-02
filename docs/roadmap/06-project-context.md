@@ -157,6 +157,10 @@ plural and external: a project references repositories, and is never one.
 - [ ] Stale discovery may be mistaken for current truth; every value needs freshness.
 - [ ] Context may become a second memory store; keep detail in the repository or shared knowledge.
 - [ ] Multi-repository projects need explicit primary and supporting roles.
+- [ ] Defer coordinated changes across multiple modules or libraries in one repository until a later,
+  explicitly prioritized capability phase. Package-scoped checks remain covered by
+  [quality and testing](03-quality-and-testing.md); this item concerns cross-module planning,
+  approval, execution, and verification.
 
 ## Delivery record
 

@@ -212,6 +212,7 @@ Rules:
 - description min 200 characters: context, target file paths, verifiable commands.
 - acceptance_criteria must include the repository's own check command (whatever its toolchain declares) or a file-exists check. Never name a package manager or runner the repository does not use.
 - State in frozen_paths any file or module this leaf must NOT change, and also say it in the description. The platform reads both: the field is enforced at the worker's write boundary, and a freeze stated only in prose is read out of it, but a freeze a planner never wrote anywhere is enforced by nothing.
+- When this project links more than one repository, every leaf states the "repository" field: the declared role of the repository it lands in. Work on a contract goes to the repository that produces it; the change that consumes it goes to the repository that reads it. A leaf that names no repository lands in the project's primary repository, which is the wrong side of a cross-repository change half the time.
 - Do not pack more than 3 file creations or more than 2 check commands into one leaf.
 - If the parent is still feature-sized, emit nested containers only when necessary; prefer leaf micro-tasks.
 ${granularityPromptBlock(granularity)}

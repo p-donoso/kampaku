@@ -60,9 +60,30 @@ const EVIDENCE_ONLY_PATTERN =
 const WRITING_BAN_PATTERN =
   /\b(?:(?:do not|don't|does not|must not|never|no)\s+(?:(?:edit|create|delete|write|modify|change|touch)\b[\s,]*(?:or\s+|and\s+)?){1,4}(?:anything|any\s+(?:file|files|source|code|path|paths|content)|the\s+(?:checkout|repository|repo|working\s+tree)|a\s+file\b)|(?:edit|create|delete|write|modify|change|touch|add|remove)\s+no\s+(?:files?|paths?|changes?|edits?|director(?:y|ies))\b|writ(?:e|es|ing|ten)\s+nothing\b|nothing\s+(?:is|was|gets)\s+(?:written|changed|edited)|no\s+(?:\w+\s+){0,4}(?:file|files|source|code|path|paths)\s+(?:\w+\s+){0,4}(?:may|must|should|is|are|will|can)\s+be\s+(?:changed|edited|written|modified|created|deleted|touched))/i;
 
+/**
+ * A writing ban **scoped to the files a leaf may change** — which is the licence for those files, not a ban.
+ *
+ * *"Do not edit any file outside the two target paths"* is how a plan says *change these two files and nothing
+ * else*, and `WRITING_BAN_PATTERN` read the first five words and made the leaf read-only. Measured 2026-11-26 on
+ * eval suite 20's third live run (`s20r3`): the leaf whose entire purpose was to append `currency` to the service's
+ * contract was dispatched `readOnly: true, requiresDeliverables: false`, and its job answered honestly that the
+ * edit could not be made. The plan had named the field, the files, the order of the keys and the check — and then
+ * forbade the job to write.
+ *
+ * **Only while the leaf also asks for a change elsewhere in its text.** A bare *"may not write anywhere outside
+ * `docs/report.md`"* on a leaf that asks for nothing is a ban with a bound, and reading it as a licence would let
+ * a leaf write a file nobody asked it to write.
+ */
+const SCOPED_WRITING_BAN =
+  /\b(?:do not|don't|does not|must not|never|no)\s+(?:(?:edit|create|delete|write|modify|change|touch)\b[\s,]*(?:or\s+|and\s+)?){1,4}(?:anything|any\s+(?:file|files|source|code|path|paths|content)|a\s+file)\s+(?:outside|beyond|other than|except)\b/i;
+
 /** Whether the text bans this leaf from writing at all. */
 export function bansWriting(text: string): boolean {
-  return WRITING_BAN_PATTERN.test(text);
+  if (!WRITING_BAN_PATTERN.test(text)) return false;
+  // The ban is lifted only by a scope bound **and** a request: the two together are a licence.
+  if (!SCOPED_WRITING_BAN.test(text)) return true;
+  // The bound is read out before the verbs are looked for, so the licence it grants is not itself read as a ban.
+  return !asksForAChange(text.replace(SCOPED_WRITING_BAN, " "));
 }
 
 /**
@@ -122,9 +143,67 @@ function withoutOtherFilesClauses(text: string): string {
     .join(" ");
 }
 
+/**
+ * A clean-tree claim is about **the tree it names** — and a leaf names its sibling's tree to say it did not touch it.
+ *
+ * *"The completion report confirms no file inside the orders-client checkout was written"* is how a leaf on the
+ * **service** side states the isolation this whole platform rests on. `CLEAN_TREE_PATTERNS` read `no file … written`
+ * and answered *this leaf must leave its tree untouched*, so the leaf that existed to append a field was dispatched
+ * `readOnly: true, requiresDeliverables: false`, landed nothing, and reported success over an untouched checkout —
+ * measured 2026-11-26 on eval suite 20's sixth run (`s20r6`), one run after the same reading was fixed for the
+ * `do not edit any file outside X` phrasing.
+ *
+ * So clauses naming a **checkout that is not this leaf's** are removed before the tree is read. The paths are the
+ * project's own linked checkouts, handed in by the caller that holds them; absent, nothing is filtered and the
+ * reading is exactly what it was — the safe direction, because the failure this prevents is a leaf forbidden to
+ * write the thing it was sent to write.
+ */
+function withoutForeignCheckoutClauses(text: string, foreignCheckouts: readonly string[]): string {
+  if (foreignCheckouts.length === 0) return text;
+  const trimmed = foreignCheckouts.map((path) => path.replace(/\/+$/, "")).filter(Boolean);
+  if (trimmed.length === 0) return text;
+  // A plan names its siblings both ways, and the shorter one is the common one: the real criterion reads *"no file
+  // inside the orders-client checkout was written"*, which carries the directory's name and not its absolute path
+  // (suite 20 run `s20r6`). The basename is what identifies a checkout in a sentence, so both are matched — and the
+  // **own** checkout's basename is not in this list, which is what keeps the reading honest.
+  const names = trimmed.flatMap((path) => {
+    const base = path.split("/").filter(Boolean).at(-1);
+    return base && base !== path ? [path, base] : [path];
+  });
+  return text
+    .split(/(?<=[.!?;,\n])\s/)
+    .filter((clause) => !names.some((name) => clause.includes(name)))
+    .join(" ");
+}
+
+/**
+ * *"No file was added"* beside a list of the files to **modify** is the second half of a scope.
+ *
+ * > *"Exactly these three paths are modified: src/contract.js, package.json, test/contract.test.js; the completion
+ * > report states that no file was added and no check command was added."*
+ *
+ * That is one sentence doing one job — bound the change — and `CLEAN_TREE_PATTERNS` read the second clause as the
+ * opposite of the first: leave the tree untouched. Measured 2026-11-26 on eval suite 20's seventh run (`s20r7`), where
+ * it dispatched the service leaf `readOnly: true, requiresDeliverables: false`; three jobs then reported *"this job
+ * is read-only, so no edits were made"*, the contract stayed at 1.2.0, and the pair stalled on a sentence that exists
+ * to license the edit.
+ *
+ * Only the *added/created* phrasing, and only when the text names a path it wants changed. A leaf told its tree must
+ * be byte-identical, or that `git status` must come out empty, keeps the ban it was given (suite 19 `s19r25`).
+ */
+const NOTHING_ADDED_PATTERN = /\bno\s+(?:files?|paths?|entries)\b[^.\n]{0,40}\b(?:added|created)\b/i;
+const PATH_NAMED_PATTERN = /\b[\w.-]+\/[\w./-]*[\w]\b/;
+
 /** Whether the text requires the checkout to be left exactly as it was found. */
-export function requiresCleanCheckout(text: string): boolean {
-  const whole = withoutOtherFilesClauses(text);
+export function requiresCleanCheckout(text: string, foreignCheckouts: readonly string[] = []): boolean {
+  let whole = withoutForeignCheckoutClauses(withoutOtherFilesClauses(text), foreignCheckouts);
+  // The scope reading: a request to change named paths, plus a claim that nothing was *added*.
+  if (NOTHING_ADDED_PATTERN.test(whole) && PATH_NAMED_PATTERN.test(whole) && asksForAChange(whole)) {
+    whole = whole
+      .split(/(?<=[.!?;,\n])\s/)
+      .filter((clause) => !NOTHING_ADDED_PATTERN.test(clause))
+      .join(" ");
+  }
   return CLEAN_TREE_PATTERNS.some((pattern) => pattern.test(whole));
 }
 
@@ -160,7 +239,11 @@ const PROOF_VERB_PATTERN =
  * is the control the lock states. Silence stays the safe direction: a sentence with neither reading requires a file,
  * and a leaf nobody phrased well is a plan defect, not an exemption.
  */
-export function isEvidenceOnlyObjective(objective: string, criteria: string[] = []): boolean {
+export function isEvidenceOnlyObjective(
+  objective: string,
+  criteria: string[] = [],
+  foreignCheckouts: readonly string[] = [],
+): boolean {
   if (hasEvidenceOnlyWording(objective)) return true;
   // A ban on writing is not weighed against the verbs the rest of the paragraph names: a leaf told it may not write
   // cannot be required to produce a file, and a description that lists `git status` fields will always name some
@@ -169,7 +252,12 @@ export function isEvidenceOnlyObjective(objective: string, criteria: string[] = 
   // The tree the leaf's own evidence demands, from either half of what it carries. A leaf that must leave
   // `git status --porcelain` empty cannot also owe a file, and the satisfiable side is the tree — a criterion cannot
   // be met by writing something and then deleting it (`requiresCleanCheckout`, suite 19 `s19r25`).
-  if (requiresCleanCheckout(objective) || criteria.some((criterion) => requiresCleanCheckout(criterion))) return true;
+  if (
+    requiresCleanCheckout(objective, foreignCheckouts) ||
+    criteria.some((criterion) => requiresCleanCheckout(criterion, foreignCheckouts))
+  ) {
+    return true;
+  }
   return PROOF_VERB_PATTERN.test(objective) && !asksForAChange(objective);
 }
 
@@ -212,9 +300,43 @@ function asksForAChange(text: string): boolean {
   return false;
 }
 
+/**
+ * A leaf whose artifact is a **knowledge page** rather than a file in a checkout.
+ *
+ * The platform publishes pages through its own tool, and a job is leased into one repository checkout whose write
+ * boundary refuses anything outside it. So a leaf told to revise a wiki page, in a tree where it owns nothing, can
+ * only ever fail: measured 2026-11-26 on eval suite 20's fourth live run (`s20r4`), where the documentation leaf of
+ * a two-repository change ran twice (`d9d2cf51`, `85c418f6`) and each run tried to create a `wiki/` directory in the
+ * service checkout and was refused — correctly, and to no purpose.
+ *
+ * The same class as the audit gate's "this phase owes no file": the artifact lives in the platform's record rather
+ * than in somebody else's tree.
+ *
+ * **Narrow on purpose.** The leaf must name the publication *and* ask for no path of its own. A leaf that publishes
+ * and edits a file still owes that file — `namesNoPathOfItsOwn` is what keeps this from becoming "documentation
+ * leaves never write", which would let a leaf write code nobody asked for.
+ */
+export function publishesKnowledgeOnly(objective: string, criteria: string[] = []): boolean {
+  const text = [objective, ...criteria].join("\n");
+  if (!KNOWLEDGE_PUBLICATION_PATTERN.test(text)) return false;
+  return !PATH_TOKEN_PATTERN.test(objective);
+}
+
+/** The tool and the artifacts that mean "this leaf publishes a page". */
+const KNOWLEDGE_PUBLICATION_PATTERN = /\b(?:propose_wiki_edit|wiki page|wiki pages|knowledge page|project knowledge)\b/i;
+
+/** A path the leaf asks for — the thing that makes it a writing leaf whatever else it says. */
+const PATH_TOKEN_PATTERN =
+  /(?:^|[\s`'"])(?:[\w.-]+\/)+[\w.-]+\.(?:js|mjs|cjs|ts|tsx|jsx|py|go|rs|rb|java|kt|cs|php|swift|md|json|ya?ml|toml|ini|cfg|sh|sql|html|css)\b/i;
+
 /** Whether the job must produce files. The deliverables gate's question. */
-export function inferRequiresDeliverables(objective: string, criteria: string[] = []): boolean {
-  return !isEvidenceOnlyObjective(objective, criteria);
+export function inferRequiresDeliverables(
+  objective: string,
+  criteria: string[] = [],
+  foreignCheckouts: readonly string[] = [],
+): boolean {
+  if (publishesKnowledgeOnly(objective, criteria)) return false;
+  return !isEvidenceOnlyObjective(objective, criteria, foreignCheckouts);
 }
 
 /**
@@ -224,6 +346,11 @@ export function inferRequiresDeliverables(objective: string, criteria: string[] 
  * rule is exactly the job that is refused at the write boundary, and a job that may write is failed when it
  * writes nothing.
  */
-export function inferReadOnlyJob(objective: string, criteria: string[] = []): boolean {
-  return isEvidenceOnlyObjective(objective, criteria);
+export function inferReadOnlyJob(
+  objective: string,
+  criteria: string[] = [],
+  foreignCheckouts: readonly string[] = [],
+): boolean {
+  if (publishesKnowledgeOnly(objective, criteria)) return true;
+  return isEvidenceOnlyObjective(objective, criteria, foreignCheckouts);
 }

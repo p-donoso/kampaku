@@ -203,6 +203,25 @@ export interface WorkItemDetail {
 
 export interface ProjectOverview {
   project: ProjectRecord;
+  /**
+   * Per linked repository: what landed there and what has not.
+   *
+   * The same sentence the CLI and REST print, so an operator asking *"is this change complete, and which
+   * repository is stale?"* gets one answer on all three surfaces instead of a repository list beside a work-item
+   * count (eval suite 20). Optional because a Core older than the field answers without it.
+   */
+  repositoryApplication?: {
+    complete: boolean;
+    summary: string;
+    repositories: Array<{
+      url: string;
+      role: string;
+      primary: boolean;
+      total: number;
+      open: string[];
+      complete: boolean;
+    }>;
+  };
   documents: Array<{ id: string; slug: string; title: string; contentMd: string }>;
   milestones: Array<{ id: string; title: string; description?: string | null; status: string }>;
   workItems: WorkItemTreeNode[];

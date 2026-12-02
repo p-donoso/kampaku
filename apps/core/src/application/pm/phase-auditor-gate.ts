@@ -266,6 +266,15 @@ export function ensurePhaseAuditorWorkItem(
     status: "todo",
     priority: 0,
     sortOrder: maxSort + 10,
+    // **The phase's repository, read from the leaf it samples.** The audit verifies work that landed in a
+    // checkout, so it runs in that checkout: dropping the field sent the audit into the project's primary
+    // repository while the phase it audits lived in another. The phase container's own field is the authority,
+    // fallen back to the sampled leaf's, because a phase over a multi-repository change may declare neither.
+    ...(phase.repository
+      ? { repository: phase.repository }
+      : sampled?.repository
+        ? { repository: sampled.repository }
+        : {}),
     // The audit writes its own artifact; the phase's freezes are not the auditor's to bypass, and the audit
     // leaf's own text declares none.
     frozenPaths: [],

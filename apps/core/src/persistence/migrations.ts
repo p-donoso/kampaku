@@ -418,6 +418,11 @@ export function runIncrementalMigrations(sqlite: Database.Database): void {
   addColumnIfMissing(sqlite, "roadmap_milestones", "executed_by", "TEXT DEFAULT 'ai_agents'");
 
   addColumnIfMissing(sqlite, "work_items", "acceptance_criteria_json", "TEXT");
+  // Which linked repository an item's job works in, as the repository's url. Rows written before the column
+  // read back as null, which means the project's primary repository — the only one a job could reach when they
+  // were written (measured 2026-11-26 on `ffc65bb`). Declared here rather than in the sprint migration above,
+  // because that one rebuilds the table and would drop it.
+  addColumnIfMissing(sqlite, "work_items", "repository", "TEXT");
   addColumnIfMissing(sqlite, "work_items", "depends_on_json", "TEXT");
   addColumnIfMissing(sqlite, "work_items", "complexity_json", "TEXT");
   addColumnIfMissing(sqlite, "work_items", "goal_id", "TEXT");

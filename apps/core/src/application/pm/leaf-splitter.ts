@@ -285,6 +285,13 @@ export function applyDeterministicLeafSplit(
         assigneeAgentId: original.assigneeAgentId,
         assignedByAgentId: original.assignedByAgentId,
         acceptanceCriteria,
+        // **The repository belongs to the work too.** A slice of a client leaf is client work, and dropping the
+        // field sent it into the project's primary checkout — the service. Measured 2026-11-26 on suite 20's
+        // second run (`s20r2`): the client leaf was split into two slices, slice 1 was dispatched into
+        // `orders-service`, tried to write `..` and was refused by the boundary. The parent's field is
+        // inherited rather than re-derived for the same reason as the freeze below: the splitter writes the
+        // description, so the slice's own prose no longer says which side it belongs to.
+        ...(original.repository ? { repository: original.repository } : {}),
         // The freeze belongs to the work, not to the split: a parent that must not touch a file does not license
         // its slices to touch it. Inherited rather than re-derived, because a slice's description is written by
         // the splitter and no longer contains the parent's sentence.
@@ -327,6 +334,9 @@ export function ensureLeafSplitWorkItem(
     id: uuidv4(),
     projectId: overweight.projectId,
     parentId: overweight.parentId,
+    // Sibling of the leaf it splits, in the same repository: a coordinator that landed in another checkout would
+    // be a step of a different cross-repository change (suite 20 `s20r2`).
+    ...(overweight.repository ? { repository: overweight.repository } : {}),
     frozenPaths: overweight.frozenPaths,
     title: `Split overweight task — ${overweight.title}`,
     description: [
