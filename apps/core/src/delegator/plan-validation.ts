@@ -5,7 +5,14 @@ import {
 } from "./plan-granularity.js";
 import { validateVerticalSlicePlan } from "./vertical-slice.js";
 import { inferRequiredCheckScripts } from "../application/pm/work-item-checks.js";
-import { landsAChange, preChangeCriteriaOf, preChangeEvidenceFinding } from "./pre-change-evidence.js";
+import {
+  inventedEvidencePaths,
+  landsAChange,
+  preChangeCriteriaOf,
+  preChangeEvidenceFinding,
+  readsAsDefectReport,
+  unrequestedEvidenceFinding,
+} from "./pre-change-evidence.js";
 
 export const VERIFIABLE_AC_PATTERN =
   /\bnpm (test|run)\b|\b(file|document|artifact|dataset|image|audio|video) exists\b|\bpytest\b|\bcargo test\b|\bgo test\b|\b(run|execute|invoke)\b.{0,80}\b(check|command|script|test)\b|\b(endpoint|route|URL|API)\b.{0,100}\b(return|respond|status|behave|reachable)\b|\b(UI|screen|page|form|workflow)\b.{0,100}\b(open|render|display|navigate|submit|complete|work)\b|\b(published|exported|recorded|transcribed|plays back|persists|saved)\b|\.(ts|tsx|js|mjs|py|go|rs|md|yaml|yml|json|csv|pdf|png|jpg|jpeg|wav|mp3|mp4)\b/i;
@@ -130,7 +137,8 @@ export interface PlanValidationIssue {
     | "undefined_requirement_reference"
     | "dangling_parent_ref"
     | "invalid_dependency_graph"
-    | "pre_change_evidence_in_change_leaf";
+    | "pre_change_evidence_in_change_leaf"
+    | "unrequested_evidence_artifact";
   message: string;
   title?: string;
 }
@@ -705,6 +713,19 @@ export function validatePlan(
   // criterion to quote the reproduction in its own report. The job edited first (it is one dispatch), the pre-fix
   // output was gone, and the leaf could never close on its own criteria — the product discovered the impossibility
   // two turns later, in prose, instead of at plan time where the model can still split the leaf.
+  // **A defect does not grow documentation.** Measured 2026-12-02 on suite 21's run `s21r3`: the plan for one
+  // regex opened with *"Record the reproduction in docs/maintenance/bug-1h30m-repro.md"* and closed with a second
+  // page of the same kind. Both are files the checkout does not carry, in a repository the request asked to be
+  // fixed — the record belongs in the completion report, which every surface already reads.
+  if (readsAsDefectReport(input.intent)) {
+    for (const leaf of leaves) {
+      const text = [leaf.title, leaf.description ?? "", ...(leaf.acceptance_criteria ?? [])].join("\n");
+      for (const path of inventedEvidencePaths(text)) {
+        issues.push(unrequestedEvidenceFinding(leaf.title, path));
+      }
+    }
+  }
+
   for (const leaf of leaves) {
     const owed = preChangeCriteriaOf(leaf);
     if (owed.length === 0) continue;

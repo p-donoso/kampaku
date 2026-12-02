@@ -123,3 +123,46 @@ export function preChangeEvidenceFinding(
       "followed by the leaf that makes the change and quotes the first leaf's output.",
   };
 }
+
+/**
+ * **Evidence goes in the completion report, not in a new file in the checkout.**
+ *
+ * Measured 2026-12-02 on eval suite 21's third run (`s21r3`), on the same one-regex defect: the plan's first leaf
+ * was *"Record the `1h30m` reproduction in `docs/maintenance/bug-1h30m-repro.md`"*, and its last was *"Verify the fix
+ * independently and record `docs/maintenance/bug-1h30m-verified.md`"*. Neither file exists in the checkout and
+ * nobody asked for either. Two new pages in a repository whose whole defect is one regex is the diff suite 21's
+ * oracle calls *not scoped to the defect*, and it is the same shape BOARD F-003 and F-054 record from the other
+ * side: the platform writing its own bookkeeping into somebody else's tree.
+ *
+ * Narrow on purpose: it fires only for a **defect report**, and only for a path the plan invents under a
+ * documentation-shaped directory. A leaf that *edits an existing* README is untouched (the file is not under one of
+ * these directories by construction of the rule below), and a feature request is not read at all.
+ */
+const EVIDENCE_ARTIFACT_PATTERN =
+  /\b(?:docs?|documentation|evidence|audit|maintenance|reports?)\/([\w.-]+(?:\/[\w.-]+)*\.(?:md|markdown|txt|rst))\b/gi;
+
+/** The evidence files a leaf invents for itself, if any. */
+export function inventedEvidencePaths(text: string): string[] {
+  const paths: string[] = [];
+  for (const match of (text ?? "").matchAll(EVIDENCE_ARTIFACT_PATTERN)) {
+    const path = (match[1] ?? "").toLowerCase();
+    if (path) paths.push(path);
+  }
+  return [...new Set(paths)];
+}
+
+/** The finding for a defect report whose plan writes its own evidence into the checkout. */
+export function unrequestedEvidenceFinding(
+  title: string,
+  path: string,
+): { code: "unrequested_evidence_artifact"; title: string; message: string } {
+  return {
+    code: "unrequested_evidence_artifact",
+    title,
+    message:
+      `"${title}" writes its evidence to "${path}", a file the checkout does not carry and the request did not ask ` +
+      "for. The completion report is where evidence goes: it is persisted with the work item, it is readable on " +
+      "every surface, and it does not add a page to somebody else's repository. Drop the file from the leaf and " +
+      "state what was observed in the report.",
+  };
+}

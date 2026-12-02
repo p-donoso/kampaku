@@ -245,3 +245,51 @@ describe("eval suite 21 — a reproduction writes nothing", () => {
     expect(feature.work_items.length).toBeGreaterThanOrEqual(1);
   });
 });
+
+/**
+ * `s21r3`'s own shape: the plan for one regex opened with *"Record the `1h30m` reproduction in
+ * docs/maintenance/bug-1h30m-repro.md"* and closed with a second page of the same kind. Neither file exists in the
+ * checkout, and the request asked for a fix.
+ */
+describe("eval suite 21 — a defect does not grow documentation", () => {
+  it("refuses a plan that writes its evidence into the checkout", () => {
+    const plan = {
+      work_items: [
+        {
+          title: "Record the `1h30m` reproduction in docs/maintenance/bug-1h30m-repro.md",
+          description:
+            "Write the reproduction, the failing output and the exit code into a new page of the repository so the " +
+            "record survives the turn. Then hand the finding to the lead.",
+          acceptance_criteria: ["docs/maintenance/bug-1h30m-repro.md exists and quotes the failing output."],
+        },
+      ],
+    };
+    const result = validatePlan(plan, {
+      intent: "The project has a bug: when I run node src/cli.js 1h30m I get an error instead of 1h 30m.",
+      granularity: "standard",
+    });
+    const finding = result.issues.find((issue) => issue.code === "unrequested_evidence_artifact");
+    expect(finding, JSON.stringify(result.issues, null, 1)).toBeDefined();
+    expect(finding?.message).toMatch(/completion report is where evidence goes/i);
+  });
+
+  it("leaves a feature request and an existing README alone", () => {
+    const shippingPlan = {
+      work_items: [
+        {
+          title: "Publish the release notes for the new export",
+          description:
+            "Write docs/release-notes.md describing the CSV export that this plan adds, its flags and one example " +
+            "of use, following the repository's own documentation conventions.",
+          acceptance_criteria: ["docs/release-notes.md exists and documents the export."],
+        },
+      ],
+    };
+    // A feature request may write its documentation: the rule reads defect reports only.
+    const feature = validatePlan(shippingPlan, {
+      intent: "Add a CSV export to the CLI, with release notes.",
+      granularity: "standard",
+    });
+    expect(feature.issues.filter((issue) => issue.code === "unrequested_evidence_artifact")).toEqual([]);
+  });
+});
