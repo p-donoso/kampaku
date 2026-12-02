@@ -1,4 +1,9 @@
-import { isContainerPlannedItem, type PlannedProject, type PlannedWorkItem } from "./types.js";
+import {
+  isContainerPlannedItem,
+  sortWorkItemsForCreation,
+  type PlannedProject,
+  type PlannedWorkItem,
+} from "./types.js";
 import {
   complexityBudget,
   type PlanGranularity,
@@ -128,7 +133,8 @@ export interface PlanValidationIssue {
     | "invalid_vertical_slice"
     | "undefined_requirement_reference"
     | "dangling_parent_ref"
-    | "invalid_dependency_graph";
+    | "invalid_dependency_graph"
+    | "criterion_depends_on_later_leaf";
   message: string;
   title?: string;
 }
@@ -469,6 +475,45 @@ export function plannedLeaves(items: PlannedWorkItem[]): PlannedWorkItem[] {
   return items.filter((item) => !isContainerPlannedItem(item, items));
 }
 
+function plannedLeavesInExecutionOrder(items: PlannedWorkItem[]): PlannedWorkItem[] {
+  const sorted = sortWorkItemsForCreation(items);
+  const byTitle = new Map<string, PlannedWorkItem>();
+  const parentByTitle = new Map<string, string | undefined>();
+  const creationIndex = new Map<string, number>();
+  for (const [index, item] of sorted.entries()) {
+    const key = item.title.toLowerCase();
+    const parent = item.parent_ref?.toLowerCase();
+    parentByTitle.set(key, parent && byTitle.has(parent) ? parent : undefined);
+    byTitle.set(key, item);
+    creationIndex.set(key, index);
+  }
+  const children = new Map<string, PlannedWorkItem[]>();
+  for (const item of sorted) {
+    const parent = parentByTitle.get(item.title.toLowerCase());
+    if (!parent) continue;
+    const siblings = children.get(parent) ?? [];
+    siblings.push(item);
+    children.set(parent, siblings);
+  }
+  for (const siblings of children.values()) {
+    siblings.sort((a, b) => creationIndex.get(a.title.toLowerCase())! - creationIndex.get(b.title.toLowerCase())!);
+  }
+  const ordered: PlannedWorkItem[] = [];
+  const visited = new Set<string>();
+  const visit = (item: PlannedWorkItem): void => {
+    const key = item.title.toLowerCase();
+    if (visited.has(key)) return;
+    visited.add(key);
+    const nested = children.get(key) ?? [];
+    if (nested.length === 0) ordered.push(item);
+    else nested.forEach(visit);
+  };
+  for (const item of sorted) if (!parentByTitle.get(item.title.toLowerCase())) visit(item);
+  // A malformed cycle may leave nodes outside the persisted root tree. Visit them once so validation stays total.
+  sorted.forEach(visit);
+  return ordered;
+}
+
 export function plannedPhaseContainers(items: PlannedWorkItem[]): PlannedWorkItem[] {
   const roots = items.filter((item) => !item.parent_ref);
   const withChildren = roots.filter((item) => isContainerPlannedItem(item, items));
@@ -624,6 +669,56 @@ export function validatePlan(
     visitedDependencies.add(key);
   };
   for (const key of itemByTitle.keys()) visitDependencies(key, []);
+
+  // Leaves execute in the plan's tree order, and a later leaf cannot run until every earlier leaf is done.
+  // A criterion that names an artifact only a later leaf promises therefore cannot be satisfied at closure.
+  // Catch the explicit path dependency here so the existing repair pass can move the criterion or its producer
+  // before the plan is persisted (BOARD F-079).
+  const executionLeaves = plannedLeavesInExecutionOrder(items);
+  const producedPaths = executionLeaves.map((leaf) => new Set(impliedDeliverablePaths({
+    title: leaf.title,
+    description: leaf.description,
+  })));
+  const commandEvidenceInGeneratedDocument = (leaf: PlannedWorkItem, criterion: string): boolean => {
+    const writesDocument = impliedDeliverablePaths({ title: leaf.title, description: leaf.description })
+      .some((path) => /\.md$/i.test(path));
+    return writesDocument && /\bcommands?\b/i.test(criterion) &&
+      /\b(quoted|listed|documented|in the document)\b/i.test(criterion) &&
+      /\b(executed|run|invoked|behaved|exit(?:s|ed)?)\b/i.test(criterion);
+  };
+  for (const [leafIndex, leaf] of executionLeaves.entries()) {
+    const laterProducers = new Map<string, PlannedWorkItem>();
+    for (let producerIndex = leafIndex + 1; producerIndex < executionLeaves.length; producerIndex += 1) {
+      for (const path of producedPaths[producerIndex] ?? []) {
+        laterProducers.set(path.toLowerCase(), executionLeaves[producerIndex]!);
+      }
+    }
+    for (const criterion of leaf.acceptance_criteria ?? []) {
+      const explicitFuturePaths = extractImpliedFilePaths(criterion)
+        .map((path) => ({ path, producer: laterProducers.get(path.toLowerCase()) }))
+        .filter((entry): entry is { path: string; producer: PlannedWorkItem } => Boolean(entry.producer));
+      const futurePaths = explicitFuturePaths.length > 0
+        ? explicitFuturePaths
+        : commandEvidenceInGeneratedDocument(leaf, criterion)
+          ? executionLeaves.slice(leafIndex + 1).flatMap((producer, offset) => {
+            const implementationScope = `${producer.title}\n${producer.description ?? ""}`;
+            if (!/\b(cli|command[- ]line|entry point|executable)\b/i.test(implementationScope)) return [];
+            const path = [...(producedPaths[leafIndex + 1 + offset] ?? [])][0];
+            return path ? [{ path, producer }] : [];
+          })
+          : [];
+      if (futurePaths.length === 0) continue;
+      const blocked = futurePaths[0]!;
+      issues.push({
+        code: "criterion_depends_on_later_leaf",
+        title: leaf.title,
+        message:
+          `"${leaf.title}" requires evidence for "${blocked.path}", but later leaf "${blocked.producer.title}" ` +
+          "produces that path and earlier leaves must close first. Move the criterion after its producer, move " +
+          "the producer earlier, or change the plan so the criterion can be satisfied in this leaf's order.",
+      });
+    }
+  }
 
   // An acceptance criterion may only cite requirements the plan itself declares. Checked for every item and
   // not just leaves, because the measured case was the **phase container's** own criterion — the one the phase

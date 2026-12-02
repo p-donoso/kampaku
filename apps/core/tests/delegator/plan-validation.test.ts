@@ -9,6 +9,63 @@ import { expandPhaseLeavesStub, findNodesNeedingExpansion } from "../../src/dele
 import type { PlannedProject } from "../../src/delegator/types.js";
 
 describe("plan validation", () => {
+  it("rejects a leaf whose criterion requires a path produced by a later leaf (F-079)", () => {
+    const plan: PlannedProject = {
+      work_items: [
+        { title: "CLI phase", description: "A container for the command-line deliverable and its implementation.", priority: 0 },
+        {
+          title: "Document the CLI contract",
+          description:
+            "Write docs/architecture/cli.md with the command syntax, supported options, input rules, output format, and examples. Keep the document concise and self-contained for package users.",
+          priority: 1,
+          parent_ref: "CLI phase",
+          acceptance_criteria: [
+            "Every command quoted in the document was executed verbatim from the project checkout and behaves as written.",
+            "tests/test_cli.py exists and verifies the documented command.",
+          ],
+        },
+        {
+          title: "Implement the CLI",
+          description:
+            "Create src/textstats/cli.py and wire the command parser to the existing package entry point, preserving the documented options and output format.",
+          priority: 2,
+          parent_ref: "CLI phase",
+          acceptance_criteria: ["The CLI command returns a result for a valid input."],
+        },
+        {
+          title: "Add CLI tests",
+          description:
+            "Create tests/test_cli.py with cases for the documented options, valid input, and expected command output.",
+          priority: 3,
+          parent_ref: "CLI phase",
+          acceptance_criteria: ["The tests pass."],
+        },
+      ],
+    };
+
+    const result = validatePlan(plan, {
+      intent: "Document and implement the command-line interface",
+      granularity: "standard",
+      mode: "incremental",
+    });
+    expect(result.issues.filter((issue) => issue.code === "criterion_depends_on_later_leaf")).toHaveLength(2);
+    expect(result.issues).toContainEqual(expect.objectContaining({
+      code: "criterion_depends_on_later_leaf",
+      title: "Document the CLI contract",
+      message: expect.stringContaining("Implement the CLI"),
+    }));
+
+    const orderedPlan: PlannedProject = {
+      work_items: [plan.work_items[0]!, plan.work_items[2]!, plan.work_items[3]!, plan.work_items[1]!],
+    };
+    const ordered = validatePlan(orderedPlan, {
+      intent: "Document and implement the command-line interface",
+      granularity: "standard",
+      mode: "incremental",
+    });
+    expect(ordered.issues.some((issue) => issue.code === "criterion_depends_on_later_leaf")).toBe(false);
+  });
+
   it("rejects dependency edges that deadlock plan containment or form a cycle (F-132)", () => {
     const validate = (work_items: PlannedProject["work_items"]) => validatePlan(
       { work_items },
