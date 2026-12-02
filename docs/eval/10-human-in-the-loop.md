@@ -96,6 +96,7 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 | `apps/core/tests/eval/eval-human-gate.test.ts` | A human-only decision parks linked work; answering unblocks without closing; a re-ask under the record id opens no second record; a reused payload id carrying a different decision still opens one; the answer's sentence in all its shapes | **Authored 2026-10-21**, 5 cases. Two of them verified **red** with the two question-store branches reverted |
 | `apps/core/tests/cli/questions-answer-outcome.test.ts` | The CLI states what actually resumed — and the route's sentence wins over a locally recomputed one | **Authored 2026-10-21**, 3 cases. The route-wins case verified **red** with the rule removed |
 | `apps/core/tests/eval/eval-orchestrator-contract.test.ts` | The escalation root records an emperor's chat answer to a question addressed to it | Green (F-076 regression lock; suite re-measurement outstanding) |
+| `apps/core/tests/pm/project-execution-gate.test.ts` | A factory-scoped question names every non-completed project whose dispatch it holds | Green (F-121 regression lock; fresh suite 10/25 measurement remains required) |
 
 ## Pass
 
