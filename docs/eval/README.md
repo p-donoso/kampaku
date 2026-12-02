@@ -204,16 +204,25 @@ baseline pass follows.
 
 1. Read [00-protocol.md](00-protocol.md) and this README, especially the gates.
 2. Take **exactly one** suite whose dependencies are not blocked on `results/BOARD.md`.
-3. Follow the emperor prompts. Measure with the public CLI, documented HTTP, and the UI — not
+3. Cut the suite's branch — `git switch -c eval/suite-NN-<slug> develop` — file the tracking issue
+   (`Suite NN — <theme> (run sNNr1)`), and open the pull request **draft**. The branch is where the suite document,
+   its rows, its locks and its fixes land; nothing about it is committed to `develop` directly
+   ([00-protocol.md](00-protocol.md) § *One suite, one branch, one pull request*).
+4. Follow the emperor prompts. Measure with the public CLI, documented HTTP, and the UI — not
    SQLite spelunking. If you must read the database to prove a pass, that is a product smell:
    record it on the board even if the suite passes.
-4. Fill the checklist and **Automated tests**. Keep the suite's latest status concise; archive a manual run only when it establishes a meaningful verdict, closes or opens a board row, or supports a durable decision.
-5. Score honestly: a missing U-gate, F-gate, in-scope P-gate, or test ⇒ not 10.
-6. On fail or score < 10, add or update `results/BOARD.md`. Do not rewrite the suite to match
-   today's weak behavior.
-7. After fixes: fresh data dir re-run plus tests green before claiming 10.
-8. **Incremental regression**: re-run the automated tests of **all** already-green suites earlier in
+5. Fill the checklist and **Automated tests**. Keep the suite's latest status concise; archive a manual run only when it establishes a meaningful verdict, closes or opens a board row, or supports a durable decision.
+6. Score honestly: a missing U-gate, F-gate, in-scope P-gate, or test ⇒ not 10.
+7. On fail or score < 10, add or update `results/BOARD.md` **and its issue** in the same step: a row without an
+   issue is invisible to everyone who is not reading the board. Do not rewrite the suite to match today's weak
+   behavior.
+8. After fixes: fresh data dir re-run plus tests green before claiming 10.
+9. **Incremental regression**: re-run the automated tests of **all** already-green suites earlier in
    the order, in the same commit. Do not fix forward by weakening an earlier suite.
+10. Report the progress in GitHub as it happens, not at the end: `gh issue comment`, `gh pr comment` per iteration,
+    `gh issue create` per row, and — when green — `gh pr ready && gh pr merge --squash --delete-branch` with the 10/10
+    table in the PR body. Every wait is bounded, so the branch is pushed and the tracker comments land between
+    iterations rather than after the run.
 
 ## Scope of this directory
 
