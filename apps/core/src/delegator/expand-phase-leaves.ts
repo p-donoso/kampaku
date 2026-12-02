@@ -396,7 +396,14 @@ export async function expandUntilBudget(options: {
    * for. Small work gets a small plan; the promise suite 21 measures is *reproduce, fix, verify*, which is three
    * leaves and no more. When the intent reads as a defect report the plan the planner wrote is the plan.
    */
-  if (readsAsDefectReport(options.intent)) return plan;
+  if (readsAsDefectReport(options.intent)) {
+    // The turn's clock is checked before this return and not after it: a defect report is not expanded, but it is
+    // still planned inside a turn, and *"stops an expansion whose deadline is crossed mid-loop"* is a promise this
+    // function keeps for every caller (eval-plan-budget). Returning without the check let a crossed deadline through
+    // as a success.
+    assertTurnBudget(options.turn, "Plan expansion");
+    return plan;
+  }
 
   for (let depth = 0; depth < maxDepth; depth += 1) {
     assertTurnBudget(options.turn, "Plan expansion");
