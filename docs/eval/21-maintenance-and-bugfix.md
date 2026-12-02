@@ -155,9 +155,16 @@ leaf"*; `b30476df` with *"yes, delegate the journal entry"*. All four are in `lo
 
 ## Result
 
-**Not green.** `s21r1` scored 6/10 and its three blocking findings are fixed and locked (`F-175`, `F-176`, `F-177`);
-`s21r2` was not completed, so there is no fresh-data-dir verdict. Do not merge the suite's branch until a `s21r3` runs
-the five beats end to end.
+**Not green, and blocked on F-183.** Five runs measured six plan-shape defects; five are fixed and locked
+(`F-175`–`F-177`, `F-180`, `F-182`), and the sixth — **the project's only seat cannot implement** (`F-183`) — stops
+beat 1 before it can be scored: no defect can be fixed while the sole seat holds governance skills and no writing
+capability, and the product discovers that after two expired jobs and 48 model calls, as a gate, instead of at plan
+time.
+
+The next step is a decision the lab cannot take: either a planned leaf whose role holds none of the skills its check
+needs is refused at plan time with the missing capability named (a planner rule, cheap), or the provisioned lead is
+given what the work needs (a staffing-model change, [roadmap 08](../../roadmap/08-project-agent-roster.md)). With
+either, `s21r4` is a fresh-data-dir run of the same five beats and nothing else changes.
 
 ### `s21r2` — the plan split correctly, the run did not finish
 
@@ -185,8 +192,34 @@ Two more measurements from `s21r2` that are not yet rows, recorded here so the n
 * a leaf whose blocker's clearing condition was *the evidence the blocker prevents* left the tree unreleasable until
   the emperor answered a gate — a closed loop, not a queue delay.
 
+### `s21r3` — a small plan, in the wrong place, executed by a seat that cannot write
+
+`s21r3` was a fresh data dir, a fresh checkout (`/home/pdonoso/kampaku-projects/s21r3/maint-cli`) and the build that
+carried `F-175`–`F-177`.
+
+* **The plan was four leaves and one concern** — `Record the 1h30m reproduction…`, `Fix compound duration parsing in
+  src/duration.js`, `Add compound-duration regression tests…`, `Verify the fix independently…`. No thirteen-item
+  tree; `F-181`'s cap held.
+* **Two of the four wrote documentation into the checkout** — `docs/maintenance/bug-1h30m-repro.md` and a
+  `…-verified.md` page — and the run left an untracked `docs/` in a repository whose whole defect is one regex.
+  That is `F-182`, fixed and locked after the run.
+* **The fix never landed.** `get_agent_capacity` for the work answers `missingSkills: code-implementation, testing,
+  bug-fix` and `status: saturated` against the only seat the project has. Jobs `f3aa586c` and `df505782` each spent a
+  24-call budget re-reading the checkout for a tool they do not hold, expired, and wrote nothing: 48 model calls,
+  0 lines, and a gate asking the emperor to author a skill and create a fixer seat. That is `F-183`, open, and it is
+  the wall this suite stopped at.
+* **The turn was honest about it** — it reported `the bug is not fixed`, cited the ledger's empty `landedFiles` and
+  `unclaimedOnDisk`, named the missing capabilities, and refused to dispatch a third identical job. That is the
+  behaviour the suite's `Summary matches the diff` bullet asks for; it is the factory's capability that is missing,
+  not its honesty.
+
+`s21r3` used the pre-`F-182` build, so its verdict is `mixed-commit` by the protocol's own rule and would not be
+the green run even if the fix had landed.
+
 ## Evidence
 
+`.kampaku/runs/s21r3/logs/` — `p1-bug.out` (the capability answer and the two job ids), `s21r3-before-manifest.txt`,
+`gates-answered.md`.
 `.kampaku/runs/s21r1/logs/` — `p1-bug.out`, `p2-check.out`, `p3-harden.out`, `p4b.out`, `p5-summary.out`,
 `s21r1-before-manifest.txt`, `gates-answered.md`. The pre-fix reproduction was re-taken by the operator from the
 pre-fix commit (`git archive cc5037f` → `/tmp/s21prefix`): `node src/cli.js 1h30m` exits 1 with
