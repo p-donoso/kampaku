@@ -298,6 +298,7 @@ The `s08r10` re-read below is kept for its own measurements; where the two disag
 | `apps/core/tests/eval/eval-brownfield-respect.test.ts`, `apps/core/tests/pm/leaf-splitter.test.ts`, `apps/worker/tests/file-tools-frozen-paths.test.ts` | A prose freeze becomes a stored path constraint, survives splitting, and refuses writes at the worker boundary | Green (F-098 regression locks; 6 worker boundary cases) |
 | `apps/core/tests/eval/eval-hands-off-execution.test.ts` | Nothing is released before a plan is approved; a release queues a job that `GET /api/v1/jobs/:jobId` reads back and that the project overview reports with its phase; the job's input names the **project's** checkout, never the platform workspace; `step` leaves automatic execution paused where `play` turns it on; a default-provisioned lead can release the plan it owns; a worker that cannot lease the job is refused **by name**; a headless instance still releases | **Authored here — 7 green. Verified red without the fix: 6 of 7 failed against the pre-`89f3843` source** |
 | `apps/core/tests/eval/eval-orchestrator-contract.test.ts` | A line question addressed to the front office can be answered there by the emperor, and the answer is recorded under the authenticated front-office actor | Green (F-076 regression lock; suite re-measurement outstanding) |
+| `apps/core/tests/persistence/blockage-store.test.ts`, `apps/core/tests/agents/report-blocker.test.ts`, `apps/web/tests/components/pending-blockers-card.test.tsx` | A blocker with no separate superior seat has a one-agent route, explicit self-resolution, and truthful triage and operator messages | Green (F-106 targeted regression lock) |
 | `apps/core/tests/eval/eval-stack-liveness.test.ts` | A started stack means a worker that registered **and stayed up**: the wait is exercised behaviourally against a fake Core (none, one, one that registers late, an unreachable Core); `start.sh` cannot reach its success banner without it and prints the worker's own log tail; `workersOnline` counts sightings and stops counting a worker that goes quiet | **Authored here — 10 green. Verified red without the fix: 1 of 10 failed against the pre-`652ed43` `start.sh`** |
 | `apps/core/tests/eval/eval-plan-quality.test.ts` · `eval-plan-apply-tool.test.ts` · `eval-plan-durability.test.ts` · `apps/worker/tests/project-toolchain.test.ts` | Suite 07's plan promise, which this suite consumes: the plan a run executes is `todo`-only, readable back, and its checks come from the checkout | Green — full core run `743 passed, 1 skipped, 1 failed` (the failure is [F-020](results/BOARD.md)'s load artifact, green in isolation in 220 ms; recorded below) |
 | `apps/web` (33 files) | The surfaces the operator reads, including the pending-question card this suite answers gates through | Green — 79 tests |
@@ -331,6 +332,13 @@ It is finding-specific evidence, not a new score for the full suite; the last fu
   changes.
 - **Project gate:** final `make check` exited 0 with 31 tests (`OK`); the output is preserved in
   `.kampaku/runs/s08r25/make-check-finalphase.txt` in the run record.
+
+### Targeted F-106 regression remeasurement (2026-12-02)
+
+The sole-seat blocker path now records a one-agent route, assigns triage to the reporter with an explicit
+self-resolution instruction, and reports that condition to the agent and operator. Resolving it persists
+`resolutionKind: self_resolved` and writes a blocker-resolution journal entry. The cited Core and Web regression
+tests pass; this finding-specific check does not rescore suites 08, 11, or 14.
 
 The rest of the suite's universal and factory checklist was not re-scored by this targeted run. Keep the
 binary suite verdict and score below unchanged.
