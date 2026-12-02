@@ -371,11 +371,22 @@ describe("durable state — an answered gate", () => {
           },
         ],
       })
-      // The second turn, asked the question the operator had just answered. Its reply is not what this test
-      // measures — the prompt it was given is.
+      // The second turn re-asks the same question with a fresh id. The stored answer must stop it becoming
+      // another gate, and the operator must see what happened to the original answer.
       .mockResolvedValueOnce({
         model: "test-model",
-        choices: [{ message: { content: "Documentation stays within the five stations.", tool_calls: undefined } }],
+        choices: [
+          {
+            message: {
+              content:
+                "How should documentation be owned?\n" +
+                '<kampaku-question>{"id":"s3-infra-docs-station-again","type":"single_choice",' +
+                '"prompt":"Keep the five stations as staffed, or add a sixth documentation station?",' +
+                '"options":["Keep the five stations","Add a sixth documentation station"],' +
+                '"required":true}</kampaku-question>',
+            },
+          },
+        ],
       });
 
     const first = await f.postMessage({
@@ -404,6 +415,12 @@ describe("durable state — an answered gate", () => {
       conversation_id: conversationId,
     });
     expect(second.status).toBe(200);
+    const secondBody = (await second.json()) as { reply: string };
+    expect(secondBody.reply).toContain("This decision is already on record, and it is answered.");
+    expect(secondBody.reply).toContain("Keep the five stations — document within existing stations");
+    expect(secondBody.reply).not.toContain("<kampaku-question>");
+    expect(f.questionStore.listPending()).toHaveLength(0);
+    expect(f.questionStore.list("answered")).toHaveLength(1);
 
     // What the model was actually given, on the turn that used to re-ask.
     expect(mockBroker.chatWithTools).toHaveBeenCalledTimes(2);
