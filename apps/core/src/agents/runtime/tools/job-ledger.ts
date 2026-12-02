@@ -58,10 +58,12 @@ export interface JobLedgerEntry {
   workItemId: string | null;
   workItemTitle: string | null;
   repositoryPath: string | null;
-  /** The paths the job reported writing **and that were found on disk** — the landed set. */
+  /** The paths the job reported writing that exist and appear in the checkout's current change set. */
   landedFiles: string[];
   /** Claimed, and not on disk. This is *claimed but missing*, and it is a failed claim rather than a detail. */
   claimsWithoutAFile: string[];
+  /** Claimed and present, but absent from the checkout's current change set. */
+  claimsWithoutAChange: string[];
   /** Claimed, and nothing could be checked — no checkout path, or a path this process cannot read. */
   unverifiedClaims: string[];
   /** The job's check outcomes, by the name the repository declares them under. */
@@ -171,6 +173,15 @@ export function isPathClaimed(changedPath: string, claimed: ReadonlySet<string>)
   return [...claimed].some((path) => path.startsWith(changedPath));
 }
 
+/** Whether a claimed path appears in the checkout's current change set, including under a changed directory. */
+function isPathChanged(claimedPath: string, changedPaths: ReadonlySet<string>): boolean {
+  if (changedPaths.has(claimedPath)) return true;
+  return [...changedPaths].some((changedPath) => {
+    const directory = changedPath.endsWith("/") ? changedPath : `${changedPath}/`;
+    return claimedPath.startsWith(directory);
+  });
+}
+
 function textFrom(value: unknown): string | null {
   return typeof value === "string" && value.trim().length > 0 ? value : null;
 }
@@ -251,8 +262,12 @@ function ledgerEntry(ctx: KampakuToolContext, job: JobRecord): JobLedgerEntry {
 
   const checkout = attribution.repositoryPath;
   const checkoutReadable = checkout !== null && existsSync(checkout);
+  const changed: ChangedPaths = checkoutReadable
+    ? changedPathsInCheckout(checkout!)
+    : { needs: "checkout unavailable" };
+  const changedPaths = changed.paths ? new Set(changed.paths) : null;
 
-  const claims: LedgerClaim[] = rawFiles.map((path) => {
+  const claims: Array<LedgerClaim & { changed?: boolean }> = rawFiles.map((path) => {
     if (!checkoutReadable) return { path, onDisk: "unchecked" as const };
     // A claim that escapes its checkout is not a landed file, whatever is out there: it is unchecked, and
     // the refusal is deliberate rather than a `resolve()` that quietly reads the host.
@@ -260,9 +275,14 @@ function ledgerEntry(ctx: KampakuToolContext, job: JobRecord): JobLedgerEntry {
     const rel = relative(checkout!, absolute);
     const inside = rel === "" || (!rel.startsWith(`..${sep}`) && rel !== ".." && !isAbsolute(rel));
     if (!inside) return { path, onDisk: "unchecked" as const };
+    if (!changedPaths) return { path, onDisk: "unchecked" as const };
     try {
       const stats = statSync(absolute);
-      return { path, onDisk: stats.isDirectory() ? ("directory" as const) : ("file" as const) };
+      return {
+        path,
+        onDisk: stats.isDirectory() ? ("directory" as const) : ("file" as const),
+        changed: isPathChanged(rel, changedPaths),
+      };
     } catch {
       return { path, onDisk: "missing" as const };
     }
@@ -278,9 +298,20 @@ function ledgerEntry(ctx: KampakuToolContext, job: JobRecord): JobLedgerEntry {
     workItemId: workItem?.id ?? null,
     workItemTitle: workItem?.title ?? null,
     repositoryPath: checkout,
-    landedFiles: claims.filter((claim) => claim.onDisk === "file" || claim.onDisk === "directory").map((claim) => claim.path),
+    landedFiles: claims
+      .filter((claim) => (claim.onDisk === "file" || claim.onDisk === "directory") && claim.changed)
+      .map((claim) => claim.path),
     claimsWithoutAFile: claims.filter((claim) => claim.onDisk === "missing").map((claim) => claim.path),
-    unverifiedClaims: claims.filter((claim) => claim.onDisk === "unchecked").map((claim) => claim.path),
+    claimsWithoutAChange: claims
+      .filter((claim) => (claim.onDisk === "file" || claim.onDisk === "directory") && claim.changed === false)
+      .map((claim) => claim.path),
+    unverifiedClaims: claims
+      .filter(
+        (claim) =>
+          claim.onDisk === "unchecked" ||
+          ((claim.onDisk === "file" || claim.onDisk === "directory") && claim.changed === undefined),
+      )
+      .map((claim) => claim.path),
     checks: Object.entries(checkResults).map(([name, passed]) => ({ name, passed: passed === true })),
   };
 }

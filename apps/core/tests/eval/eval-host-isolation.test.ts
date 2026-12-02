@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -86,6 +87,11 @@ describe("eval 15 — project work and platform work do not write each other's t
     writeFileSync(join(platformCore, "index.ts"), "export const platform = true;\n");
     writeFileSync(join(platformDocs, "README.md"), "# platform docs\n");
     writeFileSync(join(checkout, "Makefile"), "check:\n\tpython3 -m unittest\n");
+    execFileSync("git", ["init", "-q", "-b", "main"], { cwd: checkout, stdio: "ignore" });
+    execFileSync("git", ["config", "user.email", "eval@kampaku.local"], { cwd: checkout, stdio: "ignore" });
+    execFileSync("git", ["config", "user.name", "Eval"], { cwd: checkout, stdio: "ignore" });
+    execFileSync("git", ["add", "."], { cwd: checkout, stdio: "ignore" });
+    execFileSync("git", ["commit", "-q", "-m", "seed"], { cwd: checkout, stdio: "ignore" });
 
     const config = loadConfig({
       dataDir: join(root, "data"),

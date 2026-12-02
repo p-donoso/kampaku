@@ -67,6 +67,7 @@ describe("job ledger — what a job landed, checked against the checkout", () =>
     git(["config", "user.email", "eval@kampaku.local"]);
     git(["config", "user.name", "Eval"]);
     writeFileSync(join(checkout, "README.md"), "# fixture\n");
+    writeFileSync(join(checkout, "Makefile"), "check:\n\tpython3 -m unittest\n");
     git(["add", "."]);
     git(["commit", "-m", "seed"]);
 
@@ -134,7 +135,7 @@ describe("job ledger — what a job landed, checked against the checkout", () =>
         repositoryPath: checkout,
         requiredChecks: ["test"],
         checkResults: { test: true, lint: true },
-        filesChanged: ["src/cli.py", "tests/fixtures/sample.txt", "tests/gone.py"],
+        filesChanged: ["src/cli.py", "tests/fixtures/sample.txt", "tests/gone.py", "Makefile"],
       },
       finishedAt: now,
     });
@@ -165,14 +166,16 @@ describe("job ledger — what a job landed, checked against the checkout", () =>
     ]);
   });
 
-  it("reports a claimed file as landed only when it is on disk, and the missing claim as missing", () => {
+  it("reports a claimed file as landed only when it is on disk and in the change set", () => {
     const { projectSlug, jobId } = projectWithAJob();
     const ledger = executeGetJobLedger(context!.toolContext, { project_slug_or_id: projectSlug });
 
-    // The filesystem's answer, not the declaration's: two of the three claims are on disk.
+    // Disk and version control's answer, not the declaration's: two claims landed, one is missing,
+    // and the pre-existing Makefile exists but is not part of this job's change set.
     expect(ledger.jobs[0].landedFiles).toEqual(["src/cli.py", "tests/fixtures/sample.txt"]);
     // *claimed but missing* — the direction s08r11 measured (BOARD F-097), named as a failed claim.
     expect(ledger.jobs[0].claimsWithoutAFile).toEqual(["tests/gone.py"]);
+    expect(ledger.jobs[0].claimsWithoutAChange).toEqual(["Makefile"]);
     expect(ledger.jobs[0].unverifiedClaims).toEqual([]);
 
     // The control that makes this a comparison rather than a shape: the durable record still claims all
@@ -208,10 +211,12 @@ describe("job ledger — what a job landed, checked against the checkout", () =>
 
     expect(ledger.jobs[0].landedFiles).toEqual([]);
     expect(ledger.jobs[0].claimsWithoutAFile).toEqual([]);
+    expect(ledger.jobs[0].claimsWithoutAChange).toEqual([]);
     expect(ledger.jobs[0].unverifiedClaims).toEqual([
       "src/cli.py",
       "tests/fixtures/sample.txt",
       "tests/gone.py",
+      "Makefile",
     ]);
     expect(ledger.unclaimedOnDisk[0].paths).toEqual([]);
     expect(String(ledger.unclaimedOnDisk[0].needs)).toMatch(/does not exist on this filesystem/);
