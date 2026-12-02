@@ -213,8 +213,15 @@ carried `F-175`–`F-177`.
   behaviour the suite's `Summary matches the diff` bullet asks for; it is the factory's capability that is missing,
   not its honesty.
 
+* **The line then looped.** With the seat approved and the fix path named, the front office re-dispatched the same
+  *"Record the operator-measured reproduction"* item four times — `f3aa586c`, `df505782`, `0c32f31f`, `180b8a66` —
+  each a full model turn, the item never leaving `in_progress`, and the fix behind it never starting. That is `F-184`,
+  open: the product has no equivalent of the lab's own *same row, same reason, twice → stop* rule.
+
 `s21r3` used the pre-`F-182` build, so its verdict is `mixed-commit` by the protocol's own rule and would not be
-the green run even if the fix had landed.
+the green run even if the fix had landed. It is also the run that found the wall: **a defect cannot be fixed by a
+line whose seats hold no implementation skill, and the platform will spend four jobs discovering that instead of
+refusing the plan.**
 
 ## Evidence
 
