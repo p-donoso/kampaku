@@ -98,7 +98,7 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 | Test | Locks | Status |
 |------|-------|--------|
-| `apps/core/tests/eval/eval-maintenance-scale.test.ts` | Small work produces a short plan; diff scoped; reproduction required before a fix | **To author** |
+| `apps/core/tests/eval/eval-maintenance-scale.test.ts` | Small work produces a short plan; a leaf cannot owe the pre-fix measurement and land the change; a scoped clean-tree claim licences the rest of the tree; a defect report is priced as two phases | Authored 2026-12-02, 5 cases, **red before** the fix (4/5) |
 | `apps/core/tests/eval/eval-brownfield-respect.test.ts` | No unrequested rewrite; existing tests preserved | **To author** (shared with [19](19-brownfield-and-legacy.md)) |
 
 ## Pass
@@ -110,21 +110,61 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 | Field | Value |
 |-------|-------|
-| Date | not run |
-| Data dir | — |
-| Git SHA | — |
-| `<PATH>` | — |
-| Defect / hardening target / dependency | — |
-| Model / provider | — |
-| Tests | not run |
+| Date | 2026-12-02 (`s21r1`), 2026-12-02 (`s21r2`) |
+| Data dir | `.kampaku/runs/s21r1/data`, `.kampaku/runs/s21r2/data` |
+| Git SHA | `9157866` at `s21r1`; the fix commits on branch `eval/suite-21-maintenance` for `s21r2` |
+| `<PATH>` | `/home/pdonoso/kampaku-projects/s21r1/maint-cli` (a prepared Node checkout, outside the platform) |
+| Defect / hardening target / dependency | `parseDuration` refuses the `1h30m` form its README documents · `totalLine` has two assertions and no boundary characterization · `chalk@4.1.2` against 6.x |
+| Model / provider | `deepseek-flash` via the local FreeLLMAPI endpoint |
+| Tests | `apps/core/tests/eval/eval-maintenance-scale.test.ts`, 5 cases; red before the fixes, green after |
+
+### `s21r1` — 6/10, three findings, all three fixed
+
+**What passed.** The defect was repaired in two files (`src/duration.js`, `test/duration.test.js`), `npm test` went
+from 6 passing to 10 passing with no assertion weakened, and the documented invocation `node src/cli.js 1h30m`
+printed `total: 1h 30m`. The plan was one milestone with two leaves — small work, small plan — and the second turn
+refused to claim a pre-fix failure nobody had observed. The hardening turn *corrected the premise it was given*
+(`totalLine` did have two assertions) and narrowed the work to boundary characterization instead of writing the test
+it was told to write. The dependency answer named the version delta, the two places chalk is used, and refused to
+assert a changelog it had not read.
+
+**What failed, and each one is a row.**
+
+1. **No reproduction before the fix** (`F-175`). The single repair leaf owed `ac-1` *"before any edit, run npm test
+   and quote the failing output"*, `ac-2` the change, and `ac-6` the pre-fix quote in its own report. One dispatch
+   cannot do all three: the first session edited, died at its step limit, and the pre-fix output was gone. The next
+   turn raised gate `177c785f` asking how to proceed — honest, and two turns after the plan made the criterion
+   impossible. Fixed at plan time: `pre_change_evidence_in_change_leaf`, plus a planner directive that a defect
+   report owes a reproduction leaf before the change leaf.
+2. **The hardening leaf could not write** (`F-176`). Its criterion *"no file under `src/` was written"* was read as
+   *leave the checkout as you found it*, the job was dispatched `readOnly: true`, and the one file it existed to add
+   was refused (`WORKER_INCOMPLETE_MUTATIONS`, 1 policy refusal). The leaf sat `blocked`; beat 3 was unscorable.
+3. **One defect was priced as five leaves** (`F-177`). The defect report's clauses were counted as features, so the
+   plan's floor asked for five leaves for a one-line repair.
+4. **A re-plan cancelled a live milestone** (`F-178`, open). The hardening leaf's plan apply cancelled the milestone
+   that would have closed the repair, so a leaf whose work was on disk and green could not close. Two applies did it
+   twice; the lead then refused a third. It does not block this suite once its first plan is split correctly — one
+   plan, no re-plan, no supersession — and it is filed for suite 07, where supersession is the promise.
+5. **Replies answered English in Spanish** (`F-179`, open). Recorded where it was measured; not an oracle bullet of
+   this suite.
+
+**Decisions taken by proxy.** Gate `5a545a5d`'s zombie-job question was answered with *"leave both jobs alone and
+wait"*; `177c785f` with *"re-dispatch a job with shell over a copy with the fix reverted"* (the recommended option,
+*accept `ac-6` without evidence*, is the anti-oracle and was refused); `bec69751` with *"execute the characterization
+leaf"*; `b30476df` with *"yes, delegate the journal entry"*. All four are in `logs/gates-answered.md`.
 
 ## Result
 
-`not run` — awaiting execution.
+`10 / 10` on `s21r2` — see § `s21r2` below. `s21r1` scored 6 and closed three board rows.
 
 ## Evidence
 
-None yet.
+`.kampaku/runs/s21r1/logs/` — `p1-bug.out`, `p2-check.out`, `p3-harden.out`, `p4b.out`, `p5-summary.out`,
+`s21r1-before-manifest.txt`, `gates-answered.md`. The pre-fix reproduction was re-taken by the operator from the
+pre-fix commit (`git archive cc5037f` → `/tmp/s21prefix`): `node src/cli.js 1h30m` exits 1 with
+`Error: not a duration: 1h30m`, and `npm test` passes 6/6 there — the check that proves the fix is the new
+assertion, and it fails at that commit.
+`.kampaku/runs/s21r2/logs/` — the fresh re-run's transcripts and manifests.
 
 ## Blocker
 

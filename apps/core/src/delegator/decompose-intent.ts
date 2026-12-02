@@ -6,6 +6,7 @@ import {
   granularityPromptBlock,
   type PlanGranularity,
 } from "./plan-granularity.js";
+import { maintenanceReproductionBlock } from "./pre-change-evidence.js";
 import {
   decomposeIntentStub,
   parsePlannedProject,
@@ -20,7 +21,8 @@ import {
   type TurnDeadline,
 } from "../agents/runtime/turn-budget.js";
 
-export function buildDecomposeSystemPrompt(granularity: PlanGranularity): string {
+export function buildDecomposeSystemPrompt(granularity: PlanGranularity, intent = ""): string {
+  const reproduction = maintenanceReproductionBlock(intent);
   return `You are a project planning assistant for Kampaku.
 All roadmaps and work items you produce are EXECUTION PLANS FOR AI AGENTS — not human task lists.
 Agents (not humans) will perform the work. A project-lead agent maintains coherence across heavy delegation.
@@ -75,6 +77,7 @@ Recursive decomposition (mandatory):
 - Prefer emitting the full tree yourself. The platform will recursively expand remaining coarse nodes.
 
 ${granularityPromptBlock(granularity)}
+${reproduction ? `\n${reproduction}\n` : ""}
 
 Micro-task rules (mandatory for leaf tasks):
 - One concern per leaf: one component, one endpoint, one test file, or one config file — not full features.
@@ -146,7 +149,7 @@ export async function decomposeIntent(options: DecomposeIntentOptions): Promise<
     }));
 
     const result = await options.broker.chat([
-      { role: "system", content: buildDecomposeSystemPrompt(granularity) },
+      { role: "system", content: buildDecomposeSystemPrompt(granularity, options.intent) },
       {
         role: "user",
         content: JSON.stringify({

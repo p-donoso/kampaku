@@ -194,9 +194,51 @@ function withoutForeignCheckoutClauses(text: string, foreignCheckouts: readonly 
 const NOTHING_ADDED_PATTERN = /\bno\s+(?:files?|paths?|entries)\b[^.\n]{0,40}\b(?:added|created)\b/i;
 const PATH_NAMED_PATTERN = /\b[\w.-]+\/[\w./-]*[\w]\b/;
 
+/**
+ * A clean-tree claim **scoped to a directory** — *"no file under `src/` was written"* — and the path it names.
+ *
+ * Measured 2026-12-02 on eval suite 21's first run (`s21r1`). A leaf whose whole purpose was to add the test that
+ * proves a fix — *"add exactly one new test file, `test/report.totalLine.test.js`, no change anywhere under
+ * `src/`"* — carried the criterion *"the totalLine function body is unchanged and no file under `src/` was
+ * written"*. `CLEAN_TREE_PATTERNS` read `no file … written` as *leave the checkout as you found it*, dispatched the
+ * job `readOnly: true`, and the job answered honestly that it could not write the file it was dispatched for:
+ * `WORKER_INCOMPLETE_MUTATIONS`, one policy refusal, nothing landed. The leaf then sat `blocked` and the suite's
+ * third beat could not be measured at all.
+ *
+ * A scoped claim is a licence for everything else, which is the reading the plan intended: it names the place that
+ * must **not** change so that the change somewhere else is legible. It stays a ban when the leaf names no writable
+ * path outside the scope — a leaf told `no file under src/ was written` and asked for nothing else owes no file.
+ */
+const SCOPED_CLEAN_TREE_CLAIM =
+  /\bno\s+(?:files?|paths?|entries)\b[^.\n]{0,40}?\b(?:under|inside|within|in)\s+`?([\w.-]+(?:\/[\w.-]*)*)`?[^.\n]{0,40}?\b(?:created|modified|added|deleted|written|renamed|changed)\b/i;
+
+/** Every path a piece of text names, in either spelling a plan uses (backticked or bare, file or directory). */
+function mentionedPaths(text: string): string[] {
+  const paths: string[] = [];
+  for (const match of text.matchAll(/`([\w.-]+(?:\/[\w./-]*)?)`/g)) paths.push(match[1] ?? "");
+  for (const match of text.matchAll(/(?:^|[\s(])([\w.-]+\/[\w./-]*[\w])/g)) paths.push(match[1] ?? "");
+  return paths.map((path) => path.replace(/\/+$/, "")).filter(Boolean);
+}
+
+/** The text with every clean-tree claim that is scoped to a directory the leaf also writes outside of removed. */
+function withoutScopedCleanTreeClauses(text: string): string {
+  const match = text.match(SCOPED_CLEAN_TREE_CLAIM);
+  if (!match) return text;
+  const scope = (match[1] ?? "").replace(/\/+$/, "");
+  if (!scope) return text;
+  const writesOutside = mentionedPaths(text).some(
+    (path) => path !== scope && !path.startsWith(`${scope}/`),
+  );
+  if (!writesOutside) return text;
+  return text.replace(match[0], " ");
+}
+
 /** Whether the text requires the checkout to be left exactly as it was found. */
 export function requiresCleanCheckout(text: string, foreignCheckouts: readonly string[] = []): boolean {
-  let whole = withoutForeignCheckoutClauses(withoutOtherFilesClauses(text), foreignCheckouts);
+  let whole = withoutForeignCheckoutClauses(
+    withoutScopedCleanTreeClauses(withoutOtherFilesClauses(text)),
+    foreignCheckouts,
+  );
   // The scope reading: a request to change named paths, plus a claim that nothing was *added*.
   if (NOTHING_ADDED_PATTERN.test(whole) && PATH_NAMED_PATTERN.test(whole) && asksForAChange(whole)) {
     whole = whole
@@ -289,7 +331,7 @@ const NEGATION_PATTERN =
  *
  * So a change verb counts only when nothing in the twenty characters before it negates it.
  */
-function asksForAChange(text: string): boolean {
+export function asksForAChange(text: string): boolean {
   const scan = text.slice(0, 2000);
   const pattern = new RegExp(CHANGE_VERB_PATTERN.source, "gi");
   for (const match of scan.matchAll(pattern)) {

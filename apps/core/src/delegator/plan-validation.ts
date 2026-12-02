@@ -5,6 +5,7 @@ import {
 } from "./plan-granularity.js";
 import { validateVerticalSlicePlan } from "./vertical-slice.js";
 import { inferRequiredCheckScripts } from "../application/pm/work-item-checks.js";
+import { landsAChange, preChangeCriteriaOf, preChangeEvidenceFinding } from "./pre-change-evidence.js";
 
 export const VERIFIABLE_AC_PATTERN =
   /\bnpm (test|run)\b|\b(file|document|artifact|dataset|image|audio|video) exists\b|\bpytest\b|\bcargo test\b|\bgo test\b|\b(run|execute|invoke)\b.{0,80}\b(check|command|script|test)\b|\b(endpoint|route|URL|API)\b.{0,100}\b(return|respond|status|behave|reachable)\b|\b(UI|screen|page|form|workflow)\b.{0,100}\b(open|render|display|navigate|submit|complete|work)\b|\b(published|exported|recorded|transcribed|plays back|persists|saved)\b|\.(ts|tsx|js|mjs|py|go|rs|md|yaml|yml|json|csv|pdf|png|jpg|jpeg|wav|mp3|mp4)\b/i;
@@ -128,7 +129,8 @@ export interface PlanValidationIssue {
     | "invalid_vertical_slice"
     | "undefined_requirement_reference"
     | "dangling_parent_ref"
-    | "invalid_dependency_graph";
+    | "invalid_dependency_graph"
+    | "pre_change_evidence_in_change_leaf";
   message: string;
   title?: string;
 }
@@ -696,6 +698,18 @@ export function validatePlan(
         message: `Leaf "${leaf.title}" lists ${assessment.checks.length} checks (max ${LEAF_CHECK_BUDGET_MAX}): ${assessment.checks.join(", ")}.`,
       });
     }
+  }
+
+  // **A repair proves itself before and after, and one leaf cannot be both.** Measured 2026-12-02 on eval suite
+  // 21's run `s21r1`: the plan for a one-line defect gave one leaf the pre-fix reproduction, the change, and the
+  // criterion to quote the reproduction in its own report. The job edited first (it is one dispatch), the pre-fix
+  // output was gone, and the leaf could never close on its own criteria — the product discovered the impossibility
+  // two turns later, in prose, instead of at plan time where the model can still split the leaf.
+  for (const leaf of leaves) {
+    const owed = preChangeCriteriaOf(leaf);
+    if (owed.length === 0) continue;
+    if (!landsAChange([leaf.title, leaf.description ?? "", ...(leaf.acceptance_criteria ?? [])].join("\n"))) continue;
+    issues.push(preChangeEvidenceFinding(leaf.title, owed[0] ?? ""));
   }
 
   return {
