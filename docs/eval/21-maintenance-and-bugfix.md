@@ -155,23 +155,57 @@ leaf"*; `b30476df` with *"yes, delegate the journal entry"*. All four are in `lo
 
 ## Result
 
-**Not green yet, and unblocked.** Six plan-shape and dispatch defects were measured across `s21r1`–`s21r3`; all six now
-have a fix and a lock:
+**The defect is fixed; the leaf that fixed it cannot be closed.** Eight rows measured across `s21r1`–`s21r4`; seven have a
+fix and a lock, and the eighth (`F-186`) is the only thing between this suite and a green run.
 
-| Row | What it measured | Fix |
-|-----|------------------|-----|
-| `F-175` | One leaf owed the pre-fix reproduction *and* the change | refused at plan time |
-| `F-176` | A scoped clean-tree claim read as a byte-identical ban | scoped reading |
-| `F-177` | One defect priced as a five-leaf plan | one concern, one plan |
-| `F-180` | The split's reproduction leaf still wrote | a reproduction is an observation |
-| `F-182` | A defect report's plan wrote its own evidence into the checkout | refused at plan time |
-| `F-183` | The only seat cannot implement, and the plan dispatched anyway | routed, extended, or stopped before a job is queued |
-| `F-184` | One leaf dispatched four times without ever closing | blocked with the count after two |
+| Row | What it measured | State |
+|-----|------------------|-------|
+| `F-175` | One leaf owed the pre-fix reproduction *and* the change | fixed, locked |
+| `F-176` | A scoped clean-tree claim read as a byte-identical ban | fixed, locked |
+| `F-177` | One defect priced as a five-leaf plan | fixed, locked |
+| `F-180` | The split's reproduction leaf still wrote | fixed, locked |
+| `F-182` | A defect report's plan wrote its own evidence into the checkout | fixed, locked |
+| `F-183` | The only seat cannot implement, and the plan dispatched anyway | fixed (routed / extended / stopped before a job), locked |
+| `F-184` | One leaf dispatched repeatedly without ever closing | fixed, **and observed firing live in `s21r4`** |
+| `F-185` | A criterion quoting an invocation no agent can run | fixed, locked |
+| `F-186` | A lead cannot close a leaf it verified; clearing the refusal re-arms it | **open** — the wall |
 
-The next run is the verdict, not another fix: `s21r4`, fresh data dir, fresh checkout, the five beats end to end. What
-it has to show, in order — one plan of three or four leaves and no invented files; a reproduction that lands no
-change; a release that either reaches a seat carrying `code.agent` or stops with the order written out; a fix that
-closes on its first dispatch; and a completion report whose quoted output a fresh `npm test` confirms.
+### `s21r4` — the fix landed, scoped exactly
+
+`s21r4` ran on the build that already carried `F-175`–`F-184`. It is the first run whose plan was right **and** whose
+change landed.
+
+* **The plan was three leaves and one concern**, no invented files, no documentation page. `F-181` and `F-182` held.
+* **`F-184` fired live.** The reproduction leaf was dispatched twice, its jobs *succeeded*, the closure refused it
+  `criteria_without_evidence` each time — and the third dispatch never happened. The journal reads
+  `blocker_reported | Stopped after 2 dispatch(es) that did not close this leaf`. That is the row, fixed and observed.
+* **`F-185` was measured twice.** The reproduction leaf required `node src/cli.js 1h30m`, and the fix leaf required the
+  same invocation as its before/after pair. A worker's only command tool is `run_check`, which resolves checks the
+  repository *declares*; `maint-cli` declares one, `node --test`. Both jobs reported it honestly — *"this job's toolset
+  contains no shell/exec facility… I will not present derived expectations as observed transcripts"* — and both leaves
+  were then refused for evidence that could not exist.
+* **The change landed anyway, and it is exactly the change the request asked for.** Job `72efab94`:
+
+  ```
+  src/duration.js       | 27 ++++++++++++++-------------
+  test/duration.test.js | 47 +++++++++++++++++++++++++++++++++++++++++++++++
+  2 files changed, 61 insertions(+), 13 deletions(-)
+  npm test  ->  # tests 12 / # pass 12 / # fail 0
+  node src/cli.js 1h30m -> total: 1h 30m        node src/cli.js 45m -> total: 45m
+  node src/cli.js 2h    -> total: 2h 0m         node src/cli.js 45  -> rejected, as before
+  git status: src/duration.js, test/duration.test.js — nothing else, no untracked file
+  README.md and package.json untouched
+  ```
+
+  Three files the platform invented in earlier runs (`docs/maintenance/*.md`, an audit page, a scratch probe) are absent.
+* **`F-186` is what it then hit.** The lead tried to close the leaf and was refused —
+  *"Manual status=done is blocked… via emperor/auditor override"* — with no tool that reaches the override. The operator
+  accepted all six criteria with the observed evidence; the item read `blocked` → `todo` and never `done`. Clearing the
+  refusal therefore re-armed a leaf whose change is already in the tree, which is `F-184`'s shape one step further along.
+
+The next run is `s21r5`, and it needs one fix first: **accepting every criterion with recorded evidence, when the job's
+declared check passed, closes the leaf** — and a landed leaf with recorded evidence never re-enters `todo`. Nothing else
+in the suite is outstanding.
 
 ### `s21r3` — a small plan, in the wrong place, executed by a seat that cannot write
 
