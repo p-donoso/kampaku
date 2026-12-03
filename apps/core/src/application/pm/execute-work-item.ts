@@ -47,6 +47,12 @@ import {
   isReleasableUnderBlockedContainer,
 } from "./work-item-order.js";
 import { getProjectExecutionGate } from "./project-execution-gate.js";
+import {
+  requiredCapabilitiesForJob,
+  resolveDispatchCapability,
+  type CarrierSkill,
+  type DispatchSeat,
+} from "./dispatch-capability.js";
 import { rollupDerivedStatusForItemAndAncestors } from "./work-item-parent-rollup.js";
 import {
   cancelJobsForWorkItem,
@@ -186,6 +192,126 @@ function resolveRepositoryRole(
 
 export { resolveProjectJobContext, type ProjectJobContext };
 
+
+/**
+ * Turn the assignee's capability reading into an act: route, extend, or stop with the order written out.
+ *
+ * Pure decisions live in `dispatch-capability.ts`; this is the part that touches stores, and it writes a journal
+ * entry for the two cases that change the roster, so a seat that gained a skill mid-run can be read back later.
+ */
+function applyDispatchCapabilityOrder(
+  ctx: ExecuteWorkItemContext,
+  workItem: WorkItemRecord,
+  projectSlug: string,
+): void {
+  const assigneeId = workItem.assigneeAgentId;
+  if (!assigneeId) return;
+  const assignee = ctx.agentStore.getAgentBySlugOrId(assigneeId);
+  if (!assignee) return;
+  // A caller that predates the roster stores degrades the **answer**, never the release: the capability reading needs
+  // the catalog to say what a seat carries, and a caller without one is not a caller that cannot dispatch.
+  if (!ctx.skillStore) return;
+
+  const required = requiredCapabilitiesForJob({
+    readOnly: inferReadOnlyJob(workItem.description ?? "", workItem.acceptanceCriteria ?? []),
+    phaseGateOwesNoFiles: phaseGateOwesNoFiles(workItem, projectSlug),
+  });
+  if (required.length === 0) return;
+
+  const projectItems = ctx.pmStore.listWorkItemsByProject(workItem.projectId);
+  const leadId: string | undefined = ctx.store.getProject(workItem.projectId)?.projectLeadAgentId;
+  const inRoster = new Set<string>([assignee.id]);
+  if (leadId) {
+    inRoster.add(leadId);
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const candidate of ctx.agentStore.listAllAgents()) {
+        if (candidate.parentId && inRoster.has(candidate.parentId) && !inRoster.has(candidate.id)) {
+          inRoster.add(candidate.id);
+          changed = true;
+        }
+      }
+    }
+  }
+
+  const seats: DispatchSeat[] = [...inRoster].flatMap((agentId) => {
+    const agent = ctx.agentStore.getAgentBySlugOrId(agentId);
+    if (!agent) return [];
+    const capabilities = ctx.skillStore.getAgentCapabilities(agent.id);
+    return [
+      {
+        agentId: agent.id,
+        slug: agent.slug,
+        skills: capabilities,
+        capabilities,
+        parentId: agent.parentId ?? null,
+        inProject: projectItems.some((item) => item.assigneeAgentId === agent.id),
+      },
+    ];
+  });
+
+  const carriers: CarrierSkill[] = ctx.skillStore.listSkills().map((skill) => ({
+    slug: skill.slug,
+    capabilities: skill.capabilities,
+    projectScoped: Boolean(skill.projectId),
+  }));
+  // **An empty catalog is a caller that does not model capabilities**, and the same stance as
+  // `assertWorkCanBeLeased`'s no-worker case applies: the reading degrades the *answer*, never the release. A headless
+  // Core, a fixture and an old caller all reach this branch, and none of them is a project whose seats cannot work.
+  if (carriers.length === 0) return;
+
+  const order = resolveDispatchCapability({
+    required,
+    assignee:
+      seats.find((seat) => seat.agentId === assigneeId) ??
+      (() => {
+        const capabilities = ctx.skillStore.getAgentCapabilities(assignee.id);
+        return {
+          agentId: assignee.id,
+          slug: assignee.slug,
+          skills: capabilities,
+          capabilities,
+          parentId: assignee.parentId ?? null,
+          inProject: true,
+        };
+      })(),
+    seats,
+    carriers,
+  });
+
+  if (order.action === "proceed") return;
+
+  if (order.action === "route_to_seat") {
+    ctx.pmStore.updateWorkItem(workItem.id, { assigneeAgentId: order.target.agentId });
+    ctx.journalStore?.append({
+      projectId: workItem.projectId,
+      workItemId: workItem.id,
+      kind: "delegation",
+      fromAgentId: assigneeId,
+      toAgentId: order.target.agentId,
+      title: `Routed to ${order.target.slug}: it carries the capability this leaf needs`,
+      body: order.reason,
+    });
+    return;
+  }
+
+  if (order.action === "extend_seat") {
+    ctx.skillStore.assignSkill(assigneeId, order.skillSlug);
+    ctx.journalStore?.append({
+      projectId: workItem.projectId,
+      workItemId: workItem.id,
+      kind: "delegation",
+      toAgentId: assigneeId,
+      title: `Assigned "${order.skillSlug}" so this seat can carry the leaf`,
+      body: order.reason,
+    });
+    return;
+  }
+
+  throw new ExecuteWorkItemError(order.reason, "VALIDATION");
+}
+
 export async function executeWorkItem(
   ctx: ExecuteWorkItemContext,
   workItemId: string,
@@ -265,6 +391,21 @@ export async function executeWorkItem(
   });
 
   assertWorkCanBeLeased(ctx);
+
+  /**
+   * **A seat that cannot do this leaf is not sent to do it.**
+   *
+   * Measured 2026-12-02 on suite 21's run `s21r3`: a four-leaf plan for one regex, released to a project lead holding
+   * eighteen skills and none of them carrying `code.agent`. Two jobs each spent a 24-call budget re-reading the
+   * checkout for a tool the seat does not hold and expired with nothing landed; the front office then asked the
+   * emperor whether to author a capability, and the seat that unblocked it took one turn to build.
+   *
+   * So the answer here is an order, not a refusal. Another seat carries it → the leaf is routed there. A catalog
+   * skill carries it → the skill is assigned to the assignee, which keeps the memory that seat already has. Nothing
+   * carries it → the release stops with the order written out, and **no job is queued**, which is the part that saves
+   * the forty-eight calls.
+   */
+  applyDispatchCapabilityOrder(ctx, workItem, project.slug);
 
   // **A pending gate stops dispatch here too.**
   //
