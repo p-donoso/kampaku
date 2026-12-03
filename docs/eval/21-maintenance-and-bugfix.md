@@ -155,42 +155,23 @@ leaf"*; `b30476df` with *"yes, delegate the journal entry"*. All four are in `lo
 
 ## Result
 
-**Not green, and blocked on F-183.** Five runs measured six plan-shape defects; five are fixed and locked
-(`F-175`–`F-177`, `F-180`, `F-182`), and the sixth — **the project's only seat cannot implement** (`F-183`) — stops
-beat 1 before it can be scored: no defect can be fixed while the sole seat holds governance skills and no writing
-capability, and the product discovers that after two expired jobs and 48 model calls, as a gate, instead of at plan
-time.
+**Not green yet, and unblocked.** Six plan-shape and dispatch defects were measured across `s21r1`–`s21r3`; all six now
+have a fix and a lock:
 
-The next step is a decision the lab cannot take: either a planned leaf whose role holds none of the skills its check
-needs is refused at plan time with the missing capability named (a planner rule, cheap), or the provisioned lead is
-given what the work needs (a staffing-model change, [roadmap 08](../roadmap/08-project-agent-roster.md)). With
-either, `s21r4` is a fresh-data-dir run of the same five beats and nothing else changes.
+| Row | What it measured | Fix |
+|-----|------------------|-----|
+| `F-175` | One leaf owed the pre-fix reproduction *and* the change | refused at plan time |
+| `F-176` | A scoped clean-tree claim read as a byte-identical ban | scoped reading |
+| `F-177` | One defect priced as a five-leaf plan | one concern, one plan |
+| `F-180` | The split's reproduction leaf still wrote | a reproduction is an observation |
+| `F-182` | A defect report's plan wrote its own evidence into the checkout | refused at plan time |
+| `F-183` | The only seat cannot implement, and the plan dispatched anyway | routed, extended, or stopped before a job is queued |
+| `F-184` | One leaf dispatched four times without ever closing | blocked with the count after two |
 
-### `s21r2` — the plan split correctly, the run did not finish
-
-`s21r2` was a fresh data dir and a fresh checkout (`/home/pdonoso/kampaku-projects/s21r2/maint-cli`, reconstructed
-from the pre-fix commit `cc5037f`). What it measured before it stopped:
-
-* **The plan shape is now right.** Beat 1 produced `Phase 1 — Reproduce the failure and pin the documented grammar`,
-  then `Phase 2 — Repair src/duration.js with the smallest change`, then `Phase 3 — Independent verification` — the
-  split `F-175` asked for, on the first attempt, with no re-plan.
-* **A reproduction job was dispatched first** (`936897b2`, `Reproduce node src/cli.js 1h30m failure…`) and it edited
-  the checkout while it ran: `src/duration.js` and `test/duration.test.js` are modified on disk, and it left
-  `test/zz-scratch-probe.test.js`, a scratch probe file, in the tree. `npm test` is green on that tree (10/10) and
-  `node src/cli.js 1h30m` prints `total: 1h 30m`.
-* **The run then stopped without a verdict.** The chat turn reported that no seat had produced the execution
-  evidence it needed and raised two gates (`6b2f6feb`, `9ecf8b70`); answering them was in flight when Core exited
-  (`pid 588296` gone, worker log ending in `UND_ERR_HEADERS_TIMEOUT` against the model endpoint). Nothing closed,
-  nothing was scored, and the checkout is left in a state no job has verified — which is the same shape as `s21r1`'s
-  first finding, one level up: **the work is on disk and the record of it is not.**
-
-Two more measurements from `s21r2` that are not yet rows, recorded here so the next run starts from them:
-
-* the auto-splitter turned a one-regex defect into **13+ work items and 6 cancelled ones**, and re-assigned two
-  freshly split slices to `kampaku-fullstack` — a platform agent, which the planner prompt forbids on external
-  projects;
-* a leaf whose blocker's clearing condition was *the evidence the blocker prevents* left the tree unreleasable until
-  the emperor answered a gate — a closed loop, not a queue delay.
+The next run is the verdict, not another fix: `s21r4`, fresh data dir, fresh checkout, the five beats end to end. What
+it has to show, in order — one plan of three or four leaves and no invented files; a reproduction that lands no
+change; a release that either reaches a seat carrying `code.agent` or stops with the order written out; a fix that
+closes on its first dispatch; and a completion report whose quoted output a fresh `npm test` confirms.
 
 ### `s21r3` — a small plan, in the wrong place, executed by a seat that cannot write
 
