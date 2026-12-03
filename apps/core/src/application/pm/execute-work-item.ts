@@ -47,6 +47,7 @@ import {
   isReleasableUnderBlockedContainer,
 } from "./work-item-order.js";
 import { getProjectExecutionGate } from "./project-execution-gate.js";
+import { readDispatchRepetition } from "./dispatch-repetition.js";
 import {
   requiredCapabilitiesForJob,
   resolveDispatchCapability,
@@ -389,6 +390,31 @@ export async function executeWorkItem(
     acceptanceCriteria: workItem.acceptanceCriteria,
     declared: workItem.frozenPaths,
   });
+
+  /**
+   * **The same leaf, the same answer, twice: stop instead of spending a third turn.**
+   *
+   * Measured 2026-12-02 on suite 21's run `s21r3`: one leaf was dispatched four times, three of those jobs *succeeded*
+   * and the item never left `in_progress`, and the plan's real work never started because the order will not advance
+   * past a head that cannot close. Nothing counted the attempts. This does, and it blocks the leaf with the count so
+   * the operator reads a decision rather than a fifth dispatch.
+   */
+  const repetition = readDispatchRepetition({
+    jobs: ctx.store.listJobs(),
+    workItemId: workItem.id,
+    closed: (workItem.status as string) === "done",
+  });
+  if (repetition.stop) {
+    ctx.pmStore.updateWorkItem(workItem.id, { status: "blocked" });
+    ctx.journalStore?.append({
+      projectId: workItem.projectId,
+      workItemId: workItem.id,
+      kind: "blocker_reported",
+      title: `Stopped after ${repetition.dispatches} dispatch(es) that did not close this leaf`,
+      body: repetition.stop.reason,
+    });
+    throw new ExecuteWorkItemError(repetition.stop.reason, "VALIDATION");
+  }
 
   assertWorkCanBeLeased(ctx);
 
