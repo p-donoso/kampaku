@@ -12,6 +12,8 @@ import {
   preChangeEvidenceFinding,
   readsAsDefectReport,
   unrequestedEvidenceFinding,
+  unrunnableInvocationFinding,
+  unrunnableInvocations,
 } from "./pre-change-evidence.js";
 
 export const VERIFIABLE_AC_PATTERN =
@@ -138,7 +140,8 @@ export interface PlanValidationIssue {
     | "dangling_parent_ref"
     | "invalid_dependency_graph"
     | "pre_change_evidence_in_change_leaf"
-    | "unrequested_evidence_artifact";
+    | "unrequested_evidence_artifact"
+    | "criterion_requires_unrunnable_invocation";
   message: string;
   title?: string;
 }
@@ -723,6 +726,17 @@ export function validatePlan(
       for (const path of inventedEvidencePaths(text)) {
         issues.push(unrequestedEvidenceFinding(leaf.title, path));
       }
+    }
+  }
+
+  // **An agent cannot run an arbitrary command, so a criterion that quotes one is unmeetable.** Measured 2026-12-03
+  // on suite 21's `s21r4`: `node src/cli.js 1h30m` was required by the reproduction leaf and again by the fix leaf,
+  // and the worker's only command tool resolves checks the repository *declares*. Read for every plan, not only a
+  // defect report: the tool boundary does not change with the intent.
+  for (const leaf of leaves) {
+    const text = [leaf.title, leaf.description ?? "", ...(leaf.acceptance_criteria ?? [])].join("\n");
+    for (const invocation of unrunnableInvocations(text)) {
+      issues.push(unrunnableInvocationFinding(leaf.title, invocation));
     }
   }
 

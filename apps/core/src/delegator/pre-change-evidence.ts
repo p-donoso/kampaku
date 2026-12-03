@@ -91,11 +91,19 @@ export function maintenanceReproductionBlock(intent: string): string {
   return [
     "This request is a defect report: it must be reproduced before it is repaired.",
     "- The plan has two or three leaves in total. Do not split it further: one defect is one concern.",
-    "- Leaf 1 reproduces the defect with the repository's own declared check or command and records the failing",
-    "  output, its exit code, and the exact invocation. It **changes no file** — do not add, extend or edit any",
-    "  test in it, and do not ask it to write a reproduction script into the checkout.",
+    "- Leaf 1 records the reproduction. **Write its criteria in terms of the tools an agent actually has.** A worker",
+    "  can run one of the repository's *declared* checks (`run_check`: test, build, lint, typecheck, e2e) and it can",
+    "  read and write files. It cannot run an arbitrary command, so never require `node src/cli.js <args>` or any other",
+    "  invocation the checkout does not declare — that criterion cannot be met and the leaf will be blocked for want",
+    "  of evidence (measured 2026-12-02 on suite 21's `s21r4`). The reproduction is: the declared check fails, or the",
+    "  reading of the source shows the defect, and the job quotes what it observed verbatim with the exit code.",
+    "- Leaf 1 **changes no file** — do not add, extend or edit any test in it, and do not ask it to write a",
+    "  reproduction script into the checkout.",
     "- Leaf 2 makes the smallest change that fixes that reproduction, and its criteria quote leaf 1's recorded",
-    "  failing output. It does not ask to capture the failure itself.",
+    "  observation. Its proof is the declared check passing afterwards; that is where a new invocation may be run,",
+    "  because by then it is the change's own check.",
+    "- Do not add a leaf that edits the repository's README or `--help` text to match the fix unless the request",
+    "  asked for documentation: the defect is the parser, and a discarded document is a change nobody wanted.",
     "- Do not plan a new documentation page, an audit file or an evidence directory for this request: the",
     "  completion report is where the evidence goes.",
     "- Do not put a pre-change measurement and a code change in the same leaf: one job is one dispatch, so a leaf",
@@ -164,5 +172,55 @@ export function unrequestedEvidenceFinding(
       "for. The completion report is where evidence goes: it is persisted with the work item, it is readable on " +
       "every surface, and it does not add a page to somebody else's repository. Drop the file from the leaf and " +
       "state what was observed in the report.",
+  };
+}
+
+/**
+ * **A criterion that quotes a command the worker cannot run is unmeetable, and the plan is where that is visible.**
+ *
+ * Measured 2026-12-03 on eval suite 21's run `s21r4`, on the first run whose plan *shape* was correct — three leaves,
+ * one concern, no invented files. The reproduction leaf asked for `node src/cli.js 1h30m` and `node src/cli.js 1h`;
+ * the fix leaf asked for the same invocations as its before/after pair. A worker's only command-execution tool is
+ * `run_check`, which resolves checks the **repository itself declares** (`package.json` scripts, `cargo test`,
+ * `pytest`, a Makefile target). `maint-cli` declares exactly one — `node --test` — so every one of those criteria was
+ * impossible, and the product discovered it the expensive way: two 24-call jobs on the reproduction, an honest
+ * *"this job's toolset contains no shell/exec facility"* from both, `criteria_without_evidence` on `ac-2`/`ac-5`, the
+ * leaf cancelled by hand, then the same verdict on the fix leaf after it had *actually landed the change*.
+ *
+ * The reading is narrow on purpose: an **interpreter invoked on a script file** (`node src/cli.js …`,
+ * `python3 train.py …`, `bash scripts/x.sh …`). `npm test` is not matched — that is a declared check and a worker can
+ * run it. The repair the finding asks for is a test case, because a test *is* the way to prove a CLI's behaviour with
+ * the tools a seat has.
+ */
+const SCRIPT_INVOCATION_PATTERN =
+  /\b(?:node|deno|bun|tsx|ts-node|python3?|ruby|perl|php|bash|sh|zsh|pwsh)\s+(?:\.\/)?[\w./-]*\.[A-Za-z]{1,4}\b/g;
+
+/** The interpreter invocations a criterion names, if any. */
+export function unrunnableInvocations(text: string): string[] {
+  const found = (text ?? "").match(SCRIPT_INVOCATION_PATTERN) ?? [];
+  return [...new Set(found.map((match) => match.trim()))];
+}
+
+/**
+ * The plan-level finding for a leaf whose evidence asks for an invocation the worker cannot run.
+ *
+ * The finding names the repair, and it names the tool boundary, because the planner is a model reading a sentence:
+ * *"run `node src/cli.js 1h30m`, exits 0 and prints"* becomes *"`npm test` contains a case asserting the CLI prints
+ * `1h 30m` for `1h30m`"* — the same fact, provable by the seat that will do the work.
+ */
+export function unrunnableInvocationFinding(
+  title: string,
+  invocation: string,
+): { code: "criterion_requires_unrunnable_invocation"; title: string; message: string } {
+  return {
+    code: "criterion_requires_unrunnable_invocation",
+    title,
+    message:
+      `"${title}" asks for the invocation "${invocation}", and an agent cannot run it: a worker executes only the` +
+      " checks the repository itself declares (`run_check` — a package script, `cargo test`, `pytest`, a Makefile" +
+      " target), never an arbitrary command. A criterion asking for one can never be met, so the leaf blocks for want" +
+      " of evidence after spending a full dispatch. Express the same fact as a test: a case in the repository's own" +
+      " suite that asserts what the invocation would have shown, checked by the declared check. Measured 2026-12-03" +
+      " on suite 21's `s21r4`, twice on the same plan.",
   };
 }

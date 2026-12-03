@@ -13,6 +13,7 @@ import {
   maintenanceReproductionBlock,
   owesPreChangeEvidence,
   readsAsDefectReport,
+  unrunnableInvocations,
 } from "../../src/delegator/pre-change-evidence.js";
 import type { PlannedProject } from "../../src/delegator/types.js";
 
@@ -108,7 +109,7 @@ describe("eval suite 21 — maintenance and bugfix", () => {
   it("tells the planner to reproduce first, and only when the intent is a defect report", () => {
     expect(readsAsDefectReport(defectReport)).toBe(true);
     const directive = maintenanceReproductionBlock(defectReport);
-    expect(directive).toMatch(/Leaf 1 reproduces the defect/i);
+    expect(directive).toMatch(/Leaf 1 records the reproduction/i);
     expect(directive).toMatch(/one job is one dispatch/i);
 
     // The directive is in the prompt the planner is actually handed.
@@ -118,7 +119,7 @@ describe("eval suite 21 — maintenance and bugfix", () => {
     const feature = "Build a small CLI that converts CSV to JSON, with tests.";
     expect(readsAsDefectReport(feature)).toBe(false);
     expect(maintenanceReproductionBlock(feature)).toBe("");
-    expect(buildDecomposeSystemPrompt("standard", feature)).not.toMatch(/Leaf 1 reproduces the defect/i);
+    expect(buildDecomposeSystemPrompt("standard", feature)).not.toMatch(/Leaf 1 records the reproduction/i);
   });
 
   it("reads a scoped clean-tree claim as a licence for the rest of the tree, not as a writing ban", () => {
@@ -291,5 +292,88 @@ describe("eval suite 21 — a defect does not grow documentation", () => {
       granularity: "standard",
     });
     expect(feature.issues.filter((issue) => issue.code === "unrequested_evidence_artifact")).toEqual([]);
+  });
+});
+
+/**
+ * `s21r4`'s own shape, and the first one the planner could not escape by being told "reproduce first". The plan was
+ * three leaves and one concern — `F-181` and `F-182` both held — and the reproduction leaf asked for
+ * `node src/cli.js 1h30m`. A worker has no arbitrary shell: it can run the repository's **declared** checks
+ * (`run_check`) and read/write files. Two dispatches spent a 24-call budget each and the leaf was then blocked for
+ * `criteria_without_evidence` on ac-2 and ac-5, which is the honest answer to a criterion that cannot be met.
+ */
+describe("eval suite 21 — a reproduction the tools can actually perform", () => {
+  it("names the declared check, not an invocation the worker cannot run", () => {
+    const block = maintenanceReproductionBlock(
+      "The project has a bug: when I run node src/cli.js 1h30m I get an error instead of 1h 30m.",
+    );
+    // The old directive invited exactly the criterion that blocked `s21r4`.
+    expect(block).toMatch(/cannot run an arbitrary command/i);
+    expect(block).toMatch(/never require `node src\/cli\.js <args>`/);
+    expect(block).toMatch(/\*declared\* checks \(`run_check`/);
+    // And the one that made `s21r4`'s third leaf a change nobody asked for.
+    expect(block).toMatch(/Do not add a leaf that edits the repository's README/i);
+  });
+});
+
+/**
+ * `s21r4`, read at plan time instead of discovered after two jobs.
+ *
+ * The reproduction leaf and the fix leaf both required `node src/cli.js 1h30m`. A worker's only command-execution tool
+ * is `run_check`, which resolves checks the repository *declares*; `maint-cli` declares one, `node --test`. So both
+ * criteria were impossible, and the run paid for it twice: two 24-call jobs on the reproduction, then
+ * `criteria_without_evidence` on the fix after it had actually landed the change.
+ */
+describe("eval suite 21 — a criterion the seat can actually meet", () => {
+  const plan = {
+    work_items: [
+      {
+        title: "Reproduce the refused compound duration",
+        description: "Record the defect as it stands; change no file while doing it.",
+        acceptance_criteria: ["`node src/cli.js 1h30m` exits 1 with `not a duration: 1h30m`, quoted verbatim."],
+      },
+    ],
+  };
+
+  it("refuses a criterion that names an invocation the worker cannot run", () => {
+    const result = validatePlan(plan, {
+      intent: "The project has a bug: when I run node src/cli.js 1h30m I get an error instead of 1h 30m.",
+      granularity: "standard",
+    });
+    const finding = result.issues.find((issue) => issue.code === "criterion_requires_unrunnable_invocation");
+    expect(finding, JSON.stringify(result.issues, null, 1)).toBeDefined();
+    expect(finding?.message).toMatch(/Express the same fact as a test/i);
+  });
+
+  it("leaves a declared check and a test-level criterion alone", () => {
+    // The repair the finding asks for is a test, so a criterion written that way must pass.
+    const repaired = {
+      work_items: [
+        {
+          title: "Reproduce the refused compound duration",
+          description: "Add a case to the repository's own suite that asserts what the invocation would have shown.",
+          acceptance_criteria: ["`npm test` fails with a case asserting `1h30m` parses to 5400 seconds."],
+        },
+        {
+          title: "Implement compound duration parsing",
+          description: "Teach src/duration.js the compound form, with no new dependency.",
+          acceptance_criteria: ["`npm test` exits 0 and its TAP summary is quoted verbatim."],
+        },
+      ],
+    };
+    const result = validatePlan(repaired, {
+      intent: "The project has a bug: when I run node src/cli.js 1h30m I get an error instead of 1h 30m.",
+      granularity: "standard",
+    });
+    expect(result.issues.filter((issue) => issue.code === "criterion_requires_unrunnable_invocation")).toEqual([]);
+  });
+
+  it("reads an interpreter on a script, and not a package-manager script", () => {
+    expect(unrunnableInvocations("run `node src/cli.js 1h30m`")).toEqual(["node src/cli.js"]);
+    expect(unrunnableInvocations("`python3 scripts/train.py --epochs 2` prints the loss")).toEqual([
+      "python3 scripts/train.py",
+    ]);
+    // `npm test` is a declared check the worker really runs; reading it as unrunnable would refuse correct plans.
+    expect(unrunnableInvocations("`npm test` exits 0 and `npm run lint` is clean")).toEqual([]);
   });
 });
