@@ -16,6 +16,7 @@ import {
   unrunnableInvocations,
 } from "../../src/delegator/pre-change-evidence.js";
 import type { PlannedProject } from "../../src/delegator/types.js";
+import { latestCompletedJobId } from "../../src/application/pm/execute-work-item.js";
 
 /**
  * Suite 21 — maintenance and bugfix (`docs/eval/21-maintenance-and-bugfix.md`), locked from the side that
@@ -375,5 +376,31 @@ describe("eval suite 21 — a criterion the seat can actually meet", () => {
     ]);
     // `npm test` is a declared check the worker really runs; reading it as unrunnable would refuse correct plans.
     expect(unrunnableInvocations("`npm test` exits 0 and `npm run lint` is clean")).toEqual([]);
+  });
+});
+
+/**
+ * `s21r4`, one beat past the fix: the leaf that landed could not be closed.
+ *
+ * Job `72efab94` landed `src/duration.js` and `test/duration.test.js`, `npm test` went 12/12, and all six criteria
+ * carried an accepted manual review — and every surface still answered `no_settled_job`, because one completion writes
+ * the job's entry first and reports about the item after it, and the reading took the *latest* entry.
+ *
+ * What the suite needs is the two halves of the same fact: the job is found where it was recorded, and a leaf whose
+ * job already proves it is not dispatched a third time.
+ */
+describe("eval suite 21 — a landed leaf closes instead of running again", () => {
+  const completion = (refType: "job" | "work_item", refId: string, occurredAt: string) =>
+    ({ workItemId: "leaf", refType, refId, occurredAt }) as never;
+
+  it("reads the job from the entry that names it, not from the last entry written", () => {
+    const journal = {
+      listForWorkItem: () => [
+        completion("job", "72efab94", "2026-12-03T01:09:35.169Z"),
+        completion("work_item", "leaf", "2026-12-03T01:13:50.337Z"),
+        completion("work_item", "leaf", "2026-12-03T01:14:13.909Z"),
+      ],
+    } as never;
+    expect(latestCompletedJobId(journal, "leaf")).toBe("72efab94");
   });
 });

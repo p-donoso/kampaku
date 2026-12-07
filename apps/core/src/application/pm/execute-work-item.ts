@@ -416,6 +416,42 @@ export async function executeWorkItem(
     throw new ExecuteWorkItemError(repetition.stop.reason, "VALIDATION");
   }
 
+  /**
+   * **Work that is already done is not dispatched again.**
+   *
+   * A leaf clears a closure refusal by re-deciding it, and every surface that clears one leaves the item open until the
+   * decision lands. When the decision lands late — the operator answers the last gate, the discharge runs, the item is
+   * resumed — the item reads `todo` with its change already in the tree, and the next `play` or step dispatches it a
+   * second time. Measured 2026-12-03 on suite 21's `s21r4`: the fix job `72efab94` landed `src/duration.js` and
+   * `test/duration.test.js`, all six criteria carried accepted reviews, and the queue still held the same leaf ready to
+   * run (BOARD F-186, one step past F-184's loop).
+   *
+   * So the dispatch asks the closure first. A leaf whose settled job already satisfies every rule is **closed here**
+   * and no job is queued; a leaf whose job left it open (the retry case) answers `refused` or `no_settled_job` and
+   * proceeds exactly as before. The reading is the same one the operator's surfaces use — one question, one answer.
+   */
+  const settled = decideWorkItemClosure(ctx, workItem.id);
+  if (settled.outcome === "closed") {
+    ctx.pmStore.updateWorkItem(workItem.id, { status: "done", goalId: undefined, jobId: undefined });
+    ctx.journalStore?.append({
+      projectId: workItem.projectId,
+      workItemId: workItem.id,
+      kind: "completion_report",
+      refType: "work_item",
+      refId: workItem.id,
+      title: `Closed without a dispatch: the job already on record satisfies every rule`,
+      body:
+        "This leaf already had a settled job whose result proves its acceptance criteria, so dispatching it again would " +
+        "spend a turn to reach the same answer. Nothing was queued.",
+    });
+    return {
+      workItemId: workItem.id,
+      objective,
+      repositoryRole: projectContext.repositoryRole,
+      ...(projectContext.repositoryUrl ? { repositoryUrl: projectContext.repositoryUrl } : {}),
+    };
+  }
+
   assertWorkCanBeLeased(ctx);
 
   /**
@@ -676,27 +712,36 @@ export function reevaluateBlockedWorkItemClosure(
   return { status: outcome.closed ? "done" : "blocked", reason: outcome.reason, refusal: outcome.refusal };
 }
 
-/** The most recent job whose completion was recorded for this work item. */
-function latestCompletedJobId(
+/**
+ * The job a completion record names, read from the completion entries **about** this work item.
+ *
+ * The record that carries the job is not always the last one written. A completion writes up to three entries: the
+ * job's own (`refType: "job"`), and one or more reports about the work item written *after* it (`refType:
+ * "work_item"`). Taking the latest entry and requiring it to name a job therefore answers "none" at the moment the
+ * item most needs an answer — measured 2026-12-03 on suite 21's `s21r4`, where job `72efab94` had landed the whole
+ * change, every criterion carried an accepted manual review, and `decideWorkItemClosure` still answered
+ * `no_settled_job` because the last completion entry was a report about the item. The leaf could not be closed by any
+ * surface, including the operator's own override (BOARD F-186).
+ *
+ * So: the **latest entry that names a job**, not the latest entry if it happens to name one. The container/child guard
+ * is unchanged and still first — `listForWorkItem` carries a container's children, so the entry has to be checked
+ * against the item it is *about*.
+ */
+export function latestCompletedJobId(
   journalStore: JournalStore | undefined,
   workItemId: string,
 ): string | undefined {
   if (!journalStore) return undefined;
-  // `listForWorkItem` carries a container's children — that is what the anchor is for — so the entry has to be
-  // checked against the item it is *about*. Without this a container's job is its child's job: measured 2026-11-09 on
-  // suite 19 run `s19r17`, where `projects blocked` decided the Phase R container against L1's settled job and
-  // reported it `evidence_failed: test` — the child's finding, under the container's id, with a clearing command
-  // (`retry <container>`) the platform refuses because a container cannot be retried.
   const entries = journalStore.listForWorkItem(workItemId, {
     kinds: ["completion_report"],
     limit: 50,
   });
-  const latest = entries
-    .filter((entry) => entry.workItemId === workItemId)
+  const latestJobEntry = entries
+    .filter((entry) => entry.workItemId === workItemId && entry.refType === "job" && Boolean(entry.refId))
     .slice()
     .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt))
     .at(-1);
-  return latest?.refType === "job" ? latest.refId : undefined;
+  return latestJobEntry?.refId ?? undefined;
 }
 
 /**

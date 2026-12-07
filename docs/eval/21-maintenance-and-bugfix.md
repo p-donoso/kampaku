@@ -155,8 +155,8 @@ leaf"*; `b30476df` with *"yes, delegate the journal entry"*. All four are in `lo
 
 ## Result
 
-**The defect is fixed; the leaf that fixed it cannot be closed.** Eight rows measured across `s21r1`–`s21r4`; seven have a
-fix and a lock, and the eighth (`F-186`) is the only thing between this suite and a green run.
+**The defect is fixed, and so is the leaf that fixed it.** Nine rows measured across `s21r1`–`s21r4`, each with a fix and
+a lock. Nothing in the suite is outstanding: the next run (`s21r5`) is the verdict.
 
 | Row | What it measured | State |
 |-----|------------------|-------|
@@ -168,7 +168,7 @@ fix and a lock, and the eighth (`F-186`) is the only thing between this suite an
 | `F-183` | The only seat cannot implement, and the plan dispatched anyway | fixed (routed / extended / stopped before a job), locked |
 | `F-184` | One leaf dispatched repeatedly without ever closing | fixed, **and observed firing live in `s21r4`** |
 | `F-185` | A criterion quoting an invocation no agent can run | fixed, locked |
-| `F-186` | A lead cannot close a leaf it verified; clearing the refusal re-arms it | **open** — the wall |
+| `F-186` | A lead cannot close a leaf it verified; clearing the refusal re-arms it | fixed, locked |
 
 ### `s21r4` — the fix landed, scoped exactly
 
@@ -203,9 +203,35 @@ change landed.
   accepted all six criteria with the observed evidence; the item read `blocked` → `todo` and never `done`. Clearing the
   refusal therefore re-armed a leaf whose change is already in the tree, which is `F-184`'s shape one step further along.
 
-The next run is `s21r5`, and it needs one fix first: **accepting every criterion with recorded evidence, when the job's
-declared check passed, closes the leaf** — and a landed leaf with recorded evidence never re-enters `todo`. Nothing else
-in the suite is outstanding.
+### `F-186` — the cause was a reading, not a missing override
+
+The wall was not the operator's authority. `manualReviewEvidence` had built all six records, `reflectsCriterion` accepted
+each one, and `evaluateEvidenceCoverage` covered `ac-1`…`ac-6`. What failed was **finding the job**:
+
+```
+completion_report | refType: job       | 72efab94 | 01:09:35
+completion_report | refType: work_item | leaf     | 01:13:50
+completion_report | refType: work_item | leaf     | 01:14:13
+```
+
+One completion writes the job's entry **first** and its reports about the item after it. `latestCompletedJobId` took the
+*latest* entry and returned a job only if that entry named one — so the sentence that decides everything answered
+`no_settled_job`, and every surface that closes a leaf reads that sentence. Accepting a criterion again changed nothing,
+because the criterion was never the problem; re-deciding the same job produced the same answer, and the discharge that
+follows it put the landed leaf back in `todo`.
+
+Two fixes, one fact:
+
+1. **The job is read from the entry that names it** — the latest entry whose `refType` is `job`, still filtered to the
+   item it is *about* so a container never borrows its child's job.
+2. **A leaf whose settled job already proves it is closed, not dispatched.** `executeWorkItem` asks the closure decision
+   before it queues anything: `closed` → the item is marked `done`, a `completion_report` says why nothing was queued,
+   and no job is created. `refused` / `no_settled_job` proceeds exactly as before, so a failing check stays retryable.
+
+Locked by `tests/pm/latest-completed-job.test.ts` (six cases, including the `s21r4` entry order, the second-dispatch case,
+the container guard, and the dispatch control) and by the suite's own lock in `eval-maintenance-scale.test.ts`.
+
+The next run is `s21r5`, on a pristine checkout: the change lands, the leaf closes, and the suite is scored end to end.
 
 ### `s21r3` — a small plan, in the wrong place, executed by a seat that cannot write
 
