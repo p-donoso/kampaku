@@ -1,3 +1,6 @@
+import { existsSync } from "node:fs";
+import { relative, resolve } from "node:path";
+
 /**
  * @module application/pm/deliverable-requirements
  *
@@ -405,7 +408,53 @@ export function inferReadOnlyJob(
   objective: string,
   criteria: string[] = [],
   foreignCheckouts: readonly string[] = [],
+  /** The checkout this job will be leased into, when the caller holds it. */
+  checkoutPath?: string,
 ): boolean {
   if (publishesKnowledgeOnly(objective, criteria)) return true;
-  return isEvidenceOnlyObjective(objective, criteria, foreignCheckouts);
+  const readOnly = isEvidenceOnlyObjective(objective, criteria, foreignCheckouts);
+  // **A leaf that owes a file the checkout does not have is not a read-only leaf.**
+  //
+  // Read from the checkout rather than from the prose, because the prose is exactly what went wrong. Measured
+  // 2026-12-07 on suite 21's `s21r7`: the leaf *"Add regression coverage for compound durations and CLI stdout in
+  // test/…"* carried the criteria *"The new file test/compound-duration.test.js contains cases asserting …"* and
+  // *"Only test/compound-duration.test.js was added by this job"* — and was dispatched `readOnly: true`,
+  // `requiresDeliverables: false`, because its description reads as evidence (*"`npm test` was executed … quoted
+  // verbatim"*). The write boundary then refused the only file it existed to write, the job died
+  // `WORKER_INCOMPLETE_MUTATIONS`, and the leaf that the suite's failing-before half depends on never ran
+  // (BOARD F-194).
+  //
+  // The rule is one of contradiction: a criterion that says a path **not in the checkout** must exist, contain
+  // something, or have been added cannot be met by a job that may not write. A criterion naming a path the checkout
+  // already holds (`file exists at packages/contract/package.json`, F-145) stays read-only, which is the case this
+  // must not break.
+  if (readOnly && checkoutPath && owesAbsentPath(criteria, checkoutPath)) return false;
+  return readOnly;
+}
+
+/** A criterion asserting a path must exist or change, where that path is not in the checkout. */
+const DELIVERABLE_ASSERTION =
+  /(?:^|[\s`"'(])((?:[\w.-]+\/)+[\w.-]+\.\w{1,6})\b[^.\n]{0,80}\b(?:contains|is added|is created|is written|was added|was created|was written|must exist|exists\b)/gi;
+
+/** The splitter's own phrasing: a child handed `file exists at <path>` is a child that must produce it. */
+const PRESENCE_ASSERTION = /\bfile exists at\s+`?((?:[\w.-]+\/)+[\w.-]+\.\w{1,6})`?/gi;
+
+function owesAbsentPath(criteria: readonly string[], checkoutPath: string): boolean {
+  const root = resolve(checkoutPath);
+  const absent = (named: string): boolean => {
+    const cleaned = named.replace(/^\.\//, "").trim();
+    if (!cleaned) return false;
+    const absolute = resolve(root, cleaned);
+    if (relative(root, absolute).startsWith("..")) return false;
+    return !existsSync(absolute);
+  };
+  for (const criterion of criteria) {
+    for (const match of criterion.matchAll(DELIVERABLE_ASSERTION)) {
+      if (absent(match[1] ?? "")) return true;
+    }
+    for (const match of criterion.matchAll(PRESENCE_ASSERTION)) {
+      if (absent(match[1] ?? "")) return true;
+    }
+  }
+  return false;
 }

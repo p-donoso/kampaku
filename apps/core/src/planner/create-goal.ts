@@ -69,6 +69,11 @@ export interface CreateGoalRequest {
   leafProse?: string;
   /** The leaf's acceptance criteria, read only for a clean-tree requirement (`resolveJobWritingPolicy`). */
   leafCriteria?: string[];
+  /**
+   * The checkout this job lands in, so a criterion requiring a path the checkout does not hold makes the job
+   * writable instead of read-only (BOARD F-194).
+   */
+  checkoutPath?: string;
 }
 
 /**
@@ -107,11 +112,16 @@ export function resolveJobWritingPolicy(input: {
    * (`foreignCheckoutPaths`, suite 20 run `s20r6`). Absent means the reading is unchanged.
    */
   foreignCheckouts?: string[];
+  /**
+   * The checkout this job lands in, so a criterion requiring a path the checkout does not hold makes the job
+   * writable instead of read-only (BOARD F-194).
+   */
+  checkoutPath?: string;
 }): { readOnly: boolean; requiresDeliverables: boolean } {
   if (input.observationOnly === true) return { readOnly: true, requiresDeliverables: false };
   const foreign = input.foreignCheckouts ?? [];
   return {
-    readOnly: inferReadOnlyJob(input.prose, input.criteria, foreign),
+    readOnly: inferReadOnlyJob(input.prose, input.criteria, foreign, input.checkoutPath),
     requiresDeliverables: inferRequiresDeliverables(input.prose, input.criteria, foreign),
   };
 }
@@ -188,6 +198,7 @@ export async function createGoalWithPlan(
     // where there is no work item to separate).
     prose: request.leafProse ?? request.objective,
     ...(request.leafCriteria ? { criteria: request.leafCriteria } : {}),
+    ...(request.checkoutPath ? { checkoutPath: request.checkoutPath } : {}),
     ...(request.observationOnly === true ? { observationOnly: true } : {}),
     // Which checkouts are somebody else's, so the leaf's isolation claim about them is not read as its own ban.
     foreignCheckouts: foreignCheckoutPaths(

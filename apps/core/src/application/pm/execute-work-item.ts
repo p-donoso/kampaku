@@ -35,7 +35,7 @@ import {
   resolveManualEvidenceFromAnswer,
 } from "./manual-evidence-gate.js";
 import type { QuestionStore } from "../../persistence/question-store.js";
-import { ensureLeafSplitWorkItem, isOverweightLeaf } from "./leaf-splitter.js";
+import { ensureLeafSplitWorkItem, isOverweightLeaf, linkedCheckoutPath } from "./leaf-splitter.js";
 import { recallLearningsForJob } from "./job-memory.js";
 import {
   resolveProjectJobContext,
@@ -214,7 +214,12 @@ function applyDispatchCapabilityOrder(
   if (!ctx.skillStore) return;
 
   const required = requiredCapabilitiesForJob({
-    readOnly: inferReadOnlyJob(workItem.description ?? "", workItem.acceptanceCriteria ?? []),
+    readOnly: inferReadOnlyJob(
+      workItem.description ?? "",
+      workItem.acceptanceCriteria ?? [],
+      [],
+      linkedCheckoutPath(ctx.store, workItem.projectId),
+    ),
     phaseGateOwesNoFiles: phaseGateOwesNoFiles(workItem, projectSlug),
   });
   if (required.length === 0) return;
@@ -517,6 +522,10 @@ export async function executeWorkItem(
     // The criteria are read for **one** question: does this leaf require the checkout to be left exactly as it was
     // found? A leaf whose evidence demands an empty `git status` cannot also owe a file (suite 19 `s19r25`).
     leafCriteria: workItem.acceptanceCriteria ?? [],
+    // What the checkout holds decides whether a read-only leaf is one at all (BOARD F-194).
+    ...(linkedCheckoutPath(ctx.store, project.id)
+      ? { checkoutPath: linkedCheckoutPath(ctx.store, project.id) as string }
+      : {}),
     plannedTask: {
       title: workItem.title,
       prompt: objective,
