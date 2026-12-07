@@ -80,12 +80,43 @@ export function manualEvidenceQuestionId(workItemId: string, criterionId: string
 export function manualCriteriaAwaitingDecision(
   workItem: Pick<WorkItemRecord, "id" | "acceptanceCriteria">,
   journalStore?: JournalStore,
+  /**
+   * Criteria the closure gate refused for want of evidence, whatever the router called them.
+   *
+   * The router reads a criterion's *wording* to decide who can answer it, and the closure gate reads its own
+   * coverage. Where the two disagree, the leaf is unclosable by any surface: the refusal names the criterion, and no
+   * question is ever raised for it, so the only way through is a blind `projects closure <id> --criterion <ac-N>`.
+   * Measured 2026-12-07 on suite 21's `s21r5`: `ac-1` ("`src/duration.js` contains the compound-aware scan and no
+   * longer dispatches solely through the three anchored regexes") was routed as an artifact criterion, so
+   * `platformArtifactObservations` declined it — presence only, never content — and no review was opened, while the
+   * refusal read `criteria_without_evidence: ac-1` (BOARD F-187).
+   *
+   * So the refusal's own list is an input. A criterion the gate refused and the platform cannot prove is exactly the
+   * decision the operator owes, and it is asked like any other.
+   */
+  refusedCriterionIds: string[] = [],
 ): ManualCriterionRef[] {
   const criteria = identifyAcceptanceCriteria(workItem.acceptanceCriteria ?? []);
   if (criteria.length === 0) return [];
 
   const manual = parseCriterionChecks(criteria).filter((check) => check.kind === "manual");
-  if (manual.length === 0) return [];
+  const asked = [...manual];
+  const askedIds = new Set(manual.map((check) => check.criterionId));
+  for (const criterionId of refusedCriterionIds) {
+    if (askedIds.has(criterionId)) continue;
+    const criterion = criteria.find((candidate) => candidate.id === criterionId);
+    if (!criterion) continue;
+    // Shaped like the router's own third answer (`request_review`) so every downstream reader treats it the same.
+    asked.push({
+      criterionId: criterion.id,
+      kind: "manual",
+      instruction: criterion.text,
+      automated: false,
+      verifier: "human",
+    });
+    askedIds.add(criterion.id);
+  }
+  if (asked.length === 0) return [];
 
   const reviewed = new Set(
     (journalStore ? listManualEvidenceReviews(journalStore, workItem.id) : []).map(
@@ -102,7 +133,7 @@ export function manualCriteriaAwaitingDecision(
     ),
   );
 
-  return manual
+  return asked
     .filter((check) => !reviewed.has(check.criterionId) && !proven.has(check.criterionId))
     .map((check) => ({ criterionId: check.criterionId, text: check.instruction }));
 }
@@ -144,6 +175,11 @@ export interface OpenManualGatesInput {
   askedByAgentId: string;
   /** Why the closure gate refused, quoted in the gate so the operator sees the refusal it answers. */
   reason?: string;
+  /**
+   * The criteria the refusal named. They are asked even when the router did not call them manual: a criterion the
+   * gate counts as missing and the platform cannot prove is the operator's decision (BOARD F-187).
+   */
+  refusedCriterionIds?: string[];
 }
 
 export interface OpenManualGatesResult {
@@ -243,7 +279,11 @@ export function openManualEvidenceGateForCriterion(input: {
 
 export function openManualEvidenceGates(input: OpenManualGatesInput): OpenManualGatesResult {
   const empty: OpenManualGatesResult = { criteria: [], reviews: [], questions: [], questionsCreated: 0 };
-  const criteria = manualCriteriaAwaitingDecision(input.workItem, input.journalStore);
+  const criteria = manualCriteriaAwaitingDecision(
+    input.workItem,
+    input.journalStore,
+    input.refusedCriterionIds,
+  );
   if (criteria.length === 0 || !input.journalStore) return empty;
 
   const reviews = criteria.map(

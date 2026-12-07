@@ -1004,6 +1004,8 @@ function attemptWorkItemClosure(
       questionStore: completionCtx?.questionStore,
       askedByAgentId: workItem.assigneeAgentId ?? workItem.assignedByAgentId ?? "",
       reason: decision.block.reason,
+      // The refusal's own list is what makes "missing" and "not asked" impossible at once (BOARD F-187).
+      refusedCriterionIds: decision.block.criterionIds,
     });
     pmStore.updateWorkItem(workItem.id, { status: "blocked" });
     // A child that just became `blocked` is the container's business too: without this the container's
