@@ -203,6 +203,38 @@ change landed.
   accepted all six criteria with the observed evidence; the item read `blocked` → `todo` and never `done`. Clearing the
   refusal therefore re-armed a leaf whose change is already in the tree, which is `F-184`'s shape one step further along.
 
+### `s21r8` — the suite's own shape, and the failing-before it asked for
+
+`s21r8` (2026-12-07, fresh data dir and checkout, ports 28000/28004) ran the build that carries `F-186`–`F-194`. It is
+the **first** run in this suite's history whose plan is the shape the oracle asks for:
+
+```
+L1 Reproduce on the unmodified checkout and quote the declared check   done   job 17ef968d
+L2 Add failing regression cases for the compound duration form         done   job 8af2da46
+L3 Replace anchored single-unit regexes with a sequential number scan  done   job 4dbf1cb6
+L4 Verify green, confirm README/report unchanged, commit the fix        split, retried
+```
+
+and whose measurement is the one beat 2 depends on:
+
+* after L2, the checkout reads `# tests 9 / # pass 6 / # fail 3`, with `not ok 5/6/7` on the three compound cases — the
+  **failing** half, measured on the repository's own declared check;
+* after L3, `# tests 9 / # pass 9 / # fail 0` and `node src/cli.js 1h30m` → `total: 1h 30m` — the **passing** half;
+* the diff is `src/duration.js` + `test/duration.test.js`, nothing else; `README.md` and `package.json` untouched.
+
+Four rows were measured and fixed to get here, all of them on the path between a correct plan and a landed change:
+
+| Row | What the run measured |
+|-----|-----------------------|
+| `F-192` | A leaf whose scope named `src/duration.js` was dispatched **with that file frozen**; the boundary refused it, correctly, and the job spent 11 iterations on a blocker no seat could clear. A freeze never covers the leaf's own deliverable now — by path segment, so `test/` is dropped for a leaf that must write `test/x.test.js`. |
+| `F-193` | The closure gate recommended *"the criterion is met"* for a job that had landed no file. The recommendation now follows `filesChanged`, and a gate about an empty job offers rejection first. |
+| `F-194` | A leaf that must **add** a test file was dispatched `readOnly: true` because its description reads as evidence; the boundary refused its only deliverable and the job died `WORKER_INCOMPLETE_MUTATIONS`. A criterion naming a path the checkout does not hold makes the job writable. |
+| `F-195` | `L4` (verify + commit) was dispatched, failed, and was then split into a leaf and a triage task that re-dispatch the same work — the splitter answering a failed leaf with more tree. Tracked here, not yet fixed. |
+
+This run is the closest the suite has been: the reproduction, the red-then-green pair, and the scoped change all hold on
+one data dir. What is not done is the rest of the suite — beats 3 (a hardening test on an untested function), 4 (the
+dependency upgrade) and 5 (the summary) — and `F-195` is the next row between this run and a clean score.
+
 ### `s21r5` — the fix lands and the leaf closes; the plan around it does not
 
 `s21r5` (2026-12-07, fresh data dir, fresh checkout at `/home/pdonoso/kampaku-projects/s21r5/maint-cli`, ports
