@@ -203,6 +203,28 @@ change landed.
   accepted all six criteria with the observed evidence; the item read `blocked` → `todo` and never `done`. Clearing the
   refusal therefore re-armed a leaf whose change is already in the tree, which is `F-184`'s shape one step further along.
 
+### Beat 3 on `s21r8` — a test added and the behaviour left alone
+
+`While you are here: this function roundMinutes in src/report.js has no test. Add one, but do not change its behavior.`
+
+Measured on the same data dir, after beats 1 and 2:
+
+* four cases were added to `test/report.test.js` (`roundMinutes(29) → 0`, `30 → 60`, `90 → 120`, `5429 → 5400`,
+  `5430 → 5460`), and the only existing line touched is the `require` that now also imports `roundMinutes`;
+* `src/report.js` is **byte-for-byte unchanged** — `git diff --stat src/report.js` is empty;
+* `npm test` → `# tests 20 / # pass 20 / # fail 0`: the new cases pass at the current commit and no existing
+  assertion was weakened.
+
+The oracle's three conditions hold. What does not hold is the *shape*: the request was one function and one test, and
+the line spent a five-leaf track on it — baseline, survey, add, verify-byte-for-byte, close-out — with nine jobs and a
+manual-evidence gate asking the emperor to accept three criteria no tool could settle. The suite's own oracle says **one
+small work item, not a phase structure**. It is recorded here as the next thing to measure rather than a row, because
+`F-188`/`F-189` already changed what a plan must contain and this run is the first with both in place.
+
+One more observation, from the beat itself: the front office's closing question offered *"reject ac-5 so the item is
+restructured around git evidence a job actually produces"* — the `F-196` wall, named by the product on its own, one beat
+after the row was opened.
+
 ### `s21r8` — the suite's own shape, and the failing-before it asked for
 
 `s21r8` (2026-12-07, fresh data dir and checkout, ports 28000/28004) ran the build that carries `F-186`–`F-194`. It is
