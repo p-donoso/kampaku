@@ -180,6 +180,8 @@ export interface OpenManualGatesInput {
    * gate counts as missing and the platform cannot prove is the operator's decision (BOARD F-187).
    */
   refusedCriterionIds?: string[];
+  /** Whether the job this refusal is about touched any file — see `OpenManualGateForCriterionInput`. */
+  jobLandedFiles?: readonly string[];
 }
 
 export interface OpenManualGatesResult {
@@ -218,6 +220,16 @@ export function openManualEvidenceGateForCriterion(input: {
   askedByAgentId: string;
   /** Why the leaf is blocked, quoted in the gate so the operator sees the refusal it answers. */
   reason?: string;
+  /**
+   * Whether the job this gate is about touched **any** file.
+   *
+   * The gate offers two decisions and lists the recommended one first, and every operator surface renders the first
+   * option as the recommended one. On a job that wrote nothing, recommending *"the criterion is met"* invites a
+   * decision nobody can check against a diff: measured 2026-12-07 on suite 21's `s21r6`, where a leaf spent eleven
+   * iterations being refused a frozen file, landed nothing, and the closure still offered acceptance as the
+   * recommended answer. The recommendation follows the evidence: a job that landed nothing recommends rejection.
+   */
+  jobLandedFiles?: readonly string[];
 }): { review: ManualEvidenceReview; question?: AgentQuestionRecord; questionCreated: boolean } {
   const { workItem, criterion } = input;
   // The **open** review for this criterion, not merely the newest one. A criterion whose gate was answered
@@ -247,13 +259,18 @@ export function openManualEvidenceGateForCriterion(input: {
   if (!input.questionStore) return { review, questionCreated: false };
 
   const questionId = manualEvidenceQuestionId(workItem.id, criterion.criterionId);
+  // The recommended answer, and it is the one the run's evidence supports. A job that touched a file leaves something
+  // to look at; a job that touched nothing leaves the operator's own inspection of the checkout, and recommending
+  // acceptance there would be recommending a decision with nothing behind it (BOARD F-193).
+  const landedNothing = input.jobLandedFiles !== undefined && input.jobLandedFiles.length === 0;
+  const options = landedNothing ? [REJECT_OPTION, ACCEPT_OPTION] : [ACCEPT_OPTION, REJECT_OPTION];
   const tagged =
     "<kampaku-question>" +
     JSON.stringify({
       id: questionId,
       type: "single_choice",
       prompt: `Acceptance criterion ${criterion.criterionId} of "${workItem.title}" cannot be decided by any tool. Is it met?`,
-      options: [ACCEPT_OPTION, REJECT_OPTION],
+      options,
       required: true,
     }) +
     "</kampaku-question>";
@@ -267,6 +284,11 @@ export function openManualEvidenceGateForCriterion(input: {
     context: [
       `**Criterion ${criterion.criterionId}** — ${criterion.text}`,
       input.reason ? `The closure gate refused the work with: *${input.reason}*` : "",
+      landedNothing
+        ? "The job this gate is about changed **no file**: there is no diff to read, so accepting would record a "
+            + "decision nothing supports. Read the checkout yourself before choosing, and if the work was never "
+            + "done, reject."
+        : "",
       "A tool cannot witness this criterion, so the decision is the evidence. Accepting it records the "
         + "emperor's decision against the criterion and lets the leaf close; rejecting it keeps the leaf "
         + "blocked and is reported as a rejection, never as missing evidence.",
@@ -294,6 +316,7 @@ export function openManualEvidenceGates(input: OpenManualGatesInput): OpenManual
         journalStore: input.journalStore as JournalStore,
         askedByAgentId: input.askedByAgentId,
         reason: input.reason,
+        jobLandedFiles: input.jobLandedFiles,
       }).review,
   );
 
@@ -319,6 +342,7 @@ export function openManualEvidenceGates(input: OpenManualGatesInput): OpenManual
       questionStore: input.questionStore,
       askedByAgentId: input.askedByAgentId,
       reason: input.reason,
+      jobLandedFiles: input.jobLandedFiles,
     });
     if (opened.question) questions.push(opened.question);
     if (opened.questionCreated) questionsCreated += 1;

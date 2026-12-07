@@ -451,6 +451,45 @@ export function extractForbiddenFilePaths(text: string): string[] {
   return prohibited.filter((path) => !writable.has(path));
 }
 
+
+/**
+ * **A freeze never covers the leaf's own deliverable.**
+ *
+ * Measured 2026-12-07 on suite 21's `s21r6`. The leaf whose scope read *"Scope, exactly two files: 1. `src/duration.js`
+ * — replace the three patterns … 2. `test/duration.test.js` …"* was dispatched with
+ * `["test/", "README.md", "package.json", "package-lock.json", "src/duration.js"]` frozen. Its own required file was
+ * on the list, so the worker's write boundary refused `src/duration.js` — correctly, per its own rule — and the job
+ * spent eleven iterations reporting a blocker it could not clear: the leaf could not be done by any seat, and nothing
+ * had said so before the dispatch (BOARD F-192).
+ *
+ * Two readings, both structural rather than a third wording rule:
+ *
+ * - a frozen **file** that the leaf names as a deliverable is dropped, because a plan that orders a file and freezes
+ *   it has contradicted itself and the deliverable is the half the suite measures;
+ * - a frozen **directory** that *contains* a deliverable is dropped too, because `test/` freezes `test/duration.test.js`
+ *   the moment anybody makes the boundary read prefixes — which is what the neighbouring slice wrote, and what the
+ *   worker's message already claimed.
+ *
+ * Substring matching would drop `src/duration.js` from the freeze for a leaf that writes `src/duration.test.js`, so the
+ * containment test is a path-segment one: equal, or a `dir/` prefix ending at a boundary.
+ */
+export function freezeCoversPath(frozen: string, path: string): boolean {
+  const whole = frozen.replace(/^\.\//, "").trim().replace(/\/+$/, "");
+  const target = path.replace(/^\.\//, "").trim();
+  if (!whole || !target) return false;
+  return target === whole || target.startsWith(`${whole}/`);
+}
+
+/** Whether a frozen entry covers any of the paths a leaf must produce. */
+function coversAnyDeliverable(frozen: string, deliverables: Set<string>): boolean {
+  for (const deliverable of deliverables) {
+    if (freezeCoversPath(frozen, deliverable)) return true;
+    // The other direction: the leaf names a directory and the freeze names a file inside it.
+    if (freezeCoversPath(deliverable, frozen)) return true;
+  }
+  return false;
+}
+
 /**
  * The frozen paths of a work item: those it declares, and those its own prose forbids.
  *
@@ -473,7 +512,12 @@ export function deriveFrozenPaths(input: {
   // plan written after the fix derived an empty freeze. Subtracting the text's deliverables here makes the item's own
   // criteria the last word, which is what a plan means by "this file must exist".
   const requested = new Set(extractImpliedFilePaths(text));
-  return [...new Set([...declared.filter((path) => !requested.has(path)), ...extractForbiddenFilePaths(text)])];
+  return [
+    ...new Set([
+      ...declared.filter((path) => !coversAnyDeliverable(path, requested)),
+      ...extractForbiddenFilePaths(text).filter((path) => !coversAnyDeliverable(path, requested)),
+    ]),
+  ];
 }
 
 export function extractImpliedNpmScripts(text: string): string[] {

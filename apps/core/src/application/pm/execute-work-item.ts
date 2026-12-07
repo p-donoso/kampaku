@@ -1006,6 +1006,10 @@ function attemptWorkItemClosure(
       reason: decision.block.reason,
       // The refusal's own list is what makes "missing" and "not asked" impossible at once (BOARD F-187).
       refusedCriterionIds: decision.block.criterionIds,
+      // And the gate's recommended answer follows what the job actually landed (BOARD F-193).
+      jobLandedFiles: Array.isArray(result.output?.filesChanged)
+        ? (result.output.filesChanged as unknown[]).filter((entry): entry is string => typeof entry === "string")
+        : undefined,
     });
     pmStore.updateWorkItem(workItem.id, { status: "blocked" });
     // A child that just became `blocked` is the container's business too: without this the container's
