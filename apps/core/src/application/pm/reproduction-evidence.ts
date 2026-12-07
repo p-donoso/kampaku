@@ -63,3 +63,30 @@ export function readsAsDefectReport(intent: string): boolean {
   if (!intent) return false;
   return DEFECT_REPORT_PATTERNS.some((pattern) => pattern.test(intent));
 }
+
+/**
+ * Whether the intent asks for a **maintenance change to a repository that already exists**: an upgrade, a version
+ * bump, a hardening of code that is already there.
+ *
+ * Read so the rule that keeps evidence out of somebody else's tree can fire where it was measured and nowhere else:
+ * a feature request may write its own documentation, and a plan for a greenfield project may write whatever it
+ * creates. What a maintenance request must not do is add a page of bookkeeping to the repository it was asked to
+ * change. Measured 2026-12-07 on suite 21's `s21r5`, whose upgrade plan wrote `chalk-upgrade-evidence.md` at the
+ * checkout root (BOARD F-191).
+ */
+const MAINTENANCE_REQUEST_PATTERNS: RegExp[] = [
+  /\bupgrade\b[^.\n]{0,60}\b(?:to|the)\b/i,
+  /\bbump\b/i,
+  /\bdependenc(?:y|ies)\b/i,
+  /\boutdated\b/i,
+  /\bsecurity\s+advisory\b/i,
+  /\blatest\s+version\b/i,
+  /\bwhile\s+you\s+are\s+here\b/i,
+  /\bhas\s+no\s+test\b/i,
+];
+
+/** Whether the intent is a maintenance change to an existing repository, rather than a feature or a new project. */
+export function readsAsMaintenanceRequest(intent: string): boolean {
+  if (!intent) return false;
+  return MAINTENANCE_REQUEST_PATTERNS.some((pattern) => pattern.test(intent));
+}

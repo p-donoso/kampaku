@@ -17,6 +17,7 @@ import {
 } from "../../src/delegator/pre-change-evidence.js";
 import type { PlannedProject } from "../../src/delegator/types.js";
 import { latestCompletedJobId } from "../../src/application/pm/execute-work-item.js";
+import { overweightLeafAssessment } from "../../src/application/pm/leaf-splitter.js";
 
 /**
  * Suite 21 — maintenance and bugfix (`docs/eval/21-maintenance-and-bugfix.md`), locked from the side that
@@ -402,5 +403,153 @@ describe("eval suite 21 — a landed leaf closes instead of running again", () =
       ],
     } as never;
     expect(latestCompletedJobId(journal, "leaf")).toBe("72efab94");
+  });
+});
+
+/**
+ * `s21r5` (2026-12-07), the four rows the run measured after `F-186` was fixed.
+ *
+ * The wall that had held this suite since `s21r1` was a leaf that could not close. With it gone, the run produced a
+ * plan whose *shape* was still wrong in three ways and an upgrade beat whose evidence leaf could not be executed at
+ * all — so each row below is a rule the planner now reads before a dispatch is spent.
+ */
+describe("eval suite 21 — a defect plan contains its reproduction", () => {
+  const repairOnly = {
+    work_items: [
+      {
+        title: "Replace the anchored single-unit regexes in src/duration.js",
+        description:
+          "Rewrite parseDuration so it walks the value as segments instead of dispatching through three anchored " +
+          "single-unit patterns, keeping the empty-value guard and the error message exactly as they are.",
+        acceptance_criteria: ["`npm test` exits 0 in the checkout and its summary is quoted verbatim."],
+      },
+      {
+        title: "Add compound-form cases to test/duration.test.js",
+        description:
+          "Extend the repository's own suite so the documented forms are asserted, without weakening the four " +
+          "existing assertions, and hold the new cases to the parser the leaf above wrote.",
+        acceptance_criteria: ["`npm test` exits 0 and reports at least seven passing cases."],
+      },
+    ],
+  };
+
+  it("refuses a defect report whose plan goes straight to the fix", () => {
+    // `s21r5`'s own plan: three implementation leaves and one evidence leaf, no reproduction among them.
+    const result = validatePlan(repairOnly, {
+      intent: "The project has a bug: when I run node src/cli.js 1h30m I get an error instead of 1h 30m.",
+      granularity: "standard",
+    });
+    const finding = result.issues.find((issue) => issue.code === "defect_plan_without_reproduction");
+    expect(finding, JSON.stringify(result.issues, null, 1)).toBeDefined();
+    expect(finding?.message).toMatch(/runs the repository's declared check on the unmodified checkout/i);
+  });
+
+  it("accepts the plan that reproduces first, and a feature request that owes nothing", () => {
+    const withReproduction = {
+      work_items: [
+        {
+          title: "Reproduce the refused compound duration on the unmodified checkout",
+          description:
+            "Run the repository's declared check before any edit and record what it says about the documented " +
+            "hour-and-minute form. Change no file while doing it; the record belongs in the completion report.",
+          acceptance_criteria: ["`npm test` output is quoted verbatim, and no file in the checkout was written."],
+        },
+        ...repairOnly.work_items,
+      ],
+    };
+    const defect = validatePlan(withReproduction, {
+      intent: "The project has a bug: when I run node src/cli.js 1h30m I get an error instead of 1h 30m.",
+      granularity: "standard",
+    });
+    expect(defect.issues.filter((issue) => issue.code === "defect_plan_without_reproduction")).toEqual([]);
+
+    // The control: a feature request owes no reproduction, and refusing one would refuse every feature plan.
+    const feature = validatePlan(repairOnly, {
+      intent: "Add a --round flag to the CLI that rounds the total to the nearest minute.",
+      granularity: "standard",
+    });
+    expect(feature.issues.filter((issue) => issue.code === "defect_plan_without_reproduction")).toEqual([]);
+  });
+});
+
+describe("eval suite 21 — a one-file leaf is not split", () => {
+  const oneFileManyChecks = {
+    title: "Extend test/duration.test.js with compound-form cases",
+    description:
+      "Add three cases to test/duration.test.js asserting the documented compound forms, without touching the four " +
+      "assertions already there and without changing the parser in this leaf: the behavior is the previous leaf's " +
+      "subject and this one only pins it.",
+    acceptanceCriteria: [
+      "`npm test` exits 0 and reports at least seven passing cases.",
+      "`node --test test/duration.test.js` exits 0.",
+      "`npm run lint` is clean.",
+    ],
+  };
+
+  it("does not read a leaf that names one file as overweight, however many checks it names", () => {
+    // `s21r5`: this leaf named one file, was cut into three slices, and one of the slices was cut again.
+    const assessment = overweightLeafAssessment(oneFileManyChecks as never);
+    expect(assessment.files).toEqual(["test/duration.test.js"]);
+    expect(assessment.overweight, assessment.reason).toBe(false);
+  });
+
+  it("still splits a leaf whose scope names more files than the budget allows", () => {
+    const fourFiles = {
+      ...oneFileManyChecks,
+      description:
+        "Change src/duration.js, src/cli.js, src/report.js and test/duration.test.js: teach the parser compound " +
+        "segments, print the rounded total from the CLI, format it in the report module, and pin all of it in the " +
+        "test file, keeping the empty-value guard and every existing assertion intact.",
+    };
+    const assessment = overweightLeafAssessment(fourFiles as never);
+    expect(assessment.files.length).toBeGreaterThan(3);
+    expect(assessment.overweight, "a real four-file scope is still split: it has four sides to cut along").toBe(true);
+  });
+
+  it("never splits a slice of a split", () => {
+    // The measured runaway: `… — slice 1` was read as overweight in turn, so the tree grew `… — slice 1 — slice 1`
+    // and a second split beside the first.
+    const slice = { ...oneFileManyChecks, routingReason: "split_of:the-leaf-it-came-from" };
+    const assessment = overweightLeafAssessment({ ...slice, description: "x".repeat(400), acceptanceCriteria: [] } as never);
+    expect(assessment.overweight).toBe(false);
+  });
+});
+
+describe("eval suite 21 — a criterion the seat cannot run, in the shape s21r5 measured", () => {
+  it("reads a registry read as unrunnable, and a declared check as runnable", () => {
+    // The upgrade beat's evidence leaf asked for four `npm view` reads and each command's exit code.
+    expect(unrunnableInvocations("`npm view chalk version` prints 6.0.1 and exits 0")).toEqual([
+      "npm view chalk version",
+    ]);
+    expect(unrunnableInvocations("`npm outdated` lists chalk")).toEqual(["npm outdated"]);
+    expect(unrunnableInvocations("`curl -s https://registry.npmjs.org/chalk | head` is quoted")).toEqual([
+      "curl -s https://registry.npmjs.org/chalk | head",
+    ]);
+    // The controls: the checks a repository declares stay runnable, or every correct plan would be refused.
+    expect(unrunnableInvocations("`npm test` exits 0 and `npm run lint` is clean")).toEqual([]);
+    expect(unrunnableInvocations("the package name is chalk and the version is 6.0.1")).toEqual([]);
+  });
+
+  it("refuses an upgrade plan that writes its evidence into the checkout, at the root or under docs/", () => {
+    const upgradePlan = {
+      work_items: [
+        {
+          title: "Capture the chalk registry facts in chalk-upgrade-evidence.md",
+          description:
+            "Write the version delta and the engines floor into a page at the checkout root so the record survives " +
+            "the turn, quoting each command line, its output and its exit code, and then hand the finding to the " +
+            "lead so the pin can be planned from what the page says instead of from a version number somebody " +
+            "remembered.",
+          acceptance_criteria: ["chalk-upgrade-evidence.md exists at the checkout root and quotes the delta."],
+        },
+      ],
+    };
+    const result = validatePlan(upgradePlan, {
+      intent: "While you are here: upgrade chalk to the latest version. Tell me what changed.",
+      granularity: "standard",
+    });
+    const finding = result.issues.find((issue) => issue.code === "unrequested_evidence_artifact");
+    expect(finding, JSON.stringify(result.issues, null, 1)).toBeDefined();
+    expect(finding?.message).toMatch(/completion report is where evidence goes/i);
   });
 });

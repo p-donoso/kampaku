@@ -65,11 +65,20 @@ export function isLeafSplitWorkItem(item: WorkItemRecord): boolean {
  * scope either.
  */
 export function overweightLeafAssessment(item: WorkItemRecord): WorkItemBudgetAssessment {
-  return assessWorkItemBudget({
+  const assessment = assessWorkItemBudget({
     title: item.title,
     description: item.description,
     acceptanceCriteria: item.acceptanceCriteria,
   });
+  // **A slice is a split's answer, not a new question.** Measured 2026-12-07 on suite 21's `s21r5`: a leaf was split
+  // into three slices, and slice 1 — reading *"… without weakening the existing four — slice 1"* — was itself read as
+  // overweight and split again, so the project grew `… — slice 1 — slice 1` and a second whole split tree beside the
+  // first (BOARD F-189). Splitting a slice re-asks the question the split already answered, and each answer spends a
+  // dispatch; the row's own run ended with 26 work items for three concerns.
+  if (item.routingReason?.startsWith(LEAF_SLICE_ROUTING_PREFIX)) {
+    return { ...assessment, overweight: false, reason: "" };
+  }
+  return assessment;
 }
 
 export function isOverweightLeaf(item: WorkItemRecord): boolean {

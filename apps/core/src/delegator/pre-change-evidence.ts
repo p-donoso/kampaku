@@ -23,9 +23,13 @@
  */
 
 import { asksForAChange, bansWriting } from "../application/pm/deliverable-requirements.js";
-import { owesPreChangeEvidence, readsAsDefectReport } from "../application/pm/reproduction-evidence.js";
+import {
+  owesPreChangeEvidence,
+  readsAsDefectReport,
+  readsAsMaintenanceRequest,
+} from "../application/pm/reproduction-evidence.js";
 
-export { owesPreChangeEvidence, readsAsDefectReport };
+export { owesPreChangeEvidence, readsAsDefectReport, readsAsMaintenanceRequest };
 
 /**
  * A leaf that lands a change, read from its own prose (negations respected).
@@ -149,10 +153,29 @@ export function preChangeEvidenceFinding(
 const EVIDENCE_ARTIFACT_PATTERN =
   /\b(?:docs?|documentation|evidence|audit|maintenance|reports?)\/([\w.-]+(?:\/[\w.-]+)*\.(?:md|markdown|txt|rst))\b/gi;
 
+/**
+ * **The same page, written at the checkout root instead of under `docs/`.**
+ *
+ * `` `chalk-upgrade-evidence.md` exists at the checkout root and contains the verbatim output of `npm view chalk
+ * version` `` is what `s21r5`'s upgrade plan asked for (BOARD F-191): the directory rule above reads `docs/…` and
+ * this one did not match, so the plan was accepted, dispatched, and the job spent a full budget refusing to write a
+ * file whose own criterion required a command no seat can run.
+ *
+ * Narrow: a file name whose *stem* says it is a record — evidence, repro, audit, report, changelog — with a
+ * documentation extension, in any directory. A plan that writes `test/duration.test.js` or `src/duration.js` is
+ * untouched, and so is an existing README the request asked to edit.
+ */
+const ROOT_EVIDENCE_ARTIFACT_PATTERN =
+  /(?:^|[\s`"'(:])((?:[\w.-]+\/)*[\w.-]*(?:evidence|repro(?:duction)?|audit|changelog)[\w.-]*\.(?:md|markdown|txt|rst))\b/gi;
+
 /** The evidence files a leaf invents for itself, if any. */
 export function inventedEvidencePaths(text: string): string[] {
   const paths: string[] = [];
   for (const match of (text ?? "").matchAll(EVIDENCE_ARTIFACT_PATTERN)) {
+    const path = (match[1] ?? "").toLowerCase();
+    if (path) paths.push(path);
+  }
+  for (const match of (text ?? "").matchAll(ROOT_EVIDENCE_ARTIFACT_PATTERN)) {
     const path = (match[1] ?? "").toLowerCase();
     if (path) paths.push(path);
   }
@@ -195,10 +218,34 @@ export function unrequestedEvidenceFinding(
 const SCRIPT_INVOCATION_PATTERN =
   /\b(?:node|deno|bun|tsx|ts-node|python3?|ruby|perl|php|bash|sh|zsh|pwsh)\s+(?:\.\/)?[\w./-]*\.[A-Za-z]{1,4}\b/g;
 
+/**
+ * **A registry read is not a declared check either.**
+ *
+ * `s21r5`'s upgrade plan asked its evidence leaf for `` `npm view chalk version` `` and three more `npm view` reads,
+ * each with its own exit code, written into a page at the checkout root. A worker runs the checks a repository
+ * *declares* (`npm test`, `cargo test`, a Makefile target), and `npm view` is not one of them: the job spent its
+ * whole budget refusing, honestly, and the leaf ended blocked on criteria nothing could satisfy (BOARD F-190).
+ *
+ * The repair is the same one the invocation rule asks for — state the fact from a check — or, when the fact is a
+ * registry read, say plainly that it could not be measured. What must not happen is a plan that spends a dispatch on
+ * a command no seat holds.
+ */
+const REGISTRY_INVOCATION_PATTERN =
+  /\b(?:npm|pnpm|yarn)\s+(?:view|info|show|outdated|audit|ls|list|search|repo|config\s+get)\b[^\n`"']*/g;
+const NETWORK_INVOCATION_PATTERN = /\b(?:curl|wget|http|https)\s+[^\n`"']*?(?:https?:\/\/|\/[\w.-]+)[^\n`"']*/g;
+
 /** The interpreter invocations a criterion names, if any. */
 export function unrunnableInvocations(text: string): string[] {
-  const found = (text ?? "").match(SCRIPT_INVOCATION_PATTERN) ?? [];
-  return [...new Set(found.map((match) => match.trim()))];
+  const found = [
+    ...((text ?? "").match(SCRIPT_INVOCATION_PATTERN) ?? []),
+    ...((text ?? "").match(REGISTRY_INVOCATION_PATTERN) ?? []),
+    ...((text ?? "").match(NETWORK_INVOCATION_PATTERN) ?? []),
+  ];
+  return [...new Set(
+    found
+      .map((match) => match.trim().replace(/[`"',.;:)\]]+$/, "").trim())
+      .filter(Boolean),
+  )];
 }
 
 /**
@@ -222,5 +269,33 @@ export function unrunnableInvocationFinding(
       " of evidence after spending a full dispatch. Express the same fact as a test: a case in the repository's own" +
       " suite that asserts what the invocation would have shown, checked by the declared check. Measured 2026-12-03" +
       " on suite 21's `s21r4`, twice on the same plan.",
+  };
+}
+
+/**
+ * **A defect report owes a reproduction leaf, and that is a property of the plan.**
+ *
+ * `s21r5` (2026-12-07) ran the build that refuses a leaf owing the measurement *and* landing the change (`F-175`) and
+ * produced a plan with **no reproduction leaf at all**: three implementation leaves and one evidence leaf. The fix
+ * went in first, the regression test was written afterwards, and the repository's declared check is green on both
+ * sides — so `npm test` can never show the red-then-green pair the oracle asks for (`failing-before / passing-after`).
+ * The suite promises *reproduce, fix, verify*, and every row so far read only what a plan must not do. This one reads
+ * what a defect plan must contain.
+ *
+ * Read narrowly: only for an intent that reads as a defect report, and satisfied by any leaf that owes the pre-change
+ * measurement and lands no change (`isReproductionLeaf`) — which is exactly the leaf whose job is dispatched read-only.
+ */
+export function missingReproductionFinding(): {
+  code: "defect_plan_without_reproduction";
+  message: string;
+} {
+  return {
+    code: "defect_plan_without_reproduction",
+    message:
+      "This is a defect report and no leaf reproduces the defect: every leaf either changes the code or reports on " +
+      "work already done, so the fix lands before anything measures the failure and the check is green on both " +
+      "sides. Add a leaf that runs the repository's declared check on the unmodified checkout and quotes what it " +
+      "says, changes no file, and comes first; the leaf that fixes the defect then quotes that output as its " +
+      "before side.",
   };
 }

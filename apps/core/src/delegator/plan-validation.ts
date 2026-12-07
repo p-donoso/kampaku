@@ -7,10 +7,13 @@ import { validateVerticalSlicePlan } from "./vertical-slice.js";
 import { inferRequiredCheckScripts } from "../application/pm/work-item-checks.js";
 import {
   inventedEvidencePaths,
+  isReproductionLeaf,
   landsAChange,
+  missingReproductionFinding,
   preChangeCriteriaOf,
   preChangeEvidenceFinding,
   readsAsDefectReport,
+  readsAsMaintenanceRequest,
   unrequestedEvidenceFinding,
   unrunnableInvocationFinding,
   unrunnableInvocations,
@@ -114,7 +117,13 @@ export function assessWorkItemBudget(input: {
   if (files.length > LEAF_FILE_BUDGET_MAX) {
     reasons.push(`names ${files.length} file paths in its scope (max ${LEAF_FILE_BUDGET_MAX})`);
   }
-  if (checks.length > LEAF_CHECK_BUDGET_MAX) {
+  // **One file is one file: the check budget cannot split it.** Measured 2026-12-07 on suite 21's `s21r5`: the leaf
+  // *"Extend test/duration.test.js with compound-form cases without weakening the existing four"* named **one** file
+  // and required more than the two checks it is allowed, so the splitter cut it into three slices — and one of the
+  // slices was cut again — leaving the run with 26 work items for a defect, an untested function and a dependency
+  // question (BOARD F-189). The splitter's only lever is the file list, so a leaf that names one path has nothing to
+  // split along; the checks it names are one run of that repository's suite, not three concerns.
+  if (files.length > 1 && checks.length > LEAF_CHECK_BUDGET_MAX) {
     reasons.push(
       `requires ${checks.length} checks in its acceptance criteria (max ${LEAF_CHECK_BUDGET_MAX}): ${checks.join(", ")}`,
     );
@@ -141,7 +150,8 @@ export interface PlanValidationIssue {
     | "invalid_dependency_graph"
     | "pre_change_evidence_in_change_leaf"
     | "unrequested_evidence_artifact"
-    | "criterion_requires_unrunnable_invocation";
+    | "criterion_requires_unrunnable_invocation"
+    | "defect_plan_without_reproduction";
   message: string;
   title?: string;
 }
@@ -720,13 +730,28 @@ export function validatePlan(
   // regex opened with *"Record the reproduction in docs/maintenance/bug-1h30m-repro.md"* and closed with a second
   // page of the same kind. Both are files the checkout does not carry, in a repository the request asked to be
   // fixed — the record belongs in the completion report, which every surface already reads.
-  if (readsAsDefectReport(input.intent)) {
+  //
+  // **And a maintenance request is the same promise.** Measured 2026-12-07 on `s21r5`: the plan for the upgrade beat
+  // grew a leaf whose whole deliverable was `chalk-upgrade-evidence.md` at the checkout root, and the job then spent a
+  // dispatch refusing to write it. A feature request may write its own documentation; a repair or an upgrade adds no
+  // page to somebody else's tree (BOARD F-182, F-191).
+  const keepsEvidenceOutOfTheTree = readsAsDefectReport(input.intent) || readsAsMaintenanceRequest(input.intent);
+  if (keepsEvidenceOutOfTheTree) {
     for (const leaf of leaves) {
       const text = [leaf.title, leaf.description ?? "", ...(leaf.acceptance_criteria ?? [])].join("\n");
       for (const path of inventedEvidencePaths(text)) {
         issues.push(unrequestedEvidenceFinding(leaf.title, path));
       }
     }
+  }
+
+  // **A defect report owes a leaf that reproduces it.** Measured 2026-12-07 on `s21r5`: the plan for a one-line
+  // defect carried three implementation leaves and one evidence leaf and **no reproduction at all**, so the fix
+  // landed first, the regression test followed it, and the repository's declared check is green on both sides — the
+  // red-then-green pair the oracle asks for cannot exist. `F-175` refuses a leaf that owes the measurement and lands
+  // the change; nothing required the measurement to exist (BOARD F-188).
+  if (readsAsDefectReport(input.intent) && !leaves.some((leaf) => isReproductionLeaf(leaf))) {
+    issues.push(missingReproductionFinding());
   }
 
   // **An agent cannot run an arbitrary command, so a criterion that quotes one is unmeetable.** Measured 2026-12-03
