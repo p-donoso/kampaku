@@ -234,12 +234,31 @@ const REGISTRY_INVOCATION_PATTERN =
   /\b(?:npm|pnpm|yarn)\s+(?:view|info|show|outdated|audit|ls|list|search|repo|config\s+get)\b[^\n`"']*/g;
 const NETWORK_INVOCATION_PATTERN = /\b(?:curl|wget|http|https)\s+[^\n`"']*?(?:https?:\/\/|\/[\w.-]+)[^\n`"']*/g;
 
+/**
+ * **A worker holds no `git`, so a criterion that asks for one cannot be met either.**
+ *
+ * Measured 2026-12-07 on suite 21's `s21r8`. The verify leaf asked for `npm test`, `node src/cli.js …`, `git status`,
+ * `git diff`, `git add` and `git commit`, and for the completion report to record the commit hash. A worker's only
+ * execution tool is `run_check`, which resolves the checks a repository declares — there is no shell and no `git`
+ * anywhere in the seat — so the job answered honestly (``BLOCKER — no command-execution tool for `node` or `git` ``)
+ * and died `WORKER_NO_DELIVERABLES`. The repair is not a smaller leaf; it is a leaf whose evidence is the declared
+ * check plus the diff the platform already keeps, and the plan is where that is still cheap to say (BOARD F-196).
+ */
+const GIT_INVOCATION_PATTERN =
+  /\bgit\s+(?:add|commit|push|pull|checkout|switch|reset|stash|rev-parse|log|diff|status|tag|branch|merge|rebase)\b[^\n`"']*/g;
+
+/** The prose a plan uses to ask the same thing without the binary's name: *"record the commit hash"*. */
+const COMMIT_CLAIM_PATTERN =
+  /\b(?:commit\s+(?:hash|sha|id)|is\s+committed\b|committed\s+(?:in|to)\s+the\s+checkout|git\s+history)\b[^\n`"']*/gi;
+
 /** The interpreter invocations a criterion names, if any. */
 export function unrunnableInvocations(text: string): string[] {
   const found = [
     ...((text ?? "").match(SCRIPT_INVOCATION_PATTERN) ?? []),
     ...((text ?? "").match(REGISTRY_INVOCATION_PATTERN) ?? []),
     ...((text ?? "").match(NETWORK_INVOCATION_PATTERN) ?? []),
+    ...((text ?? "").match(GIT_INVOCATION_PATTERN) ?? []),
+    ...((text ?? "").match(COMMIT_CLAIM_PATTERN) ?? []),
   ];
   return [...new Set(
     found
@@ -263,12 +282,14 @@ export function unrunnableInvocationFinding(
     code: "criterion_requires_unrunnable_invocation",
     title,
     message:
-      `"${title}" asks for the invocation "${invocation}", and an agent cannot run it: a worker executes only the` +
-      " checks the repository itself declares (`run_check` — a package script, `cargo test`, `pytest`, a Makefile" +
-      " target), never an arbitrary command. A criterion asking for one can never be met, so the leaf blocks for want" +
-      " of evidence after spending a full dispatch. Express the same fact as a test: a case in the repository's own" +
-      " suite that asserts what the invocation would have shown, checked by the declared check. Measured 2026-12-03" +
-      " on suite 21's `s21r4`, twice on the same plan.",
+      `"${title}" requires "${invocation}", and an agent cannot produce it: a worker holds exactly one execution` +
+      " tool, `run_check`, which resolves the checks the repository itself **declares** (a package script, `cargo" +
+      " test`, `pytest`, a Makefile target) — never an arbitrary command, and no `git`, no `npm view`, no shell." +
+      " Nothing this platform runs makes commits, so a criterion asking for one or for a commit hash is unmeetable by" +
+      " any seat, and the leaf blocks for want of evidence after spending a full dispatch. Express the same fact as a" +
+      " test: a case in the repository's own suite that asserts what the invocation would have shown, checked by the" +
+      " declared check — and for a change, the diff, which the platform records. Measured 2026-12-03 on suite 21's" +
+      " `s21r4` and again 2026-12-07 on `s21r8`, where the verify leaf asked for `git commit`.",
   };
 }
 

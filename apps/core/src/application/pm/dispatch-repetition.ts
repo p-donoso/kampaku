@@ -56,8 +56,23 @@ export function readDispatchRepetition(input: {
   workItemId: string;
   /** Whether the leaf already closed. A closed leaf owes no dispatch at all, so nothing is a repetition. */
   closed: boolean;
+  /**
+   * The leaves this one was **cut from**, oldest last.
+   *
+   * A split answers a leaf that is too big by writing new leaves, and a new leaf has no history — so a failure could be
+   * answered with a split and the count started again from zero, forever. Measured 2026-12-07 on suite 21's `s21r8`:
+   * the verify leaf `c888776a` failed `WORKER_NO_DELIVERABLES`, the splitter cut it into two slices, a blocker triage
+   * item was opened beside them, and the surviving slice ran the same work again — one failure, four items, and the
+   * count never saw a repetition because every item was new (BOARD F-195). A slice inherits its ancestors' dispatches,
+   * which is what makes the guard fire on the second turn instead of the fifth.
+   */
+  lineage?: readonly string[];
 }): RepetitionReading {
-  const mine = input.jobs.filter((job) => jobWorkItemId(job) === input.workItemId);
+  const lineage = new Set([input.workItemId, ...(input.lineage ?? [])]);
+  const mine = input.jobs.filter((job) => {
+    const id = jobWorkItemId(job);
+    return id !== undefined && lineage.has(id);
+  });
   const inFlight = mine.filter((job) => job.status === "queued" || job.status === "leased" || job.status === "running" || job.status === "paused");
   const ended = mine.filter((job) => !inFlight.includes(job));
   const fruitless = ended.filter((job) => job.status === "failed" || job.status === "expired" || job.status === "cancelled").length;
@@ -72,7 +87,8 @@ export function readDispatchRepetition(input: {
     reading.stop = {
       reason:
         `This leaf has been dispatched ${reading.dispatches} time(s) and has not closed ` +
-        `(${reading.fruitless} of them fruitless${succeeded > 0 ? `, ${succeeded} that succeeded without closing it` : ""}). ` +
+        `(${reading.fruitless} of them fruitless${succeeded > 0 ? `, ${succeeded} that succeeded without closing it` : ""}` +
+        `${(input.lineage ?? []).length > 0 ? ", counting the leaf it was split from" : ""}). ` +
         "Dispatching again would spend another turn to reach the same answer, so nothing was queued. The leaf is now " +
         "blocked with this reason: decide whether its criterion needs a different seat, a different criterion, or the " +
         "operator's own answer, and clear the block deliberately.",

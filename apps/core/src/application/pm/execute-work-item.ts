@@ -318,6 +318,29 @@ function applyDispatchCapabilityOrder(
   throw new ExecuteWorkItemError(order.reason, "VALIDATION");
 }
 
+/**
+ * The work items this one was cut from.
+ *
+ * Read from the parent chain, because a split writes its slices as children of the leaf it replaced. The chain is what
+ * a slice inherits — its parent's jobs are the same work — and the repetition guard cannot count a failure across a
+ * split without it (BOARD F-195).
+ */
+export function splitLineage(
+  pmStore: PmStore,
+  item: Pick<WorkItemRecord, "id" | "parentId">,
+): string[] {
+  const byId = new Map(pmStore.listAllWorkItems().map((candidate) => [candidate.id, candidate]));
+  const lineage: string[] = [];
+  let parentId = item.parentId;
+  const seen = new Set<string>([item.id]);
+  while (parentId && !seen.has(parentId)) {
+    seen.add(parentId);
+    lineage.push(parentId);
+    parentId = byId.get(parentId)?.parentId;
+  }
+  return lineage;
+}
+
 export async function executeWorkItem(
   ctx: ExecuteWorkItemContext,
   workItemId: string,
@@ -334,7 +357,21 @@ export async function executeWorkItem(
     throw new ExecuteWorkItemError("Container tasks cannot be executed directly.", "VALIDATION");
   }
 
-  if (isOverweightLeaf(workItem)) {
+  // **A leaf that has already run and failed is not split.** Splitting is the answer to a leaf that is too big
+  // *before* it runs: the slices carry the same work in smaller pieces, and a job that failed for a reason of its own —
+  // no tool to run the command, a refusal at the write boundary — fails the same way in a smaller piece. Measured
+  // 2026-12-07 on suite 21's `s21r8`: the verify leaf failed `WORKER_NO_DELIVERABLES` asking for `git commit` and a CLI
+  // run no seat can execute, the splitter cut it into two slices, a blocker triage item was opened beside them, and the
+  // surviving slice spent the same turn discovering the same wall — four items and three jobs for one answer the first
+  // job had already given (BOARD F-195). The failure path is the repetition guard below, which now counts across the
+  // split, and the blocker the job filed; neither of them is improved by more tree.
+  const alreadyRan = readDispatchRepetition({
+    jobs: ctx.store.listJobs(),
+    workItemId: workItem.id,
+    closed: false,
+    lineage: splitLineage(ctx.pmStore, workItem),
+  }).dispatches > 0;
+  if (!alreadyRan && isOverweightLeaf(workItem)) {
     ensureLeafSplitWorkItem(ctx.pmStore, ctx.agentStore, ctx.store, workItem);
     const slices = ctx.pmStore
       .listWorkItemsByProject(workItem.projectId)
@@ -404,10 +441,12 @@ export async function executeWorkItem(
    * past a head that cannot close. Nothing counted the attempts. This does, and it blocks the leaf with the count so
    * the operator reads a decision rather than a fifth dispatch.
    */
+  const lineage = splitLineage(ctx.pmStore, workItem);
   const repetition = readDispatchRepetition({
     jobs: ctx.store.listJobs(),
     workItemId: workItem.id,
     closed: (workItem.status as string) === "done",
+    lineage,
   });
   if (repetition.stop) {
     ctx.pmStore.updateWorkItem(workItem.id, { status: "blocked" });

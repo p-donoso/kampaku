@@ -553,3 +553,59 @@ describe("eval suite 21 — a criterion the seat cannot run, in the shape s21r5 
     expect(finding?.message).toMatch(/completion report is where evidence goes/i);
   });
 });
+
+/**
+ * `s21r8`'s last wall, and the two shapes it had (BOARD F-195, F-196).
+ *
+ * The verify leaf asked for `git commit`, `git status`, `git rev-parse HEAD` and a CLI run, and for the completion
+ * report to record the commit hash. A worker holds no `git` and no shell — its one execution tool resolves the checks a
+ * repository **declares** — so the job answered honestly and died `WORKER_NO_DELIVERABLES`. The product's answer was to
+ * split the leaf into two slices, open a blocker triage item beside them, and dispatch the surviving slice, which spent
+ * the same turn discovering the same wall.
+ */
+describe("eval suite 21 — a criterion cannot ask for git, and a failure is not answered with a split", () => {
+  it("refuses a leaf that asks for a commit, or for the hash of one", () => {
+    const plan = {
+      work_items: [
+        {
+          title: "Verify the repaired checkout green and commit the fix",
+          description:
+            "Run the declared check in the post-fix checkout, confirm README.md and src/report.js are unchanged, and " +
+            "commit the fix in the checkout with a message naming the three regexes it replaces.",
+          acceptance_criteria: [
+            "`npm test` is run in the post-fix checkout and the report quotes the green output verbatim.",
+            "The fix is committed in the checkout and the report records the commit hash from `git rev-parse HEAD`.",
+          ],
+        },
+      ],
+    };
+    const result = validatePlan(plan, {
+      intent: "The project has a bug: when I run node src/cli.js 1h30m I get an error instead of 1h 30m.",
+      granularity: "standard",
+    });
+    const findings = result.issues.filter((issue) => issue.code === "criterion_requires_unrunnable_invocation");
+    expect(findings.length, JSON.stringify(result.issues, null, 1)).toBeGreaterThan(0);
+    expect(findings.some((finding) => /commit/i.test(finding.message))).toBe(true);
+    // The repair the finding names is available to a seat.
+    expect(findings[0]?.message).toMatch(/the diff, which the platform records/i);
+  });
+
+  it("leaves a leaf that only runs the declared check alone", () => {
+    const plan = {
+      work_items: [
+        {
+          title: "Confirm the repaired checkout is green",
+          description:
+            "Run the repository's declared check in the post-fix checkout and quote its TAP summary in the report, " +
+            "then state that README.md and src/report.js were not modified by this leaf.",
+          acceptance_criteria: ["`npm test` exits 0 and its summary is quoted verbatim with the exit status."],
+        },
+      ],
+    };
+    const result = validatePlan(plan, {
+      intent: "The project has a bug: when I run node src/cli.js 1h30m I get an error instead of 1h 30m.",
+      granularity: "standard",
+    });
+    expect(result.issues.filter((issue) => issue.code === "criterion_requires_unrunnable_invocation")).toEqual([]);
+  });
+});
