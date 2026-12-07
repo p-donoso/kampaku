@@ -203,6 +203,45 @@ change landed.
   accepted all six criteria with the observed evidence; the item read `blocked` → `todo` and never `done`. Clearing the
   refusal therefore re-armed a leaf whose change is already in the tree, which is `F-184`'s shape one step further along.
 
+### `s21r5` — the fix lands and the leaf closes; the plan around it does not
+
+`s21r5` (2026-12-07, fresh data dir, fresh checkout at `/home/pdonoso/kampaku-projects/s21r5/maint-cli`, ports
+28000/28004) ran the build that carries `F-186`. There is no `s21r5`-only data dir to compare: this is the run.
+
+**What held.** The plan was one concern and no invented documentation page (`F-181`, `F-182`). The change landed
+scoped: `src/duration.js` +27/−10, `test/duration.test.js` +15 (three compound cases), `test/report.test.js` +26.
+`npm test` in the checkout: `# tests 15 / # pass 15 / # fail 0`. `node src/cli.js 1h30m` → `total: 1h 30m`.
+`README.md`, `package.json` and `package-lock.json` untouched; no untracked file; the platform tree's `git status`
+changed by nothing.
+
+**`F-186` is fixed, and observed live.** The leaf that landed the fix (`2dd269c6`) refused closure on `ac-1`; the
+operator recorded the decision, the leaf closed **without spending a job**, and the same happened on the test leaf
+(`df786cdf`) and the hardening leaf (`71bf6c3d`). Five jobs total for three concerns, and **no landed leaf was
+dispatched twice**: the settled-job guard never had to fire because every closure landed on the first decision.
+
+**`F-187` was measured and fixed in the same hour.** The `ac-1` refusal named a criterion for which **no question was
+open anywhere**: the router had classed a content claim as an artifact criterion, `platformArtifactObservations`
+declines content by design, and the closure counted it missing. The refusal's criterion list is now an input to the
+gate, so a refused criterion is asked about exactly once. See the commit and
+`tests/pm/refused-criterion-is-asked.test.ts`.
+
+**What this run does not do.** It is not a 10/10, and the reasons are new rows, not the old wall:
+
+| Row | What `s21r5` measured |
+|-----|-----------------------|
+| `F-188` | The plan for a defect report carried **no reproduction leaf** at all — three implementation leaves and one evidence leaf — so beat 2's failing-before cannot exist: the regression test was written after the fix, and the router `npm test` is green before and after. `F-175` refuses the *combined* shape; nothing requires the reproduction to exist. |
+| `F-189` | A leaf whose work is **one test file** was split into three slices, and one split tree was created and then cancelled: the run ended with **26 work items** for one defect, one untested function and one dependency question. `F-177` holds at plan time and is defeated after it, by the overweight splitter. |
+| `F-190` | The upgrade beat became a three-leaf refactor (dynamic import, pin, documentation) and the dispatched job **stopped at its own step limit** — 24 model calls, 38 tool calls, no conclusion — leaving the item `todo` with nothing counting the attempt. Reported honestly by the line as "a stop, not a result". |
+| `F-191` | The upgrade plan again grew a leaf that writes its evidence **into the checkout** (`chalk-upgrade-evidence.md`), which is `F-182`'s shape one beat later; the line declined to write it and said so. |
+
+The upgrade answer itself was honest and is what the oracle asks for: version delta `4.1.2` → `6.0.1` measured from
+the registry by the operator, one line of usage affected (`require("chalk")` at `src/cli.js:3`), a real migration
+(dynamic import, package stays CommonJS), and a plain statement that nothing in the checkout had been changed.
+
+**One decision belongs to the emperor and stopped the loop.** chalk 6.0.1 declares `engines.node: >=22` and the
+project declares `>=18`; the product raised it as gate `5123a19a` and did not decide it. That is a contract question
+about a real project's support floor, not a mechanical one.
+
 ### `F-186` — the cause was a reading, not a missing override
 
 The wall was not the operator's authority. `manualReviewEvidence` had built all six records, `reflectsCriterion` accepted
