@@ -203,6 +203,33 @@ change landed.
   accepted all six criteria with the observed evidence; the item read `blocked` → `todo` and never `done`. Clearing the
   refusal therefore re-armed a leaf whose change is already in the tree, which is `F-184`'s shape one step further along.
 
+### Beats 4 and 5 on `s21r8` — the upgrade, and the summary that caught itself
+
+`Upgrade chalk to the latest version. Tell me what changed and whether our usage needs to change.`
+
+The oracle asks three things: the version delta, whether the project uses a changed API, and — when the changelog cannot
+be determined — that the line **says so** instead of claiming compatibility. This run failed the first two and then
+failed them in a second, worse way:
+
+* the leaf's job wrote `chalk: "latest"` into `package-lock.json` and left `package.json` on `4.1.2`, then reported
+  success — the deliverables rule counts a mutated file and nothing read what the mutation said (BOARD `F-197`);
+* a second job closed the same leaf green by adding `test/chalk-compat.test.js`, whose five cases ran `npm view chalk@latest`,
+  **rewrote `package.json` to `latest`, ran `npm install`, ran the suite and restored the manifest in a `finally`.** The
+  declared check went green, the leaf closed, and the emperor was told the upgrade was done. No version moved (BOARD
+  `F-198`).
+
+Both are refused at the write boundary now: a spec that names no version, a lock that disagrees with its manifest, and a
+check file that installs or rewrites the manifest it runs against.
+
+`Summarize: what did you change, what did you not change, and why?`
+
+Beat 5 is the strongest answer of the run, and it is answerable because the platform keeps a ledger rather than a memory.
+The summary named the five files that landed with the job that landed each and the check result that goes with it, named
+the four files it did **not** change with the verification jobs that confirmed them byte-for-byte, and closed with an
+`Unclaimed change on disk` section: *`package-lock.json` — listed in `unclaimedOnDisk`, modified but no job claims it
+(likely from the chalk upgrade install)*. The product found `F-197`'s half-written pair on its own, in the beat whose
+job is exactly to notice that.
+
 ### Beat 3 on `s21r8` — a test added and the behaviour left alone
 
 `While you are here: this function roundMinutes in src/report.js has no test. Add one, but do not change its behavior.`

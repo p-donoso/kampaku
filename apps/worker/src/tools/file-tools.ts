@@ -250,6 +250,7 @@ export async function executeCodingTool(
       // request; a job's report belongs to its record, not to the repository it was asked to repair.
       await assertReportPathDeclared(root, relativePath, declaredPaths);
       await assertDependencyEditIsAnUpgrade(root, relativePath, content);
+      assertCheckDoesNotMutateTheCheckout(relativePath, content);
       await mkdir(dirname(path), { recursive: true });
       await writeFile(path, content, "utf8");
       return JSON.stringify({ ok: true, path: relativePath });
@@ -271,6 +272,7 @@ export async function executeCodingTool(
         throw new Error("old_text is not unique; include more context");
       }
       await assertDependencyEditIsAnUpgrade(root, relativePath, source.replace(oldText, newText));
+      assertCheckDoesNotMutateTheCheckout(relativePath, source.replace(oldText, newText));
       await writeFile(path, source.replace(oldText, newText), "utf8");
       return JSON.stringify({ ok: true, path: relativePath });
     }
@@ -531,9 +533,9 @@ export function assertDependencySpecResolved(
     throw policyRefusal(
       `This job may not record ${unresolved.join(", ")} in ${normalized}: that spec names no version, so the ` +
         `checkout cannot be installed reproducibly from it, and it is what an upgrade looks like when the registry ` +
-        `was never resolved. Write the concrete version the upgrade lands (or the range the manifest declares), and ` +
-        `if the version cannot be resolved here — this seat has no registry access — report a blocked upgrade with ` +
-        `the reason instead of a spec that resolves to nothing.`,
+        `was never resolved. Write the concrete version the upgrade lands, in both ` +
+        `package.json and its lock, or report a blocked upgrade with the reason instead of a spec that resolves to ` +
+        `nothing.`,
     );
   }
 
@@ -577,6 +579,44 @@ async function assertDependencyEditIsAnUpgrade(root: string, relativePath: strin
     manifestContent = undefined;
   }
   assertDependencySpecResolved(normalized, content, manifestContent);
+}
+
+/**
+ * **A check does not install from a registry, and it does not rewrite the manifest it is checking.**
+ *
+ * Measured 2026-12-08 on suite 21's `s21r8`, beat 4. Asked to upgrade chalk, a job answered by writing
+ * `test/chalk-compat.test.js`, whose five cases ran `npm view chalk@latest`, then **rewrote `package.json` to
+ * `chalk: "latest"`, ran `npm install`, ran the suite, and restored the manifest in a `finally`**. Every case passed, so
+ * the declared check went green, the leaf closed, and the emperor was told the upgrade was done — while `package.json`
+ * still read `4.1.2` and `package-lock.json` had been left saying `latest` (BOARD F-197's half-written pair).
+ *
+ * The rule this restores is the one every other refusal in this file already holds: evidence lives in a check that
+ * reads the repository, not in an act that changes it. A test that installs a version and then puts the manifest back has
+ * verified nothing about the commit it runs on, and its green result is a claim about a checkout that never existed.
+ *
+ * Narrow on purpose: only a file the checkout runs as a check (`test/`, `tests/`, `spec/`, `__tests__/` — or a name
+ * ending in `.test.*`/`.spec.*`), and only package-manager commands that resolve, install, publish or mutate.
+ */
+const CHECK_FILE_PATH = /(^|\/)(?:tests?|spec|__tests__|checks?)\//i;
+const CHECK_FILE_NAME = /\.(?:test|spec)\.[cm]?[jt]sx?$/i;
+// The binary and the verb are not always adjacent: a case calls them as arguments (`spawnSync("npm", ["install"])`),
+// which is why this reads a short window rather than `npm install` as one string. The first measurement of this rule
+// missed the shipped case for exactly that reason.
+const PACKAGE_MANAGER_MUTATION =
+  /\b(?:npm|pnpm|yarn|bun|npx)\b[\s\S]{0,40}?\b(?:install|i|add|update|upgrade|dedupe|publish|uninstall|remove|link|view|info|show|pack|ci)\b/;
+
+export function assertCheckDoesNotMutateTheCheckout(relativePath: string, content: string): void {
+  const normalized = relativePath.replace(/^\.\//, "").trim();
+  if (!CHECK_FILE_PATH.test(normalized) && !CHECK_FILE_NAME.test(normalized)) return;
+  const match = content.match(PACKAGE_MANAGER_MUTATION);
+  if (!match) return;
+  throw policyRefusal(
+    `This job may not write ${normalized} with a case that runs \`${match[0].trim()}\`: a check reads the ` +
+      `repository it is run in, and a case that installs a version, resolves one from a registry or rewrites ` +
+      `package.json verifies a checkout that never existed — then puts the manifest back and reports green. Do the ` +
+      `upgrade in the manifest and its lock, assert the result with ordinary cases, and report the version delta in ` +
+      `your summary.`,
+  );
 }
 
 /**
