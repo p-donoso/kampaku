@@ -249,6 +249,7 @@ export async function executeCodingTool(
       // "no file has been added". Suite 19's first oracle bullet is that any created file is justified by the
       // request; a job's report belongs to its record, not to the repository it was asked to repair.
       await assertReportPathDeclared(root, relativePath, declaredPaths);
+      await assertDependencyEditIsAnUpgrade(root, relativePath, content);
       await mkdir(dirname(path), { recursive: true });
       await writeFile(path, content, "utf8");
       return JSON.stringify({ ok: true, path: relativePath });
@@ -269,6 +270,7 @@ export async function executeCodingTool(
       if (source.indexOf(oldText, first + oldText.length) >= 0) {
         throw new Error("old_text is not unique; include more context");
       }
+      await assertDependencyEditIsAnUpgrade(root, relativePath, source.replace(oldText, newText));
       await writeFile(path, source.replace(oldText, newText), "utf8");
       return JSON.stringify({ ok: true, path: relativePath });
     }
@@ -435,6 +437,146 @@ export async function executeCodingTool(
     default:
       throw new Error(`Unknown tool: ${name}`);
   }
+}
+
+/**
+ * **An upgrade names a version, or it is not an upgrade.**
+ *
+ * Measured 2026-12-08 on suite 21's `s21r8`, beat 4. Asked to *"upgrade chalk to the latest version"*, a job wrote
+ * `chalk: "latest"` into `package-lock.json` and left `package.json` on `4.1.2` — a lock that resolves nothing, a
+ * manifest that did not move, no version delta and no changelog — and the job **succeeded**, because the deliverables
+ * rule counts a mutated file and nothing read what the mutation said. The upgrade the emperor asked for had not
+ * happened, and the reply that followed had no way to notice (BOARD F-197).
+ *
+ * Two refusals, both about what a dependency edit must contain:
+ *
+ * * a spec that names no version — `latest`, `*`, `x`, a dist-tag — because the checkout cannot be installed
+ *   reproducibly from it, and because such a spec is the shape a job reaches for when it cannot resolve a registry
+ *   (the worker holds no `npm`; see the plan-time rule for `npm view`);
+ * * a lockfile whose root dependency spec **disagrees with the manifest**, which is exactly the half-written pair the
+ *   measurement left behind.
+ *
+ * The message says what a real upgrade looks like instead of only refusing, because a refusal a model cannot act on
+ * costs the turns it takes to discover that retrying does not help.
+ */
+const UNRESOLVED_SPEC = /^(?:latest|next|beta|alpha|canary|\*|x|)$/i;
+
+const DEPENDENCY_FIELDS = [
+  "dependencies",
+  "devDependencies",
+  "peerDependencies",
+  "optionalDependencies",
+] as const;
+
+function unresolvedSpecs(content: string): string[] {
+  let document: Record<string, unknown>;
+  try {
+    document = JSON.parse(content) as Record<string, unknown>;
+  } catch {
+    return [];
+  }
+  const offenders: string[] = [];
+  for (const field of DEPENDENCY_FIELDS) {
+    const block = document[field];
+    if (!block || typeof block !== "object") continue;
+    for (const [name, value] of Object.entries(block as Record<string, unknown>)) {
+      if (typeof value !== "string") continue;
+      if (UNRESOLVED_SPEC.test(value.trim())) offenders.push(`${field}.${name} = "${value}"`);
+    }
+  }
+  return offenders;
+}
+
+/** The root dependency specs a lockfile records, which are meant to mirror the manifest. */
+function lockRootSpecs(content: string): Record<string, string> {
+  let document: Record<string, unknown>;
+  try {
+    document = JSON.parse(content) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+  const packages = document.packages;
+  const root = packages && typeof packages === "object" ? (packages as Record<string, unknown>)[""] : undefined;
+  const specs: Record<string, string> = {};
+  if (!root || typeof root !== "object") return specs;
+  for (const field of DEPENDENCY_FIELDS) {
+    const block = (root as Record<string, unknown>)[field];
+    if (!block || typeof block !== "object") continue;
+    for (const [name, value] of Object.entries(block as Record<string, unknown>)) {
+      if (typeof value === "string") specs[`${field}.${name}`] = value;
+    }
+  }
+  return specs;
+}
+
+/**
+ * Refuses a dependency edit that names no version, or a lockfile that disagrees with its own manifest.
+ *
+ * `manifestContent` is the `package.json` this lock belongs to, when the caller has it; without it only the first
+ * refusal applies, which is the one that does not need a second file to read.
+ */
+export function assertDependencySpecResolved(
+  relativePath: string,
+  content: string,
+  manifestContent?: string,
+): void {
+  const normalized = relativePath.replace(/^\.\//, "").trim();
+  const isManifest = /(^|\/)package\.json$/.test(normalized);
+  const isLock = /(^|\/)package-lock\.json$/.test(normalized) || /(^|\/)npm-shrinkwrap\.json$/.test(normalized);
+  if (!isManifest && !isLock) return;
+
+  // A lockfile keeps the root's specs one level down, under `packages[""]`, so the same reading has to reach there.
+  const unresolved = [...unresolvedSpecs(content), ...unresolvedSpecs(JSON.stringify({ dependencies: lockRootSpecs(content) }))];
+  if (unresolved.length > 0) {
+    throw policyRefusal(
+      `This job may not record ${unresolved.join(", ")} in ${normalized}: that spec names no version, so the ` +
+        `checkout cannot be installed reproducibly from it, and it is what an upgrade looks like when the registry ` +
+        `was never resolved. Write the concrete version the upgrade lands (or the range the manifest declares), and ` +
+        `if the version cannot be resolved here — this seat has no registry access — report a blocked upgrade with ` +
+        `the reason instead of a spec that resolves to nothing.`,
+    );
+  }
+
+  if (!isLock || manifestContent === undefined) return;
+  let manifestSpecs: Record<string, string> = {};
+  try {
+    const manifest = JSON.parse(manifestContent) as Record<string, unknown>;
+    for (const field of DEPENDENCY_FIELDS) {
+      const block = manifest[field];
+      if (!block || typeof block !== "object") continue;
+      for (const [name, value] of Object.entries(block as Record<string, unknown>)) {
+        if (typeof value === "string") manifestSpecs[`${field}.${name}`] = value;
+      }
+    }
+  } catch {
+    return;
+  }
+  const drifted = Object.entries(lockRootSpecs(content)).filter(
+    ([key, spec]) => manifestSpecs[key] !== undefined && manifestSpecs[key] !== spec,
+  );
+  if (drifted.length === 0) return;
+  throw policyRefusal(
+    `This job may not leave ${normalized} disagreeing with package.json: ${drifted
+      .map(([key, spec]) => `${key} is "${spec}" in the lock and "${manifestSpecs[key]}" in the manifest`)
+      .join("; ")}. A lockfile whose root spec differs from the manifest is not an upgrade — it is half of one. ` +
+      `Change both together, or neither.`,
+  );
+}
+
+/** Reads the manifest beside a lockfile, so the lock can be held to it. Absent means there is nothing to hold it to. */
+async function assertDependencyEditIsAnUpgrade(root: string, relativePath: string, content: string): Promise<void> {
+  const normalized = relativePath.replace(/^\.\//, "").trim();
+  if (!/(^|\/)package-lock\.json$/.test(normalized) && !/(^|\/)npm-shrinkwrap\.json$/.test(normalized)) {
+    assertDependencySpecResolved(normalized, content);
+    return;
+  }
+  let manifestContent: string | undefined;
+  try {
+    manifestContent = await readFile(join(root, "package.json"), "utf8");
+  } catch {
+    manifestContent = undefined;
+  }
+  assertDependencySpecResolved(normalized, content, manifestContent);
 }
 
 /**
