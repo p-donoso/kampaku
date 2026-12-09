@@ -63,6 +63,18 @@ function normalize(value: unknown): PendingQuestion | null {
 const QUESTION_TAG_PATTERN = /<kampaku-question>[\s\S]*?<\/kampaku-question>/i;
 
 /**
+ * The `<kampaku-question>` block a reply carries, verbatim, when it is **not** readable as a gate.
+ *
+ * `undefined` for a reply with no block and for a reply whose block parses — the caller needs to tell the
+ * two apart, because only the second is a defect worth repairing.
+ */
+export function unreadableQuestionBlock(reply: string): string | undefined {
+  const match = reply.match(QUESTION_TAG_PATTERN);
+  if (!match) return undefined;
+  return parsePendingQuestion(reply) ? undefined : match[0];
+}
+
+/**
  * Replaces a question tag that could **not** be read with the sentence that says so.
  *
  * The tag is a protocol, and a malformed one is not a gate: it parses to nothing, no question is stored, and

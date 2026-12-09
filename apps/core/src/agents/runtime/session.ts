@@ -7,7 +7,7 @@ import { formatKampakuProviderError } from "../../model-broker/endpoint-errors.j
 import { ContextOverflowError, type ContextTruncation } from "../../model-broker/context-limit.js";
 import type { ChatMessage } from "../../model-broker/types.js";
 import { ConversationStoreError } from "../../persistence/conversation-store.js";
-import { noteUnreadableQuestion, parsePendingQuestion } from "./pending-question.js";
+import { noteUnreadableQuestion, parsePendingQuestion, unreadableQuestionBlock } from "./pending-question.js";
 import {
   auditCapabilityClaim,
   auditStateChangeClaim,
@@ -283,7 +283,11 @@ function persistEmperorQuestion(
 ): string {
   const pending = parsePendingQuestion(reply);
   // A tag that does not parse is not a gate, and it must not be rendered as one — see `noteUnreadableQuestion`.
-  if (!pending) return noteUnreadableQuestion(reply);
+  if (!pending) {
+    const block = unreadableQuestionBlock(reply);
+    if (block) recordUnreadableQuestion(ctx, conversationId, block, "not valid JSON when the turn ended");
+    return noteUnreadableQuestion(reply);
+  }
   if (!pending.required) return reply;
   if (!ctx.questionStore) return reply;
 
@@ -312,6 +316,66 @@ function persistEmperorQuestion(
         `turn that can store it.`,
     );
   }
+}
+
+/**
+ * Records a question block the runtime could not store, verbatim, on a durable surface.
+ *
+ * A reply that carries a gate no surface holds is the failure BOARD F-208 measured: the operator reads a
+ * question, `GET /api/v1/questions` is empty, and the decision waits nowhere. The verbatim block is written to
+ * the seat's own memory (and the server log) so the defect can be read back after the turn, instead of living
+ * only in a transcript a later compaction may rewrite.
+ */
+function recordUnreadableQuestion(
+  ctx: KampakuToolContext,
+  conversationId: string,
+  block: string,
+  reason: string,
+): void {
+  const detail = `A <kampaku-question> block could not be stored (${reason}). Verbatim block:\n\n${block}`;
+  console.error(`[chat] ${detail}`);
+  try {
+    const conversation = ctx.conversationStore.getConversation(conversationId);
+    const agent = conversation ? ctx.agentStore.getAgentBySlugOrId(conversation.agentSlug) : undefined;
+    ctx.memoryStore.create({
+      agentId: agent?.id ?? ctx.agentStore.getKampakuAgent().id,
+      kind: "log",
+      title: "A question block could not be stored",
+      body: detail,
+      summary: "A reply asked the emperor a question with a block that was not valid JSON.",
+      relevance: 4,
+      ...(conversation?.projectId ? { projectId: conversation.projectId } : {}),
+      conversationId,
+      metadata: { reason, kind: "unreadable-question" },
+    });
+  } catch (error) {
+    console.error(
+      `[chat] could not record the unreadable question block: ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    );
+  }
+}
+
+/** The one repair turn an unreadable question block gets, before the reply falls back to the notice. */
+function questionRepairInstruction(block: string): string {
+  return [
+    "Your answer ended with a `<kampaku-question>` block that could not be parsed, so no gate was opened and",
+    "the decision it carried has no home. This is the block you wrote:",
+    "",
+    "```",
+    block,
+    "```",
+    "",
+    "Re-emit **only** the question block, as valid JSON matching this shape (no prose around it):",
+    "",
+    "```",
+    '<kampaku-question>{"id":"stable-id","type":"text|single_choice|multiple_choice|boolean","prompt":"the decision",',
+    '"options":["…","…"],"required":true}</kampaku-question>',
+    "```",
+    "",
+    "Keep the same decision, the same prompt and the same options. Quote every key and every string value.",
+  ].join("\n");
 }
 
 /**
@@ -630,8 +694,10 @@ async function runLlmChat(
     };
   };
 
-  for (let iteration = 0; iteration < MAX_TOOL_ITERATIONS; iteration += 1) {
-    // Checked **before** the model call, so a turn with no budget left spends nothing: a budget that stops
+  // One repair turn for a `<kampaku-question>` block that could not be parsed (BOARD F-208). Reset once the
+  // model has been shown its own invalid block; a second malformed answer falls back to the notice.
+  let questionRepairNotAttempted = true;
+  for (let iteration = 0; iteration < MAX_TOOL_ITERATIONS; iteration += 1) {    // Checked **before** the model call, so a turn with no budget left spends nothing: a budget that stops
     // the work only after paying for one more call is not a budget. The turn then answers honestly rather
     // than hanging, which is what makes the exhaustion visible instead of silent.
     if (Date.now() >= deadlineAt) {
@@ -791,7 +857,21 @@ async function runLlmChat(
       continue;
     }
 
-    const reply = assistantMessage.content?.trim() || "No response.";
+    const draftReply = assistantMessage.content?.trim() || "No response.";
+    // **A gate that cannot be parsed is re-asked, once.** The block is the only way a turn puts a decision to
+    // the emperor; a malformed one used to be replaced by a notice and the decision was lost (BOARD F-208).
+    // The repair costs one model call and happens inside the turn, which is the cheapest place to keep the
+    // decision: no operator action, no second turn, and the invalid block is on record either way.
+    const unreadable = questionRepairNotAttempted ? unreadableQuestionBlock(draftReply) : undefined;
+    if (unreadable) {
+      questionRepairNotAttempted = false;
+      recordUnreadableQuestion(ctx, conversationId, unreadable, "not valid JSON in the question protocol");
+      messages.push({ role: "assistant", content: draftReply });
+      messages.push({ role: "user", content: questionRepairInstruction(unreadable) });
+      onProgress?.({ phase: "composing" });
+      continue;
+    }
+    const reply = draftReply;
     const audited = auditedReply(ctx, reply, stateBefore, toolsUsed, orchestratorGrant);
     return persistChatTurn(ctx, config, conversationId, message, {
       reply: withModelDriftNote(audited.reply, modelDrift),
