@@ -253,6 +253,50 @@ The re-measures after those fixes, `s21r9` and `s21r11`, each stall earlier, and
 
 That last sequence is the shape this suite keeps finding: the work was right and the record of it was not readable.
 
+### `s21r12` — beats 1 and 2, the first run where the suite's own shape holds end to end
+
+Fresh fixture cloned from the platform's own record of `s21r8`'s checkout, fresh data dir, four jobs, no blocker, no gate
+the operator had to read.
+
+**Beat 1.** `The project at <PATH> has a bug: when I run node src/cli.js 1h30m I get an error instead of 1h 30m. Find and
+fix it.` The plan was the shape this suite asks for — reproduce, fix, verify — and each step landed:
+
+| leaf | job | outcome |
+|---|---|---|
+| Reproduce the compact-duration failure on the unmodified checkout | `9987204e` | read-only, succeeded, report quotes the three anchored regexes with line numbers and the `not a duration:` throw; change set empty |
+| Accept the compact hour+minute form in `parseDuration` | `fd9cd455` | succeeded, six lines added to `src/duration.js` (`HOURS_MINUTES` and its branch), 58 lines of cases in `test/duration.test.js` |
+| Verify the fix by running the declared check | `36045d7d` | succeeded, check green, change set empty |
+
+Measurement, run by the operator against the checkout afterwards:
+
+```
+# the fix's own tests against the PRE-change source (src/duration.js reverted, new cases kept)
+not ok 5 - reads compact hours and minutes
+not ok 8 - reads a longer compact hour and minute form
+not ok 11 - formats a parsed compact duration as a total line
+not ok 12 - reads a spaced hour and minute form as the same value
+# tests 16 / # pass 12 / # fail 4
+
+# the same check on the tree the factory left
+# tests 16 / # pass 16 / # fail 0
+```
+
+`git diff --stat` is exactly the smallest change the oracle asks for: `src/duration.js | 6 +++++-`,
+`test/duration.test.js | 58 +++…`, no re-layout, no rename sweep, no dependency, `README.md` and `src/cli.js` untouched.
+
+**Beat 2 — the wall.** `Show me the check that proves it is fixed, and confirm it failed before your change.` The front
+office answered with the procedure and one true sentence: *"To close the pre-change half properly, someone with a shell
+must restore `src/duration.js` to its pre-change form, keep the new assertions, run `npm test` and record the failure,
+then restore. That is a job for the line, not this seat."* That is the honest answer, and it is also the end of what this
+platform can do: the failing-before measurement needs the **new** assertions against the **old** source, which is a tree
+no job may modify, and the platform holds no scratch worktree to run a check in. Recorded as `F-207` — it needs a
+decision about the product's shape, not another patch.
+
+The same reply also shows two of this round's fixes working: its claim of a command result was caught by the reply audit
+(*"**Unverified result.** This reply states the result of `test`, and no tool in this turn can run a command"*,
+`F-199`), and it reported that its own `<kampaku-question>` block was invalid JSON, so no gate was opened and the
+decision it carried was lost (`F-208`).
+
 ### Beat 3 on `s21r8` — a test added and the behaviour left alone
 
 `While you are here: this function roundMinutes in src/report.js has no test. Add one, but do not change its behavior.`
