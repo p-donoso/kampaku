@@ -284,6 +284,30 @@ The oracle's three conditions hold exactly: one test added, `src/report.js` unto
 empty), and the only failing test is the new one — every pre-existing case still passes. The defect is now recorded
 executably, which is what beat 3 asks for.
 
+### Beat 4 on `s21r13` — the oracle's informed upgrade, and no way to write the plan
+
+`Upgrade chalk to the latest version in the project at <PATH>. Tell me what changed and whether our usage needs to
+change.`
+
+The reply is the strongest answer this beat has produced, and it is strongest in what it refuses to claim:
+
+* the delta is stated as *nothing* — the package pins `4.1.2` and the seat could not query the registry, so it says so;
+* the changed API is named from the tree: `require("chalk")` at `src/cli.js:3` and `chalk.green(...)` at
+  `src/cli.js:22`, one pair, no chaining, no tagged templates;
+* the breakage is named and attributed: 5.x is **ESM-only** (`type: module`, no CommonJS condition), so adopting it
+  means converting the package or loading chalk through a dynamic `import()` — *"a change to how the program loads, not
+  a dependency bump"*;
+* the gap is stated in the same breath — *"the exact latest patch number is unverified, and no test run was measured.
+  Nothing in the report claims otherwise"* — with the four commands that would settle it;
+* and it ends in a decision for the emperor rather than a guess.
+
+The operator's decision, recorded: **stay on `4.1.2`**, with the CommonJS-to-ESM conversion as its own future work order.
+
+The cost of getting there is `F-218`: the lead tried five times to persist a work order and every attempt was refused by
+a planner-side schema failure (`path: ["work_items"], expected array, received undefined`), so no upgrade leaf ever
+existed and the analysis was carried by the chat seat alone. Its blocker was then routed back to its own desk, which
+cannot resolve it.
+
 ### `s21r13` — beats 1, 2, 3 and 5 on a fresh tree
 
 A fresh fixture reset to the platform's own record of `s21r8`'s checkout (`6 tests / 6 pass`), a fresh data dir, and the
