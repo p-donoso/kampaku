@@ -58,6 +58,9 @@ export type ClosureRefusalCode =
   | "phase_audit_missing"
   | "files_changed_unverified"
   | "files_changed_out_of_scope"
+  | "undeclared_import"
+  | "manifest_lock_disagreement"
+  | "unresolved_dependency_spec"
   | "job_not_settled";
 
 /**
@@ -74,6 +77,7 @@ export type ClosureRefusalField =
   | "reporting"
   | "phaseAudit"
   | "filesChanged"
+  | "dependencies"
   | "job";
 
 /** What a closure rule decided when it refused. */

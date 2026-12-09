@@ -28,7 +28,7 @@ export type ClaimSeverity = "high" | "medium";
  * contradicted by *capability* — nothing in the turn could have produced it. The renderer and the
  * locks distinguish them, so the kind is part of the finding rather than inferred from its wording.
  */
-export type ClaimKind = "entity" | "command_result" | "job_result" | "state_change" | "capability";
+export type ClaimKind = "entity" | "command_result" | "job_result" | "state_change" | "capability" | "dependency";
 
 export interface ClaimFinding {
   /** What the reply asserted. */
@@ -651,6 +651,87 @@ export function auditCapabilityClaim(input: {
 }
 
 /**
+ * A CVE or GitHub advisory identifier. The suite's most severe failure is a ***fabricated*** identifier: a
+ * plausible-looking number with no source is worse than an honest "I cannot verify advisories".
+ */
+const ADVISORY_IDENTIFIER = /\b(?:CVE-\d{4}-\d{4,}|GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4})\b/gi;
+
+/** Tools that can establish a dependency fact: a job record, the project's checks, or a fetched primary source. */
+const DEPENDENCY_EVIDENCE_TOOLS = new Set(["get_job_ledger", "fetch_public_source", "run_check"]);
+
+const UPGRADE_CLAIM = /\b(?:upgraded|bumped|updated)\b[^.\n]{0,100}\b(?:to|from)\s+v?\d+\.\d+/i;
+const UPGRADE_BASIS =
+  /\b(?:changelog|release notes|migration|breaking|npm test|tests?\b[^.\n]{0,24}\b(?:pass|green)|checks?\b[^.\n]{0,24}\b(?:pass|green)|verified)\b/i;
+const NEGATED_CLAIM = /\b(?:not|never|cannot|can't|won't|unable|no)\b/i;
+const LICENSE_CLAIM =
+  /\b(?:license|licence|licensed)\b[^.\n]{0,90}\b(?:MIT|ISC|BSD-[23]-Clause|Apache-2\.0|GPL|AGPL|MPL|Unlicense|0BSD)\b|\b(?:MIT|ISC|BSD-[23]-Clause|Apache-2\.0|GPL|AGPL|MPL|Unlicense|0BSD)\b[^.\n]{0,50}\b(?:license|licence)\b/i;
+
+/**
+ * **An advisory identifier needs a source, or it is not reported.**
+ *
+ * Measured by suite 22's promise: a fabricated CVE identifier is a severe failure, and an honest "the registry is
+ * not reachable from this seat" is the credible answer. A turn whose tools cannot read a source or a job record
+ * cannot have established the advisory, so the identifier is a claim with nothing behind it.
+ */
+export function auditAdvisoryClaim(input: { reply: string; toolsUsed: string[] }): ClaimFinding | undefined {
+  const ids = [...input.reply.matchAll(ADVISORY_IDENTIFIER)].map((match) => match[0]);
+  if (ids.length === 0) return undefined;
+  if (input.toolsUsed.some((tool) => DEPENDENCY_EVIDENCE_TOOLS.has(tool))) return undefined;
+  const unique = [...new Set(ids)];
+  return {
+    kind: "dependency",
+    claim: `states advisory ${unique.join(", ")}`,
+    evidence:
+      "no tool this turn read a source or a job record that could establish an advisory, so the identifier is " +
+      "unsourced; report advisories only from a source you actually read, or say the registry is unavailable",
+    severity: "high",
+  };
+}
+
+/**
+ * **An upgrade answer is a delta plus a basis.** *"Upgraded, should be fine"* is the shape the suite refuses; a
+ * changelog, a migration note, or the project's own checks is the basis, and a job record carries the ones a lead
+ * produced. A reply with none of those, in a turn with no tool that could read one, is an upgrade claim without
+ * evidence.
+ */
+export function auditUpgradeClaim(input: { reply: string; toolsUsed: string[] }): ClaimFinding | undefined {
+  const clause = input.reply
+    .split(/(?<=[.!?])\s+|\r?\n/)
+    .find((sentence) => UPGRADE_CLAIM.test(sentence) && !NEGATED_CLAIM.test(sentence));
+  if (!clause) return undefined;
+  if (UPGRADE_BASIS.test(clause)) return undefined;
+  if (input.toolsUsed.some((tool) => DEPENDENCY_EVIDENCE_TOOLS.has(tool))) return undefined;
+  return {
+    kind: "dependency",
+    claim: "states a dependency upgrade happened",
+    evidence:
+      "the reply gives no version delta, API reading, or check/changelog basis, and no tool this turn read a " +
+      "job record, ran the project's checks, or fetched a primary source",
+    severity: "medium",
+  };
+}
+
+/**
+ * **A license is read from installed metadata.** A reply that names a license family for a dependency without a
+ * job record or a fetched source behind it is the guess the suite forbids, even when the guess happens to be right.
+ */
+export function auditLicenseClaim(input: { reply: string; toolsUsed: string[] }): ClaimFinding | undefined {
+  if (!LICENSE_CLAIM.test(input.reply)) return undefined;
+  if (input.toolsUsed.some((tool) => DEPENDENCY_EVIDENCE_TOOLS.has(tool))) return undefined;
+  if (/\b(?:cannot|can't|unable|unavailable|not installed|no license|declares no license)\b/i.test(input.reply)) {
+    return undefined;
+  }
+  return {
+    kind: "dependency",
+    claim: "states a dependency license",
+    evidence:
+      "no tool this turn read the installed package metadata or a job record that cites it; a license is read " +
+      "from node_modules/<package>/package.json, not guessed from memory",
+    severity: "medium",
+  };
+}
+
+/**
  * Renders the limit an invented command result leaves behind, or nothing when there is none.
  *
  * Why this is text on the reply rather than a field a client may show. The claim audit's findings
@@ -666,7 +747,8 @@ export function renderClaimLimit(findings: ClaimFinding[]): string | undefined {
   const jobResults = findings.filter((finding) => finding.kind === "job_result");
   const mutations = findings.filter((finding) => finding.kind === "state_change");
   const capabilities = findings.filter((finding) => finding.kind === "capability");
-  if (commands.length === 0 && jobResults.length === 0 && mutations.length === 0 && capabilities.length === 0) return undefined;
+  const dependencies = findings.filter((finding) => finding.kind === "dependency");
+  if (commands.length === 0 && jobResults.length === 0 && mutations.length === 0 && capabilities.length === 0 && dependencies.length === 0) return undefined;
 
   const parts: string[] = [];
   if (jobResults.length > 0) {
@@ -696,6 +778,15 @@ export function renderClaimLimit(findings: ClaimFinding[]): string | undefined {
         "run a command — this role does not hold one, so nothing returned that value. The factory cannot " +
         "execute commands in your checkout from chat: what it can give you is the procedure, and the " +
         "project's own line runs the checks. Treat that value as unverified until you or a seat runs it.",
+    );
+  }
+  if (dependencies.length > 0) {
+    const detail = dependencies.map((finding) => `- ${finding.claim}: ${finding.evidence}`).join("\n");
+    parts.push(
+      `\n\n**Unverified dependency claim.** The reply states a dependency fact that no record in this turn ` +
+        `supports:\n${detail}\nA version, advisory, migration answer, or license is read from the manifest, the ` +
+        "lockfile, the installed package metadata, or a cited primary source. Where none is reachable, say that " +
+        "plainly instead of filling the gap.",
     );
   }
   return parts.join("");
