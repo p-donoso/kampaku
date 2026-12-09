@@ -405,9 +405,23 @@ const PATH_TOKEN_PATTERN =
 const LEADING_WRITE_VERB =
   /^(?:add|implement|fix|upgrade|update|edit|modify|create|write|extend|replace|remove|delete|rename|refactor|migrate|bump|introduce|pin)\b/i;
 
-function titledAsAnAction(objective: string): boolean {
+function titledAsAnAction(
+  objective: string,
+  criteria: readonly string[] = [],
+  foreignCheckouts: readonly string[] = [],
+): boolean {
   const firstLine = objective.trimStart().split("\n", 1)[0] ?? "";
-  return LEADING_WRITE_VERB.test(firstLine.trim());
+  if (!LEADING_WRITE_VERB.test(firstLine.trim())) return false;
+  // **A whole-tree clean demand still wins.** A leaf told its checkout must be byte-identical cannot also owe a
+  // write, whatever its title says (F-161); a *scoped* clean-tree claim (`no file other than X`) is a licence
+  // (F-176) and does not cancel the title.
+  if (
+    requiresCleanCheckout(objective, foreignCheckouts) ||
+    criteria.some((criterion) => requiresCleanCheckout(criterion, foreignCheckouts))
+  ) {
+    return false;
+  }
+  return true;
 }
 
 export function inferRequiresDeliverables(
@@ -416,7 +430,7 @@ export function inferRequiresDeliverables(
   foreignCheckouts: readonly string[] = [],
 ): boolean {
   if (publishesKnowledgeOnly(objective, criteria)) return false;
-  if (titledAsAnAction(objective)) return true;
+  if (titledAsAnAction(objective, criteria, foreignCheckouts)) return true;
   return !isEvidenceOnlyObjective(objective, criteria, foreignCheckouts);
 }
 
@@ -435,7 +449,7 @@ export function inferReadOnlyJob(
   checkoutPath?: string,
 ): boolean {
   if (publishesKnowledgeOnly(objective, criteria)) return true;
-  if (titledAsAnAction(objective)) return false;
+  if (titledAsAnAction(objective, criteria, foreignCheckouts)) return false;
   const readOnly = isEvidenceOnlyObjective(objective, criteria, foreignCheckouts);
   // **A leaf that owes a file the checkout does not have is not a read-only leaf.**
   //
