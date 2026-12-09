@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   inferReadOnlyJob,
   inferRequiresDeliverables,
@@ -76,8 +79,36 @@ describe("inferRequiresDeliverables", () => {
     expect(inferReadOnlyJob(reproduction)).toBe(true);
   });
 
-  it("allows an independent verification task that makes no source edits", () => {
-    expect(
+  it("reads an explicit create-file instruction as a deliverable, even when the title is a noun phrase", () => {
+    const root = mkdtempSync(join(tmpdir(), "kampaku-create-file-scope-"));
+    try {
+      // Suite 22 `s22r2`: the leaf's own prose ordered one new file, but the title is a noun phrase and its
+      // criteria quote the check, so the read-only reading won and the job could not write the file.
+      const objective = [
+        "Goal: prove the CLI's user-visible total line from inside the test suite, by spawning the Node entry point.",
+        "Create exactly one new file: test/cli.test.js. Do not modify any other file (especially not package.json).",
+        "No dependency may be added — use only Node built-ins.",
+      ].join("\n");
+      const criteria = [
+        "`npm test` exits 0 in the checkout with the new file included by the existing `node --test` script.",
+        "The completion report quotes the verbatim `npm test` summary line and exit code.",
+      ];
+      expect(inferReadOnlyJob(objective, criteria, [], root)).toBe(false);
+      // The control: the same prose on a leaf that only observes stays read-only.
+      expect(
+        inferReadOnlyJob(
+          "Goal: report the current CLI output. Create nothing: this leaf is read-only and writes no file.",
+          ["The completion report quotes the verbatim npm test output."],
+          [],
+          root,
+        ),
+      ).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("allows an independent verification task that makes no source edits", () => {    expect(
       inferRequiresDeliverables(
         "Independent verification only — make NO source edits. Run the declared checks and report evidence.",
       ),

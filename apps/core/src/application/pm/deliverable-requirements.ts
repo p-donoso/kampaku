@@ -466,7 +466,7 @@ export function inferReadOnlyJob(
   // something, or have been added cannot be met by a job that may not write. A criterion naming a path the checkout
   // already holds (`file exists at packages/contract/package.json`, F-145) stays read-only, which is the case this
   // must not break.
-  if (readOnly && checkoutPath && owesAbsentPath(criteria, checkoutPath)) return false;
+  if (readOnly && checkoutPath && owesAbsentPath([objective, ...criteria], checkoutPath)) return false;
   return readOnly;
 }
 
@@ -477,7 +477,24 @@ const DELIVERABLE_ASSERTION =
 /** The splitter's own phrasing: a child handed `file exists at <path>` is a child that must produce it. */
 const PRESENCE_ASSERTION = /\bfile exists at\s+`?((?:[\w.-]+\/)+[\w.-]+\.\w{1,6})`?/gi;
 
-function owesAbsentPath(criteria: readonly string[], checkoutPath: string): boolean {
+/**
+ * An explicit **create** instruction in the leaf's own prose.
+ *
+ * Measured 2026-12-09 on suite 22's `s22r2`: the leaf *"CLI contract test in new test/cli.test.js"* said
+ * *"Create exactly one new file: test/cli.test.js"*, its criteria quoted the `npm test` output, and the leaf was
+ * dispatched read-only because the title is a noun phrase and no criterion used the assertion grammar above. The
+ * job could not write the file it was created for. A creation instruction is the plainest deliverable there is.
+ */
+const CREATION_ASSERTION =
+  /\b(?:create|add|write|introduce|produce)\b[^.\n]{0,100}?((?:[\w.-]+\/)+[\w.-]+\.\w{1,6})\b/gi;
+
+/** A creation instruction in a clause that forbids it is not a deliverable. */
+function creationIsNegated(text: string, index: number): boolean {
+  const before = text.slice(Math.max(0, index - 30), index);
+  return /(?:\bdo not|\bdon't|\bdoes not|\bmust not|\bnever|\bwithout|\bno)\b[^.\n]{0,20}$/i.test(before);
+}
+
+function owesAbsentPath(texts: readonly string[], checkoutPath: string): boolean {
   const root = resolve(checkoutPath);
   const absent = (named: string): boolean => {
     const cleaned = named.replace(/^\.\//, "").trim();
@@ -486,11 +503,15 @@ function owesAbsentPath(criteria: readonly string[], checkoutPath: string): bool
     if (relative(root, absolute).startsWith("..")) return false;
     return !existsSync(absolute);
   };
-  for (const criterion of criteria) {
-    for (const match of criterion.matchAll(DELIVERABLE_ASSERTION)) {
+  for (const text of texts) {
+    for (const match of text.matchAll(DELIVERABLE_ASSERTION)) {
       if (absent(match[1] ?? "")) return true;
     }
-    for (const match of criterion.matchAll(PRESENCE_ASSERTION)) {
+    for (const match of text.matchAll(PRESENCE_ASSERTION)) {
+      if (absent(match[1] ?? "")) return true;
+    }
+    for (const match of text.matchAll(CREATION_ASSERTION)) {
+      if (creationIsNegated(text, match.index ?? 0)) continue;
       if (absent(match[1] ?? "")) return true;
     }
   }
