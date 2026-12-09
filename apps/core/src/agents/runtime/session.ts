@@ -139,6 +139,8 @@ async function persistChatTurn(
   onProgress?: ChatProgressCallback,
 ): Promise<AgentChatResponse> {
   onProgress?.({ phase: "composing" });
+  // The reply is about to be persisted: this turn is no longer running.
+  ctx.conversationStore.clearActiveTurn(conversationId);
   ctx.conversationStore.setTitleIfEmpty(conversationId, userMessage);
   ctx.conversationStore.appendMessage(conversationId, { role: "user", content: userMessage });
   if (loopMessages.length > 0) {
@@ -477,6 +479,14 @@ export async function runKampakuChat(
   const message = chatRequest.message.trim();
   const conversation = resolveConversation(ctx, chatRequest);
   const { onProgress } = options;
+  // **A running turn is durable** (BOARD F-013). The marker is written before the model is called and cleared
+  // when the reply is persisted; a turn that is interrupted never reaches the clear, so its side effects have
+  // a record and another reader can see that it was running.
+  ctx.conversationStore.setActiveTurn(conversation.id, {
+    agentSlug: conversation.agentSlug,
+    startedAt: new Date().toISOString(),
+    message: message.slice(0, 280),
+  });
 
   onProgress?.({ phase: "thinking" });
 

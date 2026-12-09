@@ -203,6 +203,15 @@ export const conversations = sqliteTable("conversations", {
   projectId: text("project_id"),
   title: text("title"),
   summary: text("summary"),
+  /**
+   * The turn currently running in this conversation, or null.
+   *
+   * A turn can take minutes; before this column the only evidence it was running was the client's own
+   * spinner, and an interrupted turn left side effects with no record (BOARD F-013). Written when the turn
+   * starts and cleared when its reply is persisted, so a reader can see a live turn — and a turn that never
+   * finished stays visible instead of disappearing.
+   */
+  activeTurnJson: text("active_turn_json"),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
 });
