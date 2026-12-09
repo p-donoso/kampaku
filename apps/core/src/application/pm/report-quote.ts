@@ -412,7 +412,9 @@ function proveCheckoutUnchanged(
     subjectType: "artifact",
     format: "document",
     verificationMethod: "file-inspection",
-    subject: "job record",
+    // The subject names the fact, not only the record: the coverage gate asks whether the evidence *references the
+    // criterion being claimed*, and a record called "job record" states nothing a criterion can be matched to.
+    subject: "job record — checkout unchanged: no file created, modified or deleted",
     passed: true,
     verified: true,
     platformRead: true,
@@ -444,7 +446,7 @@ function proveSoleCheck(
     subjectType: "artifact",
     format: "document",
     verificationMethod: "check-run",
-    subject: "job record",
+    subject: "job record — one check claimed as evidence: the declared check the record holds",
     passed: true,
     verified: true,
     platformRead: true,
