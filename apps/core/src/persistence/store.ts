@@ -61,8 +61,24 @@ export interface ProjectRecord {
   wikiSyncPageSlug?: string;
   wikiSyncPhasePages?: Record<string, string>;
   repositories: RepositoryReference[];
+  /**
+   * The toolchain the linked checkout declares, discovered once and read from here.
+   *
+   * `checks` is the repository's own `test`/`lint`/`build`/… commands with the file that justifies each; the
+   * surfaces that need a command read this instead of walking the checkout again (BOARD F-136).
+   */
+  toolchain?: ProjectToolchain;
   createdAt: string;
   updatedAt: string;
+}
+
+/** The discovered toolchain of a project's checkout, as it is persisted and read back. */
+export interface ProjectToolchain {
+  /** The `file://` repository the discovery read, when there is one. */
+  repository?: string;
+  /** Commands the checkout declares, each with the declaration that justifies it. */
+  checks: Array<{ name: string; command: string; evidence: string }>;
+  discoveredAt: string;
 }
 
 export interface GoalRecord {
@@ -347,6 +363,7 @@ export class Store extends BaseStore {
       wikiSyncPageSlug: project.wikiSyncPageSlug ?? null,
       wikiSyncPhasePagesJson: JSON.stringify(project.wikiSyncPhasePages ?? {}),
       repositoriesJson: JSON.stringify(project.repositories),
+      toolchainJson: project.toolchain ? JSON.stringify(project.toolchain) : null,
       createdAt: project.createdAt,
       updatedAt: project.updatedAt,
     }).run();
@@ -356,7 +373,7 @@ export class Store extends BaseStore {
 
   updateProject(
     idOrSlug: string,
-    patch: Partial<Pick<ProjectRecord, "name" | "description" | "status" | "repositories" | "wikiSyncRequired" | "wikiSyncPageSlug" | "wikiSyncPhasePages">>,
+    patch: Partial<Pick<ProjectRecord, "name" | "description" | "status" | "repositories" | "wikiSyncRequired" | "wikiSyncPageSlug" | "wikiSyncPhasePages" | "toolchain">>,
   ): ProjectRecord {
     const project = this.getProjectByIdOrSlug(idOrSlug);
     if (!project) {
@@ -372,6 +389,11 @@ export class Store extends BaseStore {
       wikiSyncRequired: patch.wikiSyncRequired ?? project.wikiSyncRequired,
       wikiSyncPageSlug: patch.wikiSyncPageSlug ?? project.wikiSyncPageSlug,
       wikiSyncPhasePages: patch.wikiSyncPhasePages ?? project.wikiSyncPhasePages,
+      toolchain: patch.toolchain !== undefined
+        ? patch.toolchain
+        : patch.repositories !== undefined
+          ? undefined
+          : project.toolchain,
       updatedAt: new Date().toISOString(),
     };
 
@@ -385,6 +407,7 @@ export class Store extends BaseStore {
         wikiSyncRequired: updated.wikiSyncRequired ? 1 : 0,
         wikiSyncPageSlug: updated.wikiSyncPageSlug ?? null,
         wikiSyncPhasePagesJson: JSON.stringify(updated.wikiSyncPhasePages ?? {}),
+        toolchainJson: updated.toolchain ? JSON.stringify(updated.toolchain) : null,
         updatedAt: updated.updatedAt,
       })
       .where(eq(projects.id, project.id))
@@ -496,6 +519,7 @@ export class Store extends BaseStore {
       wikiSyncPageSlug: row.wikiSyncPageSlug ?? undefined,
       wikiSyncPhasePages: row.wikiSyncPhasePagesJson ? JSON.parse(row.wikiSyncPhasePagesJson) as Record<string, string> : {},
       repositories: JSON.parse(row.repositoriesJson) as RepositoryReference[],
+      toolchain: row.toolchainJson ? JSON.parse(row.toolchainJson) as ProjectToolchain : undefined,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt ?? row.createdAt,
     };

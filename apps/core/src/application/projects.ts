@@ -32,8 +32,43 @@ import {
   type Store,
 } from "../persistence/store.js";
 import { seedExternalRepository, type RepoBootstrapResult } from "./pm/repo-bootstrap.js";
+import { resolveDeclaredCheckCommands } from "./pm/declared-checks.js";
 
 export { ProjectStoreError };
+
+/**
+ * Discover the toolchain the project's own checkout declares, once, so the project record can state it.
+ *
+ * The worker already discovers a toolchain at execution time; the missing half (BOARD F-136) is that the
+ * project could not **state** it: `GET /api/v1/projects/:slug` carried no field for the checks a plan was
+ * built from, so every surface re-derived them and two surfaces could disagree about the same checkout.
+ * This reads the primary local checkout with the same rule the splitter uses — evidence or nothing — and the
+ * result is persisted on the project (`toolchain`), recomputed when the repositories change.
+ *
+ * A project with no local checkout, or a checkout that declares no check, gets no toolchain rather than a
+ * guessed one; the absence is the honest state.
+ */
+export function discoverProjectToolchain(
+  repositories: ProjectRecord["repositories"],
+): ProjectRecord["toolchain"] {
+  for (const repository of repositories) {
+    if (!repository.url?.startsWith("file://")) continue;
+    let path: string;
+    try {
+      path = fileURLToPath(repository.url);
+    } catch {
+      continue;
+    }
+    const checks = resolveDeclaredCheckCommands(path);
+    if (checks.length === 0) continue;
+    return {
+      repository: repository.url,
+      checks,
+      discoveredAt: new Date().toISOString(),
+    };
+  }
+  return undefined;
+}
 
 export interface CreateProjectInput {
   id?: string;
@@ -309,6 +344,7 @@ export function createProject(
     wikiSyncPageSlug: input.wikiSyncPageSlug,
     wikiSyncPhasePages: input.wikiSyncPhasePages,
     repositories,
+    toolchain: discoverProjectToolchain(repositories),
     createdAt: now,
     updatedAt: input.updatedAt ?? now,
   };
@@ -419,6 +455,9 @@ export function updateProject(
   }
 
   const previousRepositories = project.repositories;
+  const validatedRepositories = input.repositories
+    ? validateRepositories(input.repositories, policy)
+    : undefined;
   let repoBootstrap: RepoBootstrapResult | undefined;
 
   if (
@@ -434,9 +473,8 @@ export function updateProject(
       name: input.name,
       description: input.description,
       status: input.status,
-    repositories: input.repositories
-      ? validateRepositories(input.repositories, policy)
-      : undefined,
+    repositories: validatedRepositories,
+    toolchain: validatedRepositories ? discoverProjectToolchain(validatedRepositories) : undefined,
     wikiSyncRequired: input.wikiSyncRequired,
     wikiSyncPageSlug: input.wikiSyncPageSlug,
     wikiSyncPhasePages: input.wikiSyncPhasePages,

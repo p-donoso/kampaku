@@ -13,6 +13,14 @@ export const projects = sqliteTable("projects", {
   wikiSyncPageSlug: text("wiki_sync_page_slug"),
   wikiSyncPhasePagesJson: text("wiki_sync_phase_pages_json"),
   repositoriesJson: text("repositories_json").notNull(),
+  /**
+   * The toolchain the linked checkout declares, discovered once and read back by every surface.
+   *
+   * Discovery walked the checkout on every read before this column existed (BOARD F-136): two surfaces could
+   * disagree about the same project's checks, and no API response could state the toolchain a plan was built
+   * from. Stored as JSON; recomputed when the repositories change.
+   */
+  toolchainJson: text("toolchain_json"),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at"),
 });
