@@ -358,6 +358,105 @@ function proveReportQuote(
 }
 
 /**
+ * **Two more claims the platform can read off its own record: the footprint, and the check set.**
+ *
+ * Every read-only leaf in suite 21 carries the same two closing criteria, and both are questions about the *record* the
+ * platform is already holding:
+ *
+ *     ac-4  The completion report states that no file in the checkout was created, modified or deleted by this job.
+ *     ac-5  No check other than the repository's declared `npm test` is claimed as evidence.
+ *
+ * Measured 2026-12-08 on the tenth and eleventh runs (`s21r10`, `s21r11`). Neither was recognised as a report-quote
+ * claim (`ac-4` says *states*, which is not in the quote vocabulary; `ac-5` names no report at all), so both became
+ * required questions to the emperor on a leaf whose job had **succeeded** — and the run's automatic answer was the
+ * recommended one, *"Rejected — the criterion is not met"*, which re-dispatched work that was already done. The facts
+ * the two criteria ask about are `filesChanged: []` and `checkResults: {test: true}`, both written by the worker and
+ * both in the journal. Asking a person to decide them is asking a person to read a record the platform already read.
+ *
+ * Stated limits, because a prover that overreaches is worse than a gate. `ac-4` is proven only when the record says the
+ * job changed **nothing** *and* the report states it — a report that stays silent has not met a criterion about what it
+ * states. `ac-5` is proven only when exactly one check is on record, the criterion names one in backticks, and that
+ * name resolves to the one recorded (so *"no check other than `npm test`"* proves against `{test: true}` + `npm run
+ * test`, by the package-manager spelling alone). Anything else stays a question.
+ */
+const UNCHANGED_CLAIM =
+  /\bno\b[^.\n]{0,60}\b(?:files?|paths?)\b[^.\n]{0,60}\b(?:created|modified|changed|deleted|touched|written)\b|\bnothing\b[^.\n]{0,40}\b(?:was|is|were|has been)\b[^.\n]{0,30}\b(?:created|modified|changed|deleted|written|touched)\b|\b(?:checkout|tree|working tree|repository)\b[^.\n]{0,40}\b(?:is|was|remains)\b[^.\n]{0,25}\b(?:unchanged|untouched|byte-identical|clean)\b/i;
+
+/** The report **says** it changed nothing — the half of `ac-4` the job's record cannot state for it. */
+const REPORT_STATES_UNCHANGED =
+  /\bno\b[^.\n]{0,60}\b(?:files?|paths?)\b[^.\n]{0,60}\b(?:created|modified|changed|deleted|touched|written)\b|\bnothing\b[^.\n]{0,40}\b(?:was|is|were)\b[^.\n]{0,30}\b(?:created|modified|changed|deleted|written|touched)\b|\b(?:unchanged|untouched|byte-identical)\b/i;
+
+const SOLE_CHECK_CLAIM =
+  /\bno (?:other|additional|further) (?:check|test)\b|\bno (?:check|test) other than\b|\bonly (?:the )?(?:repository's |repo's |declared )?(?:check|test)\b/i;
+
+/** A command and a check name, spelled the way the criterion and the record may each spell them. */
+function normalizeCheckName(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    // `npm test` and `npm run test` are the same declared check; the same holds for pnpm and yarn.
+    .replace(/^(npm|pnpm|yarn|bun) run /, "$1 ")
+    .replace(/^(npm|pnpm|yarn|bun) (?!test|start|ci)([\w:-]+)$/, "$1 run $2");
+}
+
+function proveCheckoutUnchanged(
+  text: string,
+  record: CompletionRecordInput,
+): Omit<CriterionEvidenceRecord, "criterionId"> | undefined {
+  if (!UNCHANGED_CLAIM.test(text)) return undefined;
+  const changed = (record.changedPaths ?? []).filter((path) => path.trim().length > 0);
+  if (changed.length > 0) return undefined;
+  if (!REPORT_STATES_UNCHANGED.test(record.reportText)) return undefined;
+  return {
+    subjectType: "artifact",
+    format: "document",
+    verificationMethod: "file-inspection",
+    subject: "job record",
+    passed: true,
+    verified: true,
+    platformRead: true,
+    sourceTool: "inspect_document",
+    observedAt: record.observedAt ?? new Date().toISOString(),
+    reference: record.reference,
+    output: "the job's own record lists no changed path, and the report states that the checkout gained none",
+    diagnostics: { changedPaths: [] },
+  };
+}
+
+function proveSoleCheck(
+  text: string,
+  record: CompletionRecordInput,
+): Omit<CriterionEvidenceRecord, "criterionId"> | undefined {
+  if (!SOLE_CHECK_CLAIM.test(text)) return undefined;
+  const entries = Object.entries(record.checks ?? {});
+  // One check on record is the criterion's whole content: the worker records every check it runs, so a second one
+  // would be here.
+  if (entries.length !== 1) return undefined;
+  const [name, passed] = entries[0]!;
+  if (passed !== true) return undefined;
+  if (record.outputs?.some((output) => /\bnot ok\b/.test(output))) return undefined;
+  const named = quotedLiterals(text).map(normalizeCheckName).filter(Boolean);
+  if (named.length === 0) return undefined;
+  const recorded = new Set<string>([normalizeCheckName(name), ...(record.commands ?? []).map(normalizeCheckName)]);
+  if (!named.every((value) => recorded.has(value))) return undefined;
+  return {
+    subjectType: "artifact",
+    format: "document",
+    verificationMethod: "check-run",
+    subject: "job record",
+    passed: true,
+    verified: true,
+    platformRead: true,
+    sourceTool: "run_check",
+    observedAt: record.observedAt ?? new Date().toISOString(),
+    reference: record.reference,
+    output: `the job's record holds exactly one check, \`${name}\`${record.commands?.length ? ` (${record.commands[0]})` : ""}, and it passed`,
+    diagnostics: { checks: Object.fromEntries(entries) },
+  };
+}
+
+/**
  * The report-quote criteria the platform can prove, each with the record that proves it.
  *
  * A criterion this module cannot prove produces **no** record, which is what leaves it a human gate: the caller
@@ -371,8 +470,15 @@ export function reportQuoteObservations(
   if (!record) return [];
   const observations: CriterionEvidenceRecord[] = [];
   for (const criterion of criteria) {
-    if (!isReportQuoteCriterion(criterion.text)) continue;
-    const proof = proveReportQuote(criterion.text, record) ?? proveChangedPathsListing(criterion.text, record);
+    // A criterion about the leaf's own **report** is read against the record; a criterion about the job's own
+    // **footprint** is decided from the record and needs no report noun at all (`proveCheckoutUnchanged`,
+    // `proveSoleCheck`). Both are proofs by record, so both families are tried, each behind its own wording test.
+    const proof =
+      (isReportQuoteCriterion(criterion.text)
+        ? proveReportQuote(criterion.text, record) ?? proveChangedPathsListing(criterion.text, record)
+        : undefined) ??
+      proveCheckoutUnchanged(criterion.text, record) ??
+      proveSoleCheck(criterion.text, record);
     if (proof) observations.push({ criterionId: criterion.id, ...proof });
   }
   return observations;
