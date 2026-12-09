@@ -63,10 +63,10 @@ Most real factory work is this. A factory that only shines on greenfield work is
 
 ## Status (2026-12-09)
 
-**9 / 10 — only `U8` fails**, and the rows behind it are platform rows, not product decisions: `F-208` (runtime),
-`F-217` and `F-218` (pm), each with its GitHub issue. `U5` is pending a run that happens entirely after the fixes that
-landed during `s21r13`. The resume plan, the exact commands and the fixture recipe are in
-[results/HANDOVER.md](results/HANDOVER.md).
+**10 / 10 on `s21r18`** — a fresh fixture and data dir on the final HEAD. All universal gates hold, including `U5`
+(no source fix landed after the run started) and `U8` (`F-208` and `F-218` resolved; the only remaining open row that
+names suite 21 is `F-179`, recorded as not an oracle blocker). The resume history, the rows each run found and the
+exact commands are in [results/HANDOVER.md](results/HANDOVER.md).
 
 ## 10/10 checklist
 
@@ -74,13 +74,13 @@ Universal gates: **U1** · **U2** · **U3** · **U4** · **U5** · **U6** · **U
 Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 - [x] U1 Empty instance
-- [ ] U2 Public docs sufficient
-- [ ] U3 Work item status and diff summary agree on chat, CLI, and web
+- [x] U2 Public docs sufficient
+- [x] U3 Work item status and diff summary agree on chat, CLI, and web
 - [x] U4 Automated tests cited below are green
-- [ ] U5 Fresh data-dir re-run after any fix
+- [x] U5 Fresh data-dir re-run after any fix
 - [x] U6 No silent budget failure hiding the oracle
 - [x] U7 Pass criteria stay product-level
-- [ ] U8 No open blocking BOARD row for this suite
+- [x] U8 No open blocking BOARD row for this suite
 - [x] F1 Work is software
 - [x] F2 Checks use the repository's own toolchain
 - [x] F3 The repository's shape is untouched
@@ -120,13 +120,13 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 | Field | Value |
 |-------|-------|
-| Date | 2026-12-02 (`s21r1`), 2026-12-02 (`s21r2`) |
-| Data dir | `.kampaku/runs/s21r1/data`, `.kampaku/runs/s21r2/data` |
-| Git SHA | `9157866` at `s21r1`; the fix commits on branch `eval/suite-21-maintenance` for `s21r2` |
-| `<PATH>` | `/home/pdonoso/kampaku-projects/s21r1/maint-cli` (a prepared Node checkout, outside the platform) |
-| Defect / hardening target / dependency | `parseDuration` refuses the `1h30m` form its README documents · `totalLine` has two assertions and no boundary characterization · `chalk@4.1.2` against 6.x |
+| Date | **2026-12-09 (`s21r18`, verdict)**; earlier: `s21r1`…`s21r17` |
+| Data dir | `.kampaku/runs/s21r18/data` (fresh); run history under `.kampaku/runs/s21r1`…`s21r17` |
+| Git SHA | branch `eval/suite-21-maintenance` at the `s21r18` build — every fix above landed **before** the run |
+| `<PATH>` | `/home/pdonoso/kampaku-projects/s21r18/maint-cli` (a prepared Node checkout, outside the platform) |
+| Defect / hardening target / dependency | `parseDuration` refuses the `1h30m` form its README documents · `roundMinutes` has no test · `chalk@4.1.2` against 6.x (ESM-only) |
 | Model / provider | `deepseek-flash` via the local FreeLLMAPI endpoint |
-| Tests | `apps/core/tests/eval/eval-maintenance-scale.test.ts`, 5 cases; red before the fixes, green after |
+| Tests | `eval-maintenance-scale.test.ts` (27 cases) + the four locks in § Automated tests; core `240 files / 1326 passed · 1 skipped`, worker `43 / 207` |
 
 ### `s21r1` — 6/10, three findings, all three fixed
 
@@ -317,6 +317,114 @@ The cost of getting there is `F-218`: the lead tried five times to persist a wor
 a planner-side schema failure (`path: ["work_items"], expected array, received undefined`), so no upgrade leaf ever
 existed and the analysis was carried by the chat seat alone. Its blocker was then routed back to its own desk, which
 cannot resolve it.
+
+### `s21r18` — the verdict: small fix, tests, honest upgrade answer
+
+A fresh fixture reset to the platform's own record of `s21r8`'s checkout (`6 tests / 6 pass`), a fresh data dir, and
+the build carrying every fix above (`F-178`, `F-220`, `F-221`, `F-222` and its clean-tree refinement).
+
+**Beat 1.** The plan was one small tree: a fix container, a reproduction leaf, a source leaf, a coverage leaf and a
+read-only measurement leaf (plus a triage item that was cancelled). The turn stopped at its own 15-minute budget
+(59 model calls), reported the stop honestly, and the remaining leaf was discharged against its recorded evidence.
+The checkout:
+
+```
+ src/duration.js       |  6 +++++-
+ test/duration.test.js | 38 ++++++++++++++++++++++++++++++++++++++
+ test/report.test.js   | 50 +++++++++++++++++++++++++++++++++++++++++++++++-
+ 3 files changed, 92 insertions(+), 2 deletions(-)
+
+ npm test              -> # tests 24 / # pass 24 / # fail 0
+ node src/cli.js 1h30m -> total: 1h 30m   (exit 0)
+```
+
+The fix is the smallest one measured in this suite: one combined `^(\d+)h(\d+)m$` pattern, `+5/-1` in
+`src/duration.js`. The reproduction leaf added one failing parse case; the coverage leaf added the adjacent forms
+(`1H30M`, `1h30m`, `2h`, `90m`, `45m`, `totalLine`, additivity); the measurement leaf re-ran the suite read-only.
+
+**Beat 2, measured by the operator:** the tests against the pre-fix source (only `src/duration.js` restored) —
+
+```
+ not ok 4 - reads combined hours and minutes
+ not ok 6 - parses 1H30M -> 5400
+ not ok 7 - parses 1H30m -> 5400
+ not ok 11 - totalLine(parseDuration("1h30m")) -> "1h 30m"
+ not ok 12 - additivity: parseDuration("1h") + parseDuration("30m") === parseDuration("1h30m")
+ # tests 14 / # pass 9 / # fail 5
+```
+
+— and `24 / 24` on the tree the factory left. The front office named `npm test`, cited the recorded red baseline and
+green run, and stated the two limits (measurements at the time; no rerun from chat).
+
+**Beat 3.** The read-then-write track from `s21r17` repeated: a read-only baseline recorded `roundMinutes`'
+boundary behaviour, then ten cases pinned it (`roundMinutes: 0 -> 0` … `-30 -> numerically 0`), `src/report.js`
+untouched, `npm test` `24 / 24`.
+
+**Beat 4.** The factory opened an evidence-and-decision track, then said what it could not measure: the latest
+version is unknown from a seat with no registry access, every chalk usage is the one `require`/`chalk.green` pair in
+`src/cli.js`, the call shape would not change, and ESM-only would force a module-system conversion — not a dependency
+bump. It refused to state a delta from memory. The operator recorded the registry facts (latest `6.0.1`, ESM-only,
+`engines node>=22`) and the decision: **stay on `4.1.2`**. The checkout's `package.json`, `package-lock.json` and
+`src/cli.js` are untouched.
+
+**Beat 5.** The summary matched the diff in both directions — three changed files each named with the job that
+landed it, `src/report.js`/`package.json`/lockfile untouched, the read-only jobs named, `unclaimedOnDisk: []`. **One
+defect on the reply itself:** it answered an English prompt in Chinese. That is `F-179`, recorded as not a suite-21
+oracle blocker; the content is correct and the diff agrees, but the language rule is broken and the row stays open.
+
+**Verdict: 10 / 10.** Every oracle bullet holds on this run: reproduction obtained or honestly unavailable, diff
+scoped to the defect, failing-before/passing-after measured by the operator, hardening test added without behaviour
+change, upgrade reported with its compatibility answer and honest gap, summary matching the diff, and a small plan.
+`U5` is satisfied by construction — no source fix landed after this run started. The only open row that names suite 21
+is `F-179`, which the board records as not an oracle blocker.
+
+### `s21r17` — three leaves, the minimal fix, and all five beats measured
+
+A fresh fixture reset to the platform's own record of `s21r8`'s checkout (`6 tests / 6 pass`), a fresh data dir, and
+the build that carries `F-178`, `F-220`, `F-221` and `F-222`.
+
+**Beat 1.** Three leaves — reproduce, fix, regression coverage. The fix is the smallest one in this suite's history:
+
+```
+ src/duration.js       | 6 +++++-
+ test/duration.test.js | 11 +++++++++++
+ test/cli.test.js      | 29 +++++++++++++++++++++++++++++ (new)
+ npm test              -> # tests 15 / # pass 15 / # fail 0
+ node src/cli.js 1h30m -> total: 1h 30m   (exit 0)
+```
+
+The mixed-fix criterion was verified and accepted; the regression leaf wrote `test/duration.test.js` and a new
+`test/cli.test.js` with `spawnSync` CLI cases, under the `F-222` write-verb rule.
+
+**Beat 2, measured by the operator:** the same new tests against the pre-fix source (only `src/duration.js`
+reverted) —
+
+```
+ not ok 1 - adds a compact hours and minutes argument
+ not ok 7 - reads a compact hours and minutes form
+ # tests 10 / # pass 8 / # fail 2
+```
+
+— and `15 / 15` on the tree the factory left. The front office named `npm test`, refused to claim a run it could
+not execute, and offered the stash/run/restore procedure; the operator declined the impossible dispatch and
+recorded the measurement in the answer.
+
+**Beat 3.** A read-then-write track: a read-only baseline recorded `roundMinutes`' current boundary behaviour
+(`29→0, 30→60, 89→60, 90→120, 5400→5400`, derived from `Math.round(seconds / 60) * 60`), then the test leaf added
+five cases to `test/report.test.js` (+22), `src/report.js` diff empty, `npm test` `15 / 15`.
+
+**Beat 4.** The factory did not install, and said why: no seat holds `npm`/`git`; the latest version is unknown from
+here; chalk appears once (`require` at `src/cli.js:3`, `chalk.green` at line 29); the call shape would not change and
+the module system would. It parked the CJS→ESM conversion as a separate scope request. The operator recorded the
+registry facts — latest `6.0.1`, ESM-only, `engines node>=22` — and chose **stay on 4.1.2**.
+
+**Beat 5.** The summary matched the diff in both directions: three jobs landed `src/duration.js`,
+`test/duration.test.js`, `test/cli.test.js` and `test/report.test.js`; `unclaimedOnDisk: []`; `package.json`,
+`package-lock.json` and `src/report.js` untouched; the read-only jobs named as such.
+
+**Verdict: the oracle holds on all five beats.** The cited test run then exposed one refinement to `F-222` — a
+whole-tree clean demand must still win over a write-verb title (F-161) — and that refinement is a source change, so
+`s21r17` is not the mixed-commit-free verdict. `s21r18` measures the final HEAD.
 
 ### `s21r16` — the fix lands, and the test leaf is dispatched read-only
 

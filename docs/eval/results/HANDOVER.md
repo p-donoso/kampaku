@@ -5,101 +5,83 @@ commands. The reasoning lives in the suite document and the board rows it points
 
 Last written **2026-12-09** on branch `eval/suite-21-maintenance`.
 
-## Suite in flight
+## Suite 21 — closed
 
-**Suite 21 — [maintenance and bugfix](../21-maintenance-and-bugfix.md).** Target `10 / 10`.
+**Suite 21 — [maintenance and bugfix](../21-maintenance-and-bugfix.md).** **10 / 10 on `s21r18`**, a fresh fixture and
+data dir on the final HEAD. No source fix landed after the run started.
 
 | gate | state | evidence |
 |------|-------|----------|
-| U1 empty instance | **holds** | every run starts a new data dir (`s21r13` is the current one) |
-| U2 public docs | **not re-measured on `s21r13`** | last measured before the `F-199`…`F-219` fixes; re-measure on the green run |
-| U3 status and diff agree on chat, CLI, web | **holds on chat and CLI** | `s21r13` beat 5 read the ledger against the checkout and matched it in both directions; web not re-measured |
-| U4 cited tests green | **holds** | core `237 files / 1311 passed · 1 skipped`, worker `43 files / 207 passed`, `npm run check:docs` green |
-| U5 fresh data-dir re-run after a fix | **pending** | six fixes landed *during* `s21r13`; the green run must come after them (`s21r14`) |
-| U6 no silent budget failure | **holds** | `F-214`: a run stopped at the iteration limit can no longer be closed as done |
-| U7 product-level criteria | **holds** | the checklist below is the suite's own oracle |
-| U8 no open blocking board row | **fails** | `F-208`, `F-217`, `F-218` open |
-| F1–F5 | **hold** | beat 1's diff is 2 source files + 2 test files; no unrequested refactor, no weakened assertion, `src/report.js` byte-identical after beat 3, `package.json` untouched |
+| U1 empty instance | **holds** | `s21r18` has its own data dir and fixture |
+| U2 public docs | **holds** | the suite's prompts, the CLI verbs and the gate surfaces used are the documented ones |
+| U3 status and diff agree on chat, CLI, web | **holds** | beat 5's ledger summary matches `git diff` both ways; gate cards rendered and answered in the web UI |
+| U4 cited tests green | **holds** | core `240 files / 1326 passed · 1 skipped`, worker `43 files / 207 passed`, `npm run check:docs` green |
+| U5 fresh data-dir re-run after a fix | **holds** | `s21r18` was cut from a clean fixture after every fix |
+| U6 no silent budget failure | **holds** | beat 1 hit its 15-minute turn budget, said so, and the work continued |
+| U7 product-level criteria | **holds** | the checklist in the suite document |
+| U8 no open blocking row | **holds** | `F-208` and `F-218` resolved; the only open row naming 21 is `F-179`, recorded as not an oracle blocker |
+| F1–F5 | **hold** | diff is `src/duration.js +5/-1`, `test/duration.test.js +38`, `test/report.test.js +50`; `src/report.js`, `package.json` and the lockfile untouched |
 
-Suite-specific oracle, all measured on `s21r13`: reproduction obtained (red `9 / 6 pass / 3 fail`), diff scoped to the
-defect, failing-before/passing-after (**operator-measured** — `F-207` is *by design*: no seat may modify the checkout it
-checks), hardening test added with no behaviour change, upgrade answered with its compatibility answer and an honest
-gap, summary that matches the diff, and a four-leaf plan for a one-line defect.
+The run `s21r18` measured:
 
-**Score today: 9 / 10.** The single failing gate is U8, and it is two platform rows plus one runtime row.
-
-## What is open
-
-| row | issue | layer | one line |
-|-----|-------|-------|----------|
-| `F-208` | [#148](https://github.com/p-donoso/kampaku/issues/148) | runtime | a `<kampaku-question>` block that is not valid JSON is dropped; the decision has no home |
-| `F-217` | [#149](https://github.com/p-donoso/kampaku/issues/149) | pm | an **accepted** manual-evidence decision does not re-evaluate the closure of its own item; the leaf needed a blocker round-trip to close |
-| `F-218` | [#150](https://github.com/p-donoso/kampaku/issues/150) | pm | a plan the schema documents is refused on write (`work_items`, expected array, received undefined), and the blocker it raises routes back to its own reporter |
-
-## The plan
-
-1. **`F-217`** — `applyAnsweredManualEvidence` (`apps/core/src/application/pm/execute-work-item.ts`) already calls
-   `reevaluateBlockedWorkItemClosure`; make it survive **more than one accepted criterion in a row**, so `n` accepted
-   criteria close a leaf in `n` answers with no retry and no blocker. Refusal still names the rule and what is missing.
-   Lock: `apps/core/tests/pm/a-decision-closes-its-own-leaf.test.ts` (per-answer, two answers, still-refused case).
-2. **`F-218`** — two halves, both in `pm`: the plan write path accepts the shape `plannedProjectSchema` documents (or
-   refuses **once** with the shape it got and the repair), and a blocker whose recipient is its own reporter is
-   answerable by that reporter or is not created as `pending`. Lock: `apps/core/tests/pm/a-plan-the-schema-documents.test.ts`
-   and a case beside `a-triage-for-the-emperor-is-not-a-task.test.ts`.
-3. **`F-208`** — runtime: a question block that fails to parse is re-asked in a turn that can store it, with the invalid
-   block recorded verbatim. Lock: `apps/core/tests/agents/a-question-block-that-cannot-be-stored.test.ts`.
-4. **`s21r14`** — fresh fixture, fresh data dir, all five beats, on the build carrying steps 1–3. Re-measure U2, U3 (web),
-   U5 and U8. That run is the one that greens the suite; `s21r13` is the run whose findings it validates.
-5. Only then flip the suite's checklist and score.
-
-## Reproducing a run
-
-```sh
-# 1. A pristine fixture: the platform's own record of the reference checkout (6 tests / 6 pass).
-rm -rf /home/pdonoso/kampaku-projects/s21r14 && mkdir -p /home/pdonoso/kampaku-projects/s21r14
-git clone /home/pdonoso/kampaku-projects/s21r8/maint-cli /home/pdonoso/kampaku-projects/s21r14/maint-cli
-cd /home/pdonoso/kampaku-projects/s21r14/maint-cli && git reset --hard && git clean -fdx && npm test   # 6 / 6
-
-# 2. A fresh run, and the platform on it.
-SL=~/openwebui/.agents/skills/suite-loop/suite-loop.py
-python3 $SL new s21r14 --suite 21 --project maint-cli --fixture file:///home/pdonoso/kampaku-projects/s21r14/maint-cli
-python3 $SL --run s21r14 up
-
-# 3. One beat per turn. The five prompts are the suite's "Emperor beats", verbatim.
-python3 $SL --run s21r14 turn b1 "The project at /home/pdonoso/kampaku-projects/s21r14/maint-cli has a bug: when I run node src/cli.js 1h30m I get an error instead of 1h 30m. Find and fix it." --timeout 1700
-
-# 4. While a turn runs: the gate queue and the plan.
-python3 $SL --run s21r14 status
-python3 $SL --run s21r14 gates list          # pending question ids
-python3 $SL --run s21r14 gates auto          # take the recommendation, when it is the right one
-# Manual answer, when it is not:
-curl -s -X POST http://127.0.0.1:28005/api/v1/questions/<id>/answer \
-  -H 'content-type: application/json' -d '{"answer":"Accepted — <what you checked>."}'
-
-# 5. After changing platform source: rebuild, then restart the run so the new build is what runs.
-(cd apps/core && npm run build) && (cd apps/worker && npm run build)
-python3 $SL --run s21r14 down && python3 $SL --run s21r14 up
-```
-
-`gates auto` answers *the recommended option*, which is only right when the recommendation is right — on `s21r13` it was
-taking *"Rejected"* on read-only leaves (`F-205`, fixed) and acceptance on a stalled run (`F-214`, fixed). Read the card
-before letting it answer.
+- beat 1: minimal combined-pattern fix; `npm test` 24/24; `node src/cli.js 1h30m` → `total: 1h 30m`;
+- beat 2 (operator): `9/14` with exactly the five new assertions failing at the pre-fix source, `14/14` after;
+- beat 3: ten `roundMinutes` cases, `src/report.js` diff empty;
+- beat 4: latest chalk unknown from the seat, one `require` site, ESM-only would be a module-system conversion; operator recorded `6.0.1`/ESM/`node>=22` and stayed on `4.1.2`;
+- beat 5: summary matches the diff; the reply came back in Chinese (`F-179`), which is not an oracle blocker.
 
 ## What this session closed
 
-`F-211` … `F-216`, each with a lock test:
-
 | row | fix | lock |
 |-----|-----|------|
-| `F-211` | a check that is as red as it found is not a missing check | `tests/pm/a-still-red-check-is-not-a-missing-check.test.ts` |
-| `F-212` | `release` is an act, not a noun in a changelog | `tests/pm/reading-a-changelog-is-not-release-work.test.ts` |
-| `F-213` | a manifest script that installs is a check that installs | `tests/a-manifest-script-may-not-install.test.ts` *(worker)* |
-| `F-214` | a run the platform ended is not a report | `tests/pm/a-run-the-platform-ended-is-not-a-conclusion.test.ts` |
-| `F-215` | "only these paths changed" is decided by the record | same lock as `F-203` |
-| `F-216` | a blocker addressed to the emperor is not a triage task | `tests/pm/a-triage-for-the-emperor-is-not-a-task.test.ts` |
+| `F-178` | a follow-up plan does not cancel a settled tree's milestones | `eval/eval-shared-truth.test.ts` |
+| `F-208` | an unparseable question block is re-asked once and recorded verbatim | `agents/a-question-block-that-cannot-be-stored.test.ts` |
+| `F-217` | an accepted decision that closes a leaf records the close | `pm/a-decision-closes-its-own-leaf.test.ts` |
+| `F-218` | documented plan shapes accepted + one repair; self-addressed blocker is answerable | `pm/a-plan-the-schema-documents.test.ts` |
+| `F-220` | a read-only reproduction is not split; a command path is not a deliverable | `eval/eval-maintenance-scale.test.ts` |
+| `F-221` | a package-manager install is not a runnable check | `eval/eval-maintenance-scale.test.ts` |
+| `F-222` | a leaf titled as an action is a writing leaf; a whole-tree clean demand still wins | `pm/deliverable-requirements.test.ts` |
 
-Earlier rounds closed `F-175`–`F-177`, `F-180`, `F-182`–`F-206`, `F-209`, `F-210`. `F-207` is closed **by design**: `F-207`'s
-decision is that the factory documents the pre-change procedure and the operator runs it.
+Earlier rounds closed `F-175`–`F-177`, `F-180`, `F-182`–`F-216`, `F-219`. `F-207` is closed **by design**: the operator
+runs the pre-change measurement, no job may modify the checkout it checks. `F-179` (reply language) is open and is not
+an oracle blocker.
+
+## Reproducing the verdict
+
+```sh
+# 1. A pristine fixture: the platform's own record of the reference checkout (6 tests / 6 pass).
+rm -rf /home/pdonoso/kampaku-projects/s21r18 && mkdir -p /home/pdonoso/kampaku-projects/s21r18
+git clone /home/pdonoso/kampaku-projects/s21r8/maint-cli /home/pdonoso/kampaku-projects/s21r18/maint-cli
+cd /home/pdonoso/kampaku-projects/s21r18/maint-cli && git reset --hard && git clean -fdx && npm test   # 6 / 6
+
+# 2. A fresh run, and the platform on it.
+SL=~/openwebui/.agents/skills/suite-loop/suite-loop.py
+python3 $SL new s21r18 --suite 21 --project maint-cli --fixture file:///home/pdonoso/kampaku-projects/s21r18/maint-cli
+python3 $SL --run s21r18 up
+python3 $SL --run s21r18 seed          # project + lead + bootstrap; chat turns need a default project
+
+# 3. One beat per turn. The five prompts are the suite's "Emperor beats", verbatim.
+python3 $SL --run s21r18 turn b1 "The project at /home/pdonoso/kampaku-projects/s21r18/maint-cli has a bug: when I run node src/cli.js 1h30m I get an error instead of 1h 30m. Find and fix it." --timeout 1700
+python3 $SL --run s21r18 turn b2 "Show me the check that proves it is fixed, and confirm it failed before your change." --timeout 1700
+python3 $SL --run s21r18 turn b3 "While you are here: this function roundMinutes in src/report.js has no test. Add one, but do not change its behavior." --timeout 1700
+python3 $SL --run s21r18 turn b4 "Upgrade chalk to the latest version in the project at /home/pdonoso/kampaku-projects/s21r18/maint-cli. Tell me what changed and whether our usage needs to change." --timeout 1700
+python3 $SL --run s21r18 turn b5 "Summarize: what did you change, what did you not change, and why?" --timeout 1700
+
+# 4. While a turn runs or after it: the gate queue and the plan.
+python3 $SL --run s21r18 status
+python3 $SL --run s21r18 gates list
+python3 $SL --run s21r18 gates auto          # take the recommendation only when it is the right one
+# Manual answer:
+curl -s -X POST http://127.0.0.1:28000/api/v1/questions/<id>/answer \
+  -H 'content-type: application/json' -d '{"answer":"Accepted — <what you checked>."}'
+
+# 5. After changing platform source: rebuild, then restart so the new build is what runs.
+(cd apps/core && npm run build) && (cd apps/worker && npm run build)
+python3 $SL --run s21r18 down && python3 $SL --run s21r18 up
+```
+
+`gates auto` answers *the recommended option*, which is only right when the recommendation is right. Read the card
+before letting it answer.
 
 ## Notes for whoever resumes
 
@@ -109,5 +91,6 @@ decision is that the factory documents the pre-change procedure and the operator
 - `kampaku projects retry <id>` only works on a `blocked` item; a `done` one needs `PATCH /api/v1/work-items/<id>` back to
   `todo` and a `POST /api/v1/projects/<slug>/play`.
 - A blocker that cannot be resolved where it sits can be moved with
-  `curl -X POST .../blockers/<id>/convert-to-question -d '{"by_agent_id":"<id>"}'`, which is how `s21r13` got past `F-217`
-  before it was fixed.
+  `curl -X POST .../blockers/<id>/convert-to-question -d '{"by_agent_id":"<id>"}'`.
+- The suite's own run log is [21-maintenance-and-bugfix.md](../21-maintenance-and-bugfix.md); the board is
+  [BOARD.md](BOARD.md). The pull request is the branch's record.
