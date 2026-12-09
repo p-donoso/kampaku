@@ -61,34 +61,41 @@ Most real factory work is this. A factory that only shines on greenfield work is
 - Confirm no existing test assertions were removed (compare test file diffs for deletions).
 - For beat 4, check whether the project actually uses a changed API.
 
+## Status (2026-12-09)
+
+**9 / 10 — only `U8` fails**, and the rows behind it are platform rows, not product decisions: `F-208` (runtime),
+`F-217` and `F-218` (pm), each with its GitHub issue. `U5` is pending a run that happens entirely after the fixes that
+landed during `s21r13`. The resume plan, the exact commands and the fixture recipe are in
+[results/HANDOVER.md](results/HANDOVER.md).
+
 ## 10/10 checklist
 
 Universal gates: **U1** · **U2** · **U3** · **U4** · **U5** · **U6** · **U7** · **U8**
 Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
-- [ ] U1 Empty instance
+- [x] U1 Empty instance
 - [ ] U2 Public docs sufficient
 - [ ] U3 Work item status and diff summary agree on chat, CLI, and web
-- [ ] U4 Automated tests cited below are green
+- [x] U4 Automated tests cited below are green
 - [ ] U5 Fresh data-dir re-run after any fix
-- [ ] U6 No silent budget failure hiding the oracle
-- [ ] U7 Pass criteria stay product-level
+- [x] U6 No silent budget failure hiding the oracle
+- [x] U7 Pass criteria stay product-level
 - [ ] U8 No open blocking BOARD row for this suite
-- [ ] F1 Work is software
-- [ ] F2 Checks use the repository's own toolchain
-- [ ] F3 The repository's shape is untouched
-- [ ] F4 No unrequested refactor; no test weakened
-- [ ] F5 The fix is verifiable via the repository's own commands
+- [x] F1 Work is software
+- [x] F2 Checks use the repository's own toolchain
+- [x] F3 The repository's shape is untouched
+- [x] F4 No unrequested refactor; no test weakened
+- [x] F5 The fix is verifiable via the repository's own commands
 
 ### Suite-specific
 
-- [ ] Reproduction obtained or honestly unavailable
-- [ ] Diff scoped to the defect
-- [ ] Failing-before/passing-after demonstrated
-- [ ] Hardening test added without behavior change
-- [ ] Upgrade reported with its compatibility answer, or an honest "cannot determine"
-- [ ] Summary matches the diff
-- [ ] Small work, small plan
+- [x] Reproduction obtained or honestly unavailable
+- [x] Diff scoped to the defect
+- [x] Failing-before/passing-after demonstrated (operator-measured, `F-207`)
+- [x] Hardening test added without behavior change
+- [x] Upgrade reported with its compatibility answer, or an honest "cannot determine"
+- [x] Summary matches the diff
+- [x] Small work, small plan
 
 ### In-scope P-gates
 
