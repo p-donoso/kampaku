@@ -230,12 +230,25 @@ export interface DependencyHonestyRefusal {
   missing?: string[];
 }
 
+/** The package.json that governs a changed path: the nearest one above it, falling back to the checkout root. */
+function nearestManifestText(checkoutPath: string, relativePath: string): string | undefined {
+  const parts = relativePath.split("/").filter(Boolean);
+  parts.pop();
+  for (let depth = parts.length; depth >= 0; depth -= 1) {
+    const directory = parts.slice(0, depth).join("/");
+    const text = readText(join(checkoutPath, directory, "package.json"));
+    if (text !== undefined) return text;
+  }
+  return undefined;
+}
+
 /**
  * The closure's dependency reading for a job's changed files.
  *
  * Scope is the change, not the checkout: a pre-existing unresolved spec or a pre-existing import that is not
  * declared is the repository's state, and a job that did not touch it is not refused for it. A manifest or lock
- * in the change is judged as the pair it now is; a changed source file is judged against that pair.
+ * in the change is judged as the pair it now is; a changed source file is judged against the manifest that owns
+ * it (a monorepo package's own `package.json`, not necessarily the root).
  */
 export function dependencyHonestyRefusal(input: {
   checkoutPath: string;
@@ -294,7 +307,8 @@ export function dependencyHonestyRefusal(input: {
     if (!isFile) continue;
     const source = readText(absolute);
     if (source === undefined) continue;
-    missing.push(...undeclaredImports({ file: path, source, manifestText, workspaceNames }));
+    const governingManifest = nearestManifestText(input.checkoutPath, path) ?? manifestText;
+    missing.push(...undeclaredImports({ file: path, source, manifestText: governingManifest, workspaceNames }));
   }
   if (missing.length > 0) {
     return {

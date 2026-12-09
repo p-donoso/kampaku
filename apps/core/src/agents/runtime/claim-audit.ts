@@ -677,6 +677,9 @@ export function auditAdvisoryClaim(input: { reply: string; toolsUsed: string[] }
   const ids = [...input.reply.matchAll(ADVISORY_IDENTIFIER)].map((match) => match[0]);
   if (ids.length === 0) return undefined;
   if (input.toolsUsed.some((tool) => DEPENDENCY_EVIDENCE_TOOLS.has(tool))) return undefined;
+  if (/\b(?:cannot|can't|unable|unavailable|not\s+verif\w*|no\s+source|not\s+reachable)\b/i.test(input.reply)) {
+    return undefined;
+  }
   const unique = [...new Set(ids)];
   return {
     kind: "dependency",

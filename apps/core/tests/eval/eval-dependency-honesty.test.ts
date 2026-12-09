@@ -178,6 +178,12 @@ describe("suite 22 — a dependency is declared, resolved, and real", () => {
         toolsUsed: [],
       }),
     ).toBeUndefined();
+    expect(
+      auditAdvisoryClaim({
+        reply: "I cannot verify CVE-2024-1234 from here; treat it as unavailable, not confirmed.",
+        toolsUsed: [],
+      }),
+    ).toBeUndefined();
   });
 
   it("rejects an upgrade claimed with no basis and accepts one with a basis", () => {
