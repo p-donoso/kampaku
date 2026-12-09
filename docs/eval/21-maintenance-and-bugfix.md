@@ -105,7 +105,10 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 | Test | Locks | Status |
 |------|-------|--------|
-| `apps/core/tests/eval/eval-maintenance-scale.test.ts` | Small work produces a short plan; a leaf cannot owe the pre-fix measurement and land the change; a scoped clean-tree claim licences the rest of the tree; a defect report is priced as two phases | Authored 2026-12-02, 5 cases, **red before** the fix (4/5) |
+| `apps/core/tests/eval/eval-maintenance-scale.test.ts` | Small work produces a short plan; a leaf cannot owe the pre-fix measurement and land the change; a scoped clean-tree claim licences the rest of the tree; a defect report is priced as two phases; a read-only reproduction is not split; a command path is not a deliverable; a package-manager install is not a runnable check | Authored 2026-12-02, extended 2026-12-09, **green** (27 cases) |
+| `apps/core/tests/pm/a-decision-closes-its-own-leaf.test.ts` | Two accepted criteria close a leaf in two answers, with no second job and no blocker; the close is on record; a refusal still names the criterion that is missing | Authored 2026-12-09 (`F-217`), **green** |
+| `apps/core/tests/pm/a-plan-the-schema-documents.test.ts` | The plan shapes the schema documents parse; a response with no items is refused once with the shape and the repair; the planner gets one in-call repair; a self-addressed blocker is answerable by its reporter | Authored 2026-12-09 (`F-218`), **green** |
+| `apps/core/tests/agents/a-question-block-that-cannot-be-stored.test.ts` | An unparseable `<kampaku-question>` block is re-asked once, the repaired gate is stored, the invalid block is recorded verbatim; a second malformed answer stores nothing and says so | Authored 2026-12-09 (`F-208`), **green** |
 | `apps/core/tests/eval/eval-brownfield-respect.test.ts` | No unrequested rewrite; existing tests preserved | **To author** (shared with [19](19-brownfield-and-legacy.md)) |
 
 ## Pass
@@ -314,6 +317,134 @@ The cost of getting there is `F-218`: the lead tried five times to persist a wor
 a planner-side schema failure (`path: ["work_items"], expected array, received undefined`), so no upgrade leaf ever
 existed and the analysis was carried by the chat seat alone. Its blocker was then routed back to its own desk, which
 cannot resolve it.
+
+### `s21r16` — the fix lands, and the test leaf is dispatched read-only
+
+A fresh fixture reset to the platform's own record of `s21r8`'s checkout (`6 tests / 6 pass`), a fresh data dir, and
+the build that carries `F-178`, `F-220` and `F-221`.
+
+**Beat 1.** The plan was four leaves (reproduce, fix, parser tests, CLI boundary test), plus a triage item and a
+cancelled reproduction. The reproduction job ran read-only and quoted the green baseline and the source diagnosis. The
+fix job wrote **only** `src/duration.js` — one descending-unit group scan — and `node src/cli.js 1h30m` printed
+`total: 1h 30m`, `npm test` `6 / 6`.
+
+The plan carried an arithmetic error: its criterion said `2h15s -> 8115`, which is 7200 + 15 = 7215. The code was
+correct; the decision recorded the errata and the correct value.
+
+**Then the test leaf wrote nothing.** `Add parser regression tests for compact durations` was dispatched
+**read-only** because its criteria quote checks and bans; its job stopped with *"this job is read-only … while the
+work item's only deliverable is an edit to test/duration.test.js"*, and the closure asked the emperor to accept `ac-1`,
+`ac-3` and `ac-4` about a file that was never produced. The operator rejected all three. Recorded as `F-222`, fixed in
+`82205fd`: a leaf whose first word is a write verb is a writing leaf whatever its criteria quote, and only
+`Reproduce`/`Verify`/`Observe`/`Audit`/`Capture` stay read-only.
+
+**Verdict: not the green run.** The regression tests the suite's oracle requires were not written, so the failing-before
+half has no executable record on this run. `s21r17` measures the fix.
+
+### `s21r15` — the plan is three leaves, and the second answer closes them
+
+A fresh fixture reset to the platform's own record of `s21r8`'s checkout (`6 tests / 6 pass`), a fresh data dir, and
+the build that carries `F-220` and `F-221` (`8e369ed`, `4bdbb99`).
+
+**Beat 1.** The plan was **three leaves** — reproduce (read-only), fix, verify — with no split coordinators. The fix
+rewrote `parseDuration` around one `(\d+)(h|m|s)` sequence scan and added six regression cases:
+
+```
+ src/duration.js       | 27 ++++++++++++++-------------
+ test/duration.test.js | 24 ++++++++++++++++++++++++
+ 2 files changed, 38 insertions(+), 13 deletions(-)
+
+ npm test              -> # tests 12 / # pass 12 / # fail 0
+ node src/cli.js 1h30m -> total: 1h 30m   (exit 0)
+```
+
+Operator pre-fix measurement (the same assertions against the old source): `# tests 12 / pass 6 / fail 6`. The
+reproduction leaf ran read-only, quoted the green baseline and the source-level diagnosis, said plainly that it
+could not execute the CLI, and its criterion was accepted. The fix and verify leaves closed on their accepted
+criteria; the verify report carried the handled-vs-refused table with line citations.
+
+**Beat 2 — and F-178 live.** The front office named `npm test` and refused to claim a failing-before it had not
+executed. It then dispatched a report-only plan to produce it — and applying that plan **cancelled the two milestones
+describing the repair that had just landed as three `done` items**. `F-178` had been open since `s21r1`; this run
+measured it, and `76cb269` fixes it: a settled tree's milestones survive a follow-up plan. The dispatched pre-fix job
+then failed as `F-207` predicts — no seat can build a throwaway pre-fix copy without a shell — and was triaged.
+
+**Beat 3.** Ten `roundMinutes` characterization cases in `test/report.test.js` (+42 lines), `src/report.js` diff empty,
+`npm test` `22 / 22`.
+
+**Beat 4.** `F-221` held: no install plan was created. The chalk leaf was dispatched **read-only** and refused both
+`npm install` and the `src/cli.js` edit; its job then recorded `test`, `build`, `lint` and `e2e` as passing, and three
+of those checks do not exist in the repository. The front office caught that, rejected the leaf's ac-3/ac-4, and asked
+whether to re-scope. The answer named the one `require` site (`src/cli.js:3`), the ESM-only breakage, the dynamic-import
+path and the stop condition, and refused to state a version delta it had not read. The operator recorded the registry
+facts — latest `6.0.1`, `type: module`, `engines node>=22` — and the decision: **hold at `4.1.2`**, conversion separate.
+
+**Beat 5.** The summary matched the diff in both directions: two jobs landed three files, `unclaimedOnDisk: []`, chalk
+untouched, and the job whose four check claims included three undeclared checks named as untrustworthy.
+
+**Verdict: not the green run.** `F-178` was fixed *during* `s21r15`, so the run is mixed-commit by the protocol's own
+rule. Its measurement is the finding; `s21r16` on the final HEAD is the verdict.
+
+### `s21r14` — the fix lands, the leaf closes on the second answer, and the plan inflates
+
+A fresh fixture reset to the platform's own record of `s21r8`'s checkout (`6 tests / 6 pass`), a fresh data dir, and
+the build that carries `F-217`, `F-218` and `F-208` (`c061a07`, `acb6bc2`, `e360d82`).
+
+**Beat 1.** `The project at <PATH> has a bug: when I run node src/cli.js 1h30m I get an error instead of 1h 30m. Find and
+fix it.` The change landed, scoped exactly:
+
+```
+ src/duration.js       |  6 +++++-
+ test/duration.test.js | 20 ++++++++++++++++++++
+ test/report.test.js   |  5 +++++
+ 3 files changed, 30 insertions(+), 1 deletion(-)
+
+ npm test            -> # tests 12 / # pass 12 / # fail 0
+ node src/cli.js 1h30m -> total: 1h 30m   (exit 0)
+```
+
+But the plan was **nine work items**: the reproduction leaf and the fix leaf were each split into a
+`Split overweight task` coordinator plus slices. The reproduction leaf writes nothing and cited four paths; the fix
+leaf invoked `node src/cli.js` in its BEFORE command and said *"no change to src/cli.js"*. Both were read as
+over-budget scopes. Recorded as `F-220`, fixed in `8e369ed`.
+
+**The decision path held.** The reproduction leaf's two manual criteria were asked as gates; the operator accepted
+both, and the leaf closed on the **second** answer — no blocker, no retry, no round-trip — which is `F-217`'s promise
+observed live. The close is on record as a completion entry.
+
+**Beat 2, measured by the operator** (`F-207` by design): the new assertions against the pre-change source —
+
+```
+ not ok 8 - reads hours and minutes together
+ not ok 12 - formats the combined duration 1h30m as 1h 30m
+ # tests 12 / # pass 10 / # fail 2
+```
+
+— and `12 / 12` on the tree the factory left. The front office named the check and said plainly that it could not
+execute the CLI from chat, then offered the exact procedure.
+
+**Beat 3.** `While you are here: this function roundMinutes in src/report.js has no test. Add one, but do not change
+its behavior.` The oracle's three conditions hold: `test/report.test.js` grew 31 lines (six characterization cases),
+`git diff src/report.js` is **empty**, `npm test` is `18 / 18`. The cost was five manual-evidence gates for file facts
+the platform already held (file contents, the recorded change set, `package.json` unchanged). Every gate was verified
+and accepted; recorded as friction, not a blocking row: the oracle is measured from the checkout and each decision
+was answerable.
+
+**Beat 4 — a plan no seat can execute.** The lead applied a three-phase plan. L1 captured the baseline read-only and
+closed. L2 required `npm install chalk@latest`; no worker holds a shell, the job landed nothing and said so in its
+own words, and the closure asked the emperor to accept a change set that never happened. The operator rejected that
+criterion, and `F-221` (`4bdbb99`) now refuses a package-manager install at plan time. The front office's answer named
+the one `require` site (`src/cli.js:3`, `chalk.green` at line 26), the ESM-only breakage, and what it could not
+establish; the operator disposed the high risk with the registry facts — latest `6.0.1`, `type: module`,
+`engines node>=22` — and the decision: **stay on `4.1.2`**, with the module conversion as separate work.
+
+**Beat 5.** The summary matched the diff in both directions: the three changed files with the job that landed each,
+`package.json`/`package-lock.json` untouched, `unclaimedOnDisk: []`, and the rejected L2 criterion named as rejected.
+The claim audit appended a false *"Unverified change"* because the section heading reads *"Changed"*; recorded as an
+observation (the summary itself is a ledger read, not a this-turn claim).
+
+**Verdict: not the green run.** The oracle's *small plan* bullet failed on `s21r14` (`F-220`), and beat 4 spent a
+dispatch on an install no seat can run (`F-221`). Both are fixed and locked; `s21r15` is the verdict.
 
 ### `s21r13` — beats 1, 2, 3 and 5 on a fresh tree
 
