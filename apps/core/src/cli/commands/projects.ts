@@ -41,6 +41,14 @@ export function printProjectOverview(overview: ProjectOverview & {
       console.log(`  ${repo.url}${repo.role ? dim(` (${repo.role})`) : ""}`);
     }
   }
+  // The toolchain the checkout declares, read from the project rather than re-derived here (BOARD F-136).
+  if (project.toolchain?.checks.length) {
+    console.log("");
+    console.log(cyan("Toolchain"));
+    for (const check of project.toolchain.checks) {
+      console.log(`  ${check.name}: ${check.command}${check.evidence ? dim(`  (${check.evidence})`) : ""}`);
+    }
+  }
   // **Where the change has and has not landed**, per repository, in the product's own words.
   //
   // Suite 20's fourth prompt asks *"Is this change complete? Which repository is stale?"*, and this command

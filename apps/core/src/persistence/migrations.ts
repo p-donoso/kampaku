@@ -401,6 +401,7 @@ export function runIncrementalMigrations(sqlite: Database.Database): void {
   addColumnIfMissing(sqlite, "projects", "wiki_sync_required", "INTEGER NOT NULL DEFAULT 0");
   addColumnIfMissing(sqlite, "projects", "wiki_sync_page_slug", "TEXT");
   addColumnIfMissing(sqlite, "projects", "wiki_sync_phase_pages_json", "TEXT");
+  addColumnIfMissing(sqlite, "projects", "toolchain_json", "TEXT");
 
   // `shipped` or `planned` on a knowledge page. The column exists so "this feature is not built" is a
   // fact a surface renders rather than a sentence a model is trusted to add: measured 2026-10-20 on suite
@@ -623,7 +624,6 @@ export function runIncrementalMigrations(sqlite: Database.Database): void {
   const projectsWithoutSlug = sqlite
     .prepare("SELECT id, name FROM projects WHERE slug IS NULL")
     .all() as Array<{ id: string; name: string }>;
-
   for (const row of projectsWithoutSlug) {
     const slug = row.name
       .toLowerCase()
