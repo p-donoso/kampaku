@@ -11,7 +11,7 @@ closes when its **Definition of done** is fully ticked. Nothing else belongs in 
 | Not a deliverable | Where it goes |
 |-------------------|---------------|
 | A policy (what the factory must always do) | The product documentation it governs: the [statute](../product/software-factory.md), [execution assurance](../architecture/execution-assurance.md), the [security model](../security/security-model.md) |
-| Active priority or sequence | The [Kampaku Roadmap Project](https://github.com/users/p-donoso/projects/2) |
+| Active priority or sequence | The private Kampaku Roadmap Project (not publicly accessible) |
 | A measurement result | The [eval board](../eval/results/BOARD.md) |
 
 The reason is not tidiness. A document that cannot close has no finish line, so nothing can tell a

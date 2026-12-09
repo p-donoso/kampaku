@@ -1,5 +1,5 @@
 site_name: Kampaku
-site_description: Documentation for Kampaku, a personal software factory.
+site_description: "The Kampaku engineering handbook: product contract, architecture, and evaluation."
 site_url: https://p-donoso.github.io/kampaku/
 repo_url: https://github.com/p-donoso/kampaku
 repo_name: p-donoso/kampaku
@@ -7,6 +7,15 @@ edit_uri: edit/develop/docs/
 
 docs_dir: docs
 site_dir: site
+
+# The handbook publishes the contract and the evidence. The evaluation lab's working record (raw run
+# archives, prompt fixtures, and clean-session state) stays in the repository; the hook rewrites links
+# to these paths to GitHub. Keep this list in sync with the site's scope in docs/about.md.
+exclude_docs: |
+  /eval/archive/
+  /eval/prompts/
+  /eval/NEXT-SESSION.md
+  /eval/results/HANDOVER.md
 
 theme:
   name: material

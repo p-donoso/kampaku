@@ -111,7 +111,7 @@ is judged in suite [09](09-shared-truth.md).
 | Artifact | Lives in | Purpose |
 |----------|----------|---------|
 | Suite protocol | `docs/eval/NN-*.md` | Stable prompts, oracle, checklist, tests, and concise latest status |
-| Historical suite record | [`archive/`](archive/README.md) | Dated snapshots of manual runs, superseded verdicts, and detailed evidence |
+| Historical suite record | [`archive/`](archive/README.md) (repository only) | Dated snapshots of manual runs, superseded verdicts, and detailed evidence |
 | CI run output | GitHub Actions run page and artifacts | Routine automated output; JUnit artifacts expire after the configured retention period |
 | Board row | [`results/BOARD.md`](results/BOARD.md) | Blocking product gaps in product language |
 | Board row's issue | GitHub issues, `bug` + `eval-finding` | The same row as the tracker holds it: filed when the row is opened, closed against a commit and a lock, commented when only half of it moves |

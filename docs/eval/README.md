@@ -14,7 +14,7 @@ independent re-execution?**
 | Kind | What it is | Where |
 |------|-----------|-------|
 | **Suite** | A fixed protocol with a numbered oracle, gates, and a score. Comparable across runs. | `00-protocol.md` … `25-factory-arc.md` |
-| **Capability probe** | An open-ended run against a genuinely hard product goal, recorded as a turn log and a gap/fix ledger. Answers *what can it not do yet*. | [capability-probe-protocol.md](capability-probe-protocol.md), active record kept by the operator; curated record in [archive/](archive/README.md) |
+| **Capability probe** | An open-ended run against a genuinely hard product goal, recorded as a turn log and a gap/fix ledger. Answers *what can it not do yet*. | [capability-probe-protocol.md](capability-probe-protocol.md), active record kept by the operator; curated record in [archive/](archive/README.md) (repository only) |
 
 Suites prove the factory meets a stated bar. Probes find where the bar is missing. A probe finding
 that blocks a suite's oracle becomes a BOARD row; a probe finding that generalizes becomes a suite.

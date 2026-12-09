@@ -1,17 +1,17 @@
 # Software-factory roadmap
 
 This directory contains the roadmap's stable deliverable specifications: product direction, context,
-scope, rationale, and acceptance criteria. **Active delivery tracking lives in the private
-[Kampaku Roadmap Project](https://github.com/users/p-donoso/projects/2).**
+scope, rationale, and acceptance criteria. **Active delivery tracking lives in the private Kampaku
+Roadmap Project, which is not publicly accessible.**
 
 ## Sources of truth
 
 | Information | Source |
 |-------------|--------|
-| Active status, readiness, priority, owner area, dependencies, and schedule | [Kampaku Roadmap Project](https://github.com/users/p-donoso/projects/2) |
+| Active status, readiness, priority, owner area, dependencies, and schedule | The private Kampaku Roadmap Project (not publicly accessible) |
 | Product rationale, scope, design, and definition of done | The linked deliverable specification in this directory |
 | Evaluation results and product gaps | [Suite protocols](../eval/README.md) and the [evaluation board](../eval/results/BOARD.md) |
-| Evaluation handoff | [`docs/eval/NEXT-SESSION.md`](../eval/NEXT-SESSION.md) |
+| Evaluation handoff | [`docs/eval/NEXT-SESSION.md`](../eval/NEXT-SESSION.md) (repository only) |
 
 Do not mirror project status or ordering in this README or in deliverable metadata. Keep technical
 acceptance criteria in the specification; track their active delivery state in the Project.
@@ -37,7 +37,7 @@ issues, and commits may cite them.
 |----|--------------|--------------|
 | `01` | Product philosophy | The nine principles in the [statute](../product/software-factory.md) § Permanent principles |
 | `02` | Factory flow | The line and gates in the [statute](../product/software-factory.md) |
-| `05` | Adoption sequence | Active delivery order is tracked in the [Kampaku Roadmap Project](https://github.com/users/p-donoso/projects/2) |
+| `05` | Adoption sequence | Active delivery order is tracked in the private Kampaku Roadmap Project (not publicly accessible) |
 
 ## Deliverable specifications
 
