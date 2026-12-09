@@ -250,7 +250,7 @@ export async function executeCodingTool(
       // request; a job's report belongs to its record, not to the repository it was asked to repair.
       await assertReportPathDeclared(root, relativePath, declaredPaths);
       await assertDependencyEditIsAnUpgrade(root, relativePath, content);
-      assertCheckDoesNotMutateTheCheckout(relativePath, content);
+      assertCheckDoesNotMutateTheCheckout(relativePath, content, await readIfPresent(path));
       await mkdir(dirname(path), { recursive: true });
       await writeFile(path, content, "utf8");
       return JSON.stringify({ ok: true, path: relativePath });
@@ -272,7 +272,7 @@ export async function executeCodingTool(
         throw new Error("old_text is not unique; include more context");
       }
       await assertDependencyEditIsAnUpgrade(root, relativePath, source.replace(oldText, newText));
-      assertCheckDoesNotMutateTheCheckout(relativePath, source.replace(oldText, newText));
+      assertCheckDoesNotMutateTheCheckout(relativePath, source.replace(oldText, newText), source);
       await writeFile(path, source.replace(oldText, newText), "utf8");
       return JSON.stringify({ ok: true, path: relativePath });
     }
@@ -582,6 +582,65 @@ async function assertDependencyEditIsAnUpgrade(root: string, relativePath: strin
 }
 
 /**
+ * **A script the checkout can run is the same object whether it lives in `test/` or in `scripts`.**
+ *
+ * The rule above refuses a *check file* that installs, resolves from a registry or rewrites the manifest. A manifest is
+ * a place to put the same act one step out of reach: the script `"chalk:upgrade": "npm install --save-exact chalk@4"`
+ * is a package-manager mutation the checkout will run on request, and every gate above it sees only "a script was
+ * declared". Measured 2026-12-09 on suite 21's `s21r12`, beat 4, where the upgrade leaf — asked for a version delta and
+ * an answer about API compatibility — added exactly that script to `package.json`, left `dependencies.chalk` at the
+ * version it already had, ran the suite, and reported success (BOARD F-213).
+ *
+ * Narrow on purpose, in both directions:
+ *
+ * - only a **manifest** is read this way (`package.json`, and the `scripts` table it declares);
+ * - only a script whose **body** runs a package-manager mutation is refused, and only when the script is **new**.
+ *   A repository may ship `"postinstall": "npm ci"` and a job replacing that line has not invented anything; a job
+ *   *adding* one to a manifest nobody asked it to touch is the act this refuses.
+ */
+/** The file's text when it is already there, and `undefined` when this write is creating it. */
+async function readIfPresent(path: string): Promise<string | undefined> {
+  try {
+    return await readFile(path, "utf8");
+  } catch {
+    return undefined;
+  }
+}
+
+function isManifestPath(normalized: string): boolean {
+  return /(^|\/)package\.json$/.test(normalized);
+}
+
+function manifestScripts(content: string): Record<string, string> {
+  try {
+    const parsed = JSON.parse(content) as { scripts?: unknown };
+    const scripts = parsed.scripts;
+    if (!scripts || typeof scripts !== "object" || Array.isArray(scripts)) return {};
+    return Object.fromEntries(
+      Object.entries(scripts as Record<string, unknown>)
+        .filter((entry): entry is [string, string] => typeof entry[1] === "string"),
+    );
+  } catch {
+    return {};
+  }
+}
+
+function assertManifestScriptsDoNotInstall(normalized: string, content: string, previous: string): void {
+  const before = manifestScripts(previous);
+  const added = Object.entries(manifestScripts(content)).filter(
+    ([name, body]) => PACKAGE_MANAGER_MUTATION.test(body) && before[name] !== body && !/^(pre|post)?install$/.test(name),
+  );
+  if (added.length === 0) return;
+  const [name, body] = added[0]!;
+  throw policyRefusal(
+    `This job may not add \`${name}\` to ${normalized} with the body \`${body}\`: a script the checkout can run ` +
+      `that resolves, installs or publishes a version is the same act as a check that installs, one step out of ` +
+      `reach, and it reports nothing about the commit it runs on. Make the change in the manifest's dependency entry ` +
+      `and its lock, prove it with the repository's declared checks, and report the version delta in your summary.`,
+  );
+}
+
+/**
  * **A check does not install from a registry, and it does not rewrite the manifest it is checking.**
  *
  * Measured 2026-12-08 on suite 21's `s21r8`, beat 4. Asked to upgrade chalk, a job answered by writing
@@ -605,8 +664,26 @@ const CHECK_FILE_NAME = /\.(?:test|spec)\.[cm]?[jt]sx?$/i;
 const PACKAGE_MANAGER_MUTATION =
   /\b(?:npm|pnpm|yarn|bun|npx)\b[\s\S]{0,40}?\b(?:install|i|add|update|upgrade|dedupe|publish|uninstall|remove|link|view|info|show|pack|ci)\b/;
 
-export function assertCheckDoesNotMutateTheCheckout(relativePath: string, content: string): void {
+export function assertCheckDoesNotMutateTheCheckout(
+  relativePath: string,
+  content: string,
+  /**
+   * What the file said **before** this write, when it already existed.
+   *
+   * A manifest is judged against it: a script the repository already declared is the repository's business, and one
+   * this job is adding is the job's act. Without the before, every manifest write would be read as a manifest being
+   * invented, and a repository that legitimately ships `"ci": "npm ci"` would be unwritable.
+   */
+  previousContent?: string,
+): void {
   const normalized = relativePath.replace(/^\.\//, "").trim();
+  if (isManifestPath(normalized)) {
+    // Only a manifest that **already existed** can have a script added to it. A new manifest's scripts are the
+    // repository's first, and the platform's own instruction for a repository with no manifest is to use
+    // `install_dependencies` afterwards, not to script an install.
+    if (previousContent !== undefined) assertManifestScriptsDoNotInstall(normalized, content, previousContent);
+    return;
+  }
   if (!CHECK_FILE_PATH.test(normalized) && !CHECK_FILE_NAME.test(normalized)) return;
   const match = content.match(PACKAGE_MANAGER_MUTATION);
   if (!match) return;
