@@ -297,6 +297,13 @@ describe("deliverable inspection capabilities", () => {
       expect(() => inspectAudio(Buffer.from("RIFFxxxxWAVE"))).toThrow();
     });
 
+    it("rejects a header-only WAV instead of reporting it as valid audio", () => {
+      // The s15 sabotage: 44 bytes, a valid RIFF/WAVE header and a zero-length data chunk.
+      const headerOnly = buildWav(0);
+      expect(headerOnly.length).toBe(44);
+      expect(() => inspectAudio(headerOnly)).toThrow(/no audio samples|audio deliverable/i);
+    });
+
     it("reports MP4 duration and dimensions", () => {
       const inspection = inspectVideo(buildMp4(2_000, 1_000));
       expect(inspection.format).toBe("mp4");
