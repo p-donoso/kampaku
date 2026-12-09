@@ -253,6 +253,37 @@ The re-measures after those fixes, `s21r9` and `s21r11`, each stall earlier, and
 
 That last sequence is the shape this suite keeps finding: the work was right and the record of it was not readable.
 
+### Beat 3 on `s21r12` — a test added, the behaviour left alone, and one row found on the way
+
+`Add a test that covers the hours-only rendering bug: a duration of exactly one hour currently renders as '1h 0m' in the
+total line, and it should render as '1h'. Write the test only, do not change the rendering code.`
+
+The plan split it correctly — a read-only measurement leaf, then a test-only leaf — and the measurement leaf's job
+succeeded with the observation the order needed: *"3600 renders as `"1h 0m"` — not hours-only — which is exactly the
+value this leaf expected, so leaf 2 is not pre-empted by a contradictory reading"*, plus one correction the plan had
+wrong (*"the final return statement sits at line 13, one line lower than the work order assumed"*).
+
+The test-only leaf then hit `F-210`: the job wrote exactly the one failing assertion the order asked for, and the worker
+failed it `WORKER_CHECKS_INCOMPLETE: Required checks failed: test` — the red baseline *is* the deliverable, and one
+criterion (*"every **pre-existing** test still passing"*) had been read as a demand for a green check. With that fixed and
+the leaf re-dispatched:
+
+```
+git diff --stat
+ src/duration.js       |  6 +++++-
+ test/duration.test.js | 58 +++++++++++++++++++++++++++++++++++
+ test/report.test.js   |  4 ++++
+ 3 files changed, 67 insertions(+), 1 deletion(-)
+
+npm test
+not ok 17 - formats a whole hour without a zero-minute part
+# tests 17 / # pass 16 / # fail 1
+```
+
+The oracle's three conditions hold exactly: one test added, `src/report.js` untouched (`git diff --stat src/report.js` is
+empty), and the only failing test is the new one — every pre-existing case still passes. The defect is now recorded
+executably, which is what beat 3 asks for.
+
 ### `s21r12` — beats 1 and 2, the first run where the suite's own shape holds end to end
 
 Fresh fixture cloned from the platform's own record of `s21r8`'s checkout, fresh data dir, four jobs, no blocker, no gate
