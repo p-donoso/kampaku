@@ -8,6 +8,8 @@ export interface ConversationSummary {
   agentSlug: string;
   projectId: string | null;
   title: string | null;
+  /** The turn currently running, if the conversation has one (BOARD F-013). */
+  activeTurn?: { agentSlug: string; startedAt: string; message: string };
   createdAt: string;
   updatedAt: string;
 }
@@ -38,6 +40,14 @@ export function formatConversation(conversation: ConversationSummary, messages?:
     `  ${title}`,
   ];
   if (messages !== undefined) lines.push(`  ${dim(`${messages} message(s)`)}`);
+  if (conversation.activeTurn) {
+    lines.push(
+      `  ${dim(
+        `RUNNING since ${conversation.activeTurn.startedAt} (${conversation.activeTurn.agentSlug}): ` +
+          conversation.activeTurn.message,
+      )}`,
+    );
+  }
   lines.push(`  ${dim(`resume with: ${resumeCommandFor(conversation.id)}`)}`);
   return lines;
 }

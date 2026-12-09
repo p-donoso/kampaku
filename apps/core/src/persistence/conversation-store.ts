@@ -15,6 +15,16 @@ export interface ConversationRecord {
   projectId: string | null;
   title: string | null;
   summary: string | null;
+  /**
+   * The turn currently running, if any: who is answering, when it started, and the operator message that
+   * opened it. Cleared when the reply is persisted; a turn that never finished keeps it, which is the visible
+   * record an interrupted turn used to lack (BOARD F-013).
+   */
+  activeTurn?: {
+    agentSlug: string;
+    startedAt: string;
+    message: string;
+  };
   createdAt: string;
   updatedAt: string;
 }
@@ -66,6 +76,7 @@ export class ConversationStore extends BaseStore {
       projectId: record.projectId,
       title: record.title,
       summary: record.summary,
+      activeTurnJson: null,
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
     }).run();
@@ -248,6 +259,24 @@ export class ConversationStore extends BaseStore {
     this.db.delete(conversations).where(eq(conversations.id, conversationId)).run();
   }
 
+  /** Marks a turn as running in this conversation; `clearActiveTurn` removes the mark when its reply lands. */
+  setActiveTurn(id: string, turn: NonNullable<ConversationRecord["activeTurn"]>): void {
+    this.db
+      .update(conversations)
+      .set({ activeTurnJson: JSON.stringify(turn), updatedAt: new Date().toISOString() })
+      .where(eq(conversations.id, id))
+      .run();
+  }
+
+  /** The reply is persisted: the turn is no longer running. An interrupted turn never reaches this. */
+  clearActiveTurn(id: string): void {
+    this.db
+      .update(conversations)
+      .set({ activeTurnJson: null, updatedAt: new Date().toISOString() })
+      .where(eq(conversations.id, id))
+      .run();
+  }
+
   private mapConversation(row: typeof conversations.$inferSelect): ConversationRecord {
     return {
       id: row.id,
@@ -255,6 +284,9 @@ export class ConversationStore extends BaseStore {
       projectId: row.projectId ?? null,
       title: row.title ?? null,
       summary: row.summary ?? null,
+      activeTurn: row.activeTurnJson
+        ? JSON.parse(row.activeTurnJson) as ConversationRecord["activeTurn"]
+        : undefined,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     };
