@@ -273,10 +273,13 @@ export async function executeBlockerTriageWorkItem(
     ctx.agentStore.getAgentBySlugOrId(blocker.reportedByAgentId)?.slug ?? blocker.reportedByAgentId,
   );
 
-  // A recipient without usable triage tools cannot make a truthful resolution.
-  // Keep both records visibly blocked until an authorized recipient resolves,
-  // delegates, converts, or escalates the blocker through a durable action.
-  const triageTools = ctx.skillStore?.getAgentToolNames(assignee.id) ?? [];
+  // A recipient with usable triage tools can make a truthful resolution. A blocker **addressed to this seat**
+  // is that seat's to answer even when its skill set does not include the blocker workflow — the same grant
+  // `toolsForAgent` applies to the session this dispatch starts (BOARD F-218).
+  const triageTools = [
+    ...(ctx.skillStore?.getAgentToolNames(assignee.id) ?? []),
+    ...(blocker.recipientAgentId === assignee.id ? ["resolve_blocker"] : []),
+  ];
   if (!canExecuteBlockerTriage(assignee.slug, triageTools)) {
     ctx.pmStore.updateWorkItem(workItemId, { status: "blocked" });
     throw new ExecuteWorkItemError(

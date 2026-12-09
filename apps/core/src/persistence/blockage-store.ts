@@ -94,8 +94,15 @@ export class BlockageStore extends BaseStore implements EscalationSource {
     let recipient = this.agentStore.getAgentBySlugOrId(reporter.parentId);
     if (!recipient) throw new BlockageStoreError("Superior agent not found.");
 
-    // Kampaku has no autonomous triage tools. When a project lead (parent=kampaku) reports,
-    // keep triage on the lead instead of escalating to kampaku.
+    // Kampaku has no autonomous triage tools. When a project lead (parent=kampaku) reports, keep triage on
+    // the lead instead of escalating to kampaku.
+    //
+    // **A blocker addressed to the seat that reported it has to be answerable by that seat.** It used to be a
+    // dead end: the lead reported a decision it could not take, the blocker was routed back to the lead, the
+    // triage item was assigned to the lead — and the lead's skill set held no blocker workflow, so `play`
+    // refused with *"Blocker triage requires an assignee with blocker workflow tools"* (BOARD F-218, measured on
+    // suite 21's `s21r13`). The fix is the grant, not the routing: `toolsForAgent` now hands a seat holding a
+    // pending blocker addressed to it the blocker workflow tools, so this record is answerable where it sits.
     if (recipient.slug === "kampaku") {
       recipient = reporter;
     }
