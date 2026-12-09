@@ -115,6 +115,18 @@ function jobOutput(result?: JobResultRecord): Record<string, unknown> {
   return result?.output && typeof result.output === "object" ? (result.output as Record<string, unknown>) : {};
 }
 
+/**
+ * **Whether the job reached a conclusion, or was stopped before it could.**
+ *
+ * A run the platform ended left no conclusion behind: the completion entry it writes opens *"## The platform ended this
+ * run"* and says, in its own words, that *"the run was ended here rather than by the agent's own conclusion"*. That is a
+ * record of not finishing, and it is the record a manual gate reads when it asks the emperor to accept a criterion
+ * (`jobReportPresent`) — so it may not be presented as a report (BOARD F-214).
+ */
+export function jobConcluded(result?: JobResultRecord): boolean {
+  return !jobFinishedWithoutChecks(result);
+}
+
 export function jobFinishedWithoutChecks(result?: JobResultRecord): boolean {
   const output = jobOutput(result);
   return output.stalledAfterDeliverables === true || output.iterationLimitReached === true;

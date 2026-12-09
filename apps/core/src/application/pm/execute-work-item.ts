@@ -22,7 +22,7 @@ import { linkedFileCheckout } from "../../delegator/check-validation.js";
 import { runPhaseCompletionHooks } from "./phase-completion-hook.js";
 import { ensurePhaseAuditorAfterLeafDone, phaseGateOwesNoFiles } from "./phase-auditor-gate.js";
 import { formatAcceptanceCriteriaForWorker } from "./acceptance-criteria.js";
-import { shouldBlockDishonestSuccess } from "./done-honesty.js";
+import { jobConcluded, shouldBlockDishonestSuccess } from "./done-honesty.js";
 import { foreignCheckoutPaths } from "./plan-repositories.js";
 import {
   buildClosureRefusal,
@@ -1064,10 +1064,14 @@ function attemptWorkItemClosure(
         `${workItem.title}\n${workItem.description ?? ""}`,
         workItem.acceptanceCriteria ?? [],
       ),
-      jobReportPresent: Boolean(
-        completionRecordFromJournal(journalStore, workItem.id)?.reportText?.trim() ||
-          (typeof result.output?.summary === "string" && result.output.summary.trim()),
-      ),
+      // A run the platform ended is not a report, it is a record of not finishing (BOARD F-214): the gate must not
+      // recommend accepting a criterion on the strength of it.
+      jobReportPresent:
+        jobConcluded(result) &&
+        Boolean(
+          completionRecordFromJournal(journalStore, workItem.id)?.reportText?.trim() ||
+            (typeof result.output?.summary === "string" && result.output.summary.trim()),
+        ),
     });
     pmStore.updateWorkItem(workItem.id, { status: "blocked" });
     // A child that just became `blocked` is the container's business too: without this the container's
