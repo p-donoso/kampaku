@@ -204,17 +204,23 @@ describe("eval 06 — a tool call cannot outlive the turn that started it", () =
     const { ctx } = setup();
     projectWithLead(ctx, "crossing-demo");
     mockBroker.isAvailable.mockResolvedValue(true);
-    // A real, short sleep rather than a fake clock: the assertion is "it stopped at or before its own
-    // deadline", which a loaded host can only make more true.
+    // A real sleep rather than a fake clock: the assertion is "it stopped at or before its own deadline",
+    // which a loaded host can only make more true.
+    //
+    // The two numbers are a ratio, and they have to leave the **first** model call room to happen. At 25 ms of
+    // work against a 60 ms deadline the whole budget could be spent by the scheduler before the loop's first
+    // step, so a host under load produced *zero* model calls and failed the `>= 1` assertion below — measured
+    // 2026-12-09 in a full parallel run, while the file passed alone three times out of three. The ratio is
+    // kept and the slack raised: four calls' worth of work inside a deadline that tolerates a 400 ms stall.
     let call = 0;
     mockBroker.chat.mockImplementation(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 25));
+      await new Promise((resolve) => setTimeout(resolve, 120));
       call += 1;
       return { content: oneLeaf(call), model: "test-model" };
     });
 
     const started = Date.now();
-    const turn = { deadlineAt: started + 60, budgetMs: 300_000 };
+    const turn = { deadlineAt: started + 400, budgetMs: 300_000 };
 
     await expect(
       expandUntilBudget({

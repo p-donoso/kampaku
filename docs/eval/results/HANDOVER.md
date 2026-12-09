@@ -14,7 +14,7 @@ Last written **2026-12-09** on branch `eval/suite-21-maintenance`.
 | U1 empty instance | **holds** | every run starts a new data dir (`s21r13` is the current one) |
 | U2 public docs | **not re-measured on `s21r13`** | last measured before the `F-199`…`F-219` fixes; re-measure on the green run |
 | U3 status and diff agree on chat, CLI, web | **holds on chat and CLI** | `s21r13` beat 5 read the ledger against the checkout and matched it in both directions; web not re-measured |
-| U4 cited tests green | **holds** | core `236 files / 1305 passed`, worker `43 files / 207 passed`, `npm run check:docs` green |
+| U4 cited tests green | **holds** | core `237 files / 1311 passed · 1 skipped`, worker `43 files / 207 passed`, `npm run check:docs` green |
 | U5 fresh data-dir re-run after a fix | **pending** | six fixes landed *during* `s21r13`; the green run must come after them (`s21r14`) |
 | U6 no silent budget failure | **holds** | `F-214`: a run stopped at the iteration limit can no longer be closed as done |
 | U7 product-level criteria | **holds** | the checklist below is the suite's own oracle |
