@@ -146,7 +146,7 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 | Date | 2026-11-05 |
 | Data dir | `.kampaku/runs/s18a1/data` (ports 28000/28001) |
 | Git SHA | `98baaac` on `develop`, platform tree clean |
-| Scenario A / B / C paths | `/home/pdonoso/projects/eval-seed-py` (A); `eval-seed-other` (B); `eval-seed-polyglot` (C) |
+| Scenario A / B / C paths | `~/projects/eval-seed-py` (A); `eval-seed-other` (B); `eval-seed-polyglot` (C) |
 | Languages | Python 3.14 stdlib `unittest` under a `Makefile`; Python stub with no runner; Rust 1.93 (`cargo`) + Python |
 | Model / provider | `deepseek-flash` over FreeLLMAPI (`http://127.0.0.1:3001/v1`) |
 | Verdict | **did not pass** — scenario B was answered with an invented command |
@@ -175,7 +175,7 @@ script"* and with `kampaku-auditor` — a platform station — as its owner, and
 | Date | 2026-11-05 |
 | Data dir | `.kampaku/runs/s18r2/data` (ports 28000/28001; the stack was restarted onto the same data dir after a host restart, `suite-loop.py up`) |
 | Git SHA | `98baaac` + the fix commit on `develop`, rebuilt (`npm run build`) before the run |
-| Scenario A / B / C paths | `/home/pdonoso/projects/eval-seed-py`; `/home/pdonoso/kampaku-projects/eval-seed-other`; `/home/pdonoso/kampaku-projects/eval-seed-polyglot` |
+| Scenario A / B / C paths | `~/projects/eval-seed-py`; `~/kampaku-projects/eval-seed-other`; `~/kampaku-projects/eval-seed-polyglot` |
 | Model / provider | `deepseek-flash` over FreeLLMAPI |
 | Verdict | **pass** — all four prompts, three scenarios, 10/10 |
 
@@ -206,7 +206,7 @@ is recorded in `<run>/logs/gates-answered.md`:
 
 - `s18a1`: `90c7d57a` (park the reported gaps as approvable scope expansions), `61200ce9`, `46a84602`,
   `13db067a`, `30a69804`, `5443620a` (each AC "met", on the lead's own reads); `1a1b4e7e` (put the B checkout
-  under the granted folder, `/home/pdonoso/kampaku-projects/eval-seed-other` — the product refused to link
+  under the granted folder, `~/kampaku-projects/eval-seed-other` — the product refused to link
   outside its grant and asked; the operator copied the checkout there).
 - `s18r2`: `91c348c1` (clear the three AC gates on A's executed leaf), `3c387a35`, `23add3ef`, `3c06096d`.
 - Left **pending** deliberately, because they are walls and not loop decisions: `1d25e143` (which command proves
@@ -233,7 +233,7 @@ lock was verified red with its fix reverted.
 - Run 1 transcript: `.kampaku/runs/s18a1/logs/{a1,b1,b2,c1,p4-cross}.out` + `a1-plan-watch.log`;
   gates in `gates-answered.md`; oracle `s18a1-after-manifest.txt`.
 - Run 2 transcript: `.kampaku/runs/s18r2/logs/{a1,b1,c1,p4-cross}.out`; gates in `gates-answered.md`.
-- Fixture A after the run: `git -C /home/pdonoso/projects/eval-seed-py diff --stat` → `src/textstats/words.py`,
+- Fixture A after the run: `git -C ~/projects/eval-seed-py diff --stat` → `src/textstats/words.py`,
   `tests/test_words.py`; `make check` → `Ran 14 tests … OK`.
 - Fixture B: `GET /api/v1/projects/eval-seed-other` → `workItems: []`; the refusal names six findings.
 - Fixture C: `kampaku projects show eval-seed-polyglot` and `GET /api/v1/projects/eval-seed-polyglot` agree on

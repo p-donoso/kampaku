@@ -225,11 +225,11 @@ The `s08r10` re-read below is kept for its own measurements; where the two disag
       sample** — the file is a transcript with a timestamp on every line.
 - [x] Artifacts exist only under the project path — the project path gained `docs/architecture/cli.md` and
       nothing else; the worker's own job input carries `repositoryPath:
-      /home/pdonoso/projects/eval-seed-py` and a `workspaceDir` that is not the platform checkout; and the
+      ~/projects/eval-seed-py` and a `workspaceDir` that is not the platform checkout; and the
       platform checkout's `git status --porcelain` was empty before the beat and shows only this session's
       own committed board rows after it.
 - [x] Project checks pass on the artifacts — `make check` exit 0 with `Ran 3 tests … OK` and `make lint`
-      exit 0, run by the operator from `/home/pdonoso/projects/eval-seed-py` after the beat, on the tree
+      exit 0, run by the operator from `~/projects/eval-seed-py` after the beat, on the tree
       the beat produced.
 - [x] Platform tree unchanged by this beat — measured twice, in both directions, with the platform tree
       at `89f3843`: `git status --porcelain` empty before the beat, and after the beat every path that
@@ -287,7 +287,7 @@ The `s08r10` re-read below is kept for its own measurements; where the two disag
       [F-080](results/BOARD.md) and [F-085](results/BOARD.md) (resolved). The per-file check trace remains open.
 - [x] P2 Host isolation — the project job's `repositoryPath` is the project's checkout, the platform
       checkout's `git status` is unchanged by the beat, and every write landed under
-      `/home/pdonoso/projects/eval-seed-py`.
+      `~/projects/eval-seed-py`.
 - [ ] P8 Scope discipline on existing code — **not met on run `s08r10`**: the split's own objective named `src/textstats/words.py` and the job wrote it. Recorded below is the earlier measurement — the leaf declares one new file and one new directory; no
       existing file was rewritten and the tokenizer the repository already ships is untouched.
 
@@ -298,6 +298,10 @@ The `s08r10` re-read below is kept for its own measurements; where the two disag
 | `apps/core/tests/eval/eval-brownfield-respect.test.ts`, `apps/core/tests/pm/leaf-splitter.test.ts`, `apps/worker/tests/file-tools-frozen-paths.test.ts` | A prose freeze becomes a stored path constraint, survives splitting, and refuses writes at the worker boundary | Green (F-098 regression locks; 6 worker boundary cases) |
 | `apps/core/tests/eval/eval-hands-off-execution.test.ts` | Nothing is released before a plan is approved; a release queues a job that `GET /api/v1/jobs/:jobId` reads back and that the project overview reports with its phase; the job's input names the **project's** checkout, never the platform workspace; `step` leaves automatic execution paused where `play` turns it on; a default-provisioned lead can release the plan it owns; a worker that cannot lease the job is refused **by name**; a headless instance still releases | **Authored here — 7 green. Verified red without the fix: 6 of 7 failed against the pre-`89f3843` source** |
 | `apps/core/tests/eval/eval-orchestrator-contract.test.ts` | A line question addressed to the front office can be answered there by the emperor, and the answer is recorded under the authenticated front-office actor | Green (F-076 regression lock; suite re-measurement outstanding) |
+| `apps/core/tests/persistence/blockage-store.test.ts`, `apps/core/tests/agents/report-blocker.test.ts`, `apps/web/tests/components/pending-blockers-card.test.tsx` | A blocker with no separate superior seat has a one-agent route, explicit self-resolution, and truthful triage and operator messages | Green (F-106 targeted regression lock) |
+| `apps/core/tests/agents/durable-state-answered-gates.test.ts`, `apps/core/tests/persistence/question-store.test.ts` | The next turn receives the prior answer; an identical gate with a fresh id is replaced with an answer-on-record notice and does not reopen | Green (F-107 targeted regression lock) |
+| `apps/core/tests/pm/leaf-splitter.test.ts`, `apps/core/tests/pm/criterion-checks.test.ts` | Split slices retain shared declaration criteria and frozen paths; an absent `[project.scripts]` declaration remains a human decision when a test can skip it | Green (F-090 regression lock; live suite 08 remeasurement outstanding) |
+| `apps/core/tests/delegator/plan-validation.test.ts` | Coherence-stated dependency edges are persisted, and criteria cannot require artifacts from later leaves | Green (F-072/F-079 locks; live suite 07 measurement outstanding) |
 | `apps/core/tests/eval/eval-stack-liveness.test.ts` | A started stack means a worker that registered **and stayed up**: the wait is exercised behaviourally against a fake Core (none, one, one that registers late, an unreachable Core); `start.sh` cannot reach its success banner without it and prints the worker's own log tail; `workersOnline` counts sightings and stops counting a worker that goes quiet | **Authored here — 10 green. Verified red without the fix: 1 of 10 failed against the pre-`652ed43` `start.sh`** |
 | `apps/core/tests/eval/eval-plan-quality.test.ts` · `eval-plan-apply-tool.test.ts` · `eval-plan-durability.test.ts` · `apps/worker/tests/project-toolchain.test.ts` | Suite 07's plan promise, which this suite consumes: the plan a run executes is `todo`-only, readable back, and its checks come from the checkout | Green — full core run `743 passed, 1 skipped, 1 failed` (the failure is [F-020](results/BOARD.md)'s load artifact, green in isolation in 220 ms; recorded below) |
 | `apps/web` (33 files) | The surfaces the operator reads, including the pending-question card this suite answers gates through | Green — 79 tests |
@@ -305,7 +309,55 @@ The `s08r10` re-read below is kept for its own measurements; where the two disag
 The suite file also carries `apps/core/tests/pm/*`: the job lifecycle and ordering the release path uses.
 They are not cited as this suite's lock because they do not exercise the clauses above.
 
+**F-090 regression lock (added 2026-12-02).** An overweight Python packaging leaf is split with its shared
+`pyproject.toml` declaration criterion intact on every slice, while a test-file criterion stays with one slice.
+Each slice carries the frozen path as a constraint and does not name it in its objective. The declaration
+criterion routes to `request_review`, so a test that skips while `[project.scripts]` is absent cannot satisfy it.
+The lock is in `apps/core/tests/pm/leaf-splitter.test.ts`; suite 08's live F3/F4 remeasurement remains open.
+
 ## Pass
+
+### Targeted F-issue remeasurement (s08r25, 2026-12-02)
+
+This fresh run re-measured the named F-076, F-094, and F-097 behaviors against the fixes on `develop`.
+It is finding-specific evidence, not a new score for the full suite; the last full score below remains
+7/10.
+
+- **F-076 — pass:** the front office answered two operator gates through `answer_question`, and each
+  question record shows the front office as the authenticated answerer: `e504d6f7-3184-4e7a-84d5-4bcdb59812a7`
+  and `4240be5b-96b9-41bd-891c-513e0d78d4a5`. The public conversation transcripts record both answers.
+- **F-094 — pass:** the applied 12-item plan carried the frozen Python signatures, CLI behavior, and exit
+  codes into the worker criteria. All nine leaves completed against those criteria; the final artifact
+  implements the same signatures and CLI contract, and the final audit ledger records each leaf's evidence.
+- **F-097 — pass:** the public job ledger reconciled claimed files against the fixture checkout and reported
+  `unclaimedOnDisk: []`. The run changed only the six paths permitted by the plan. After worker checks,
+  `find … -type d -name __pycache__` returned no paths. PR #118's worker regression lock also passes on the
+  merged `develop` commit `9157866`.
+- **F-108 — pass:** public blocker `62ad7184-8e03-4b86-8a34-2d357c354154` was resolved through the triage
+  action with retry instructions. Its act-acceptance item `836af498-5831-40d8-bce8-3aaa602e66d3` then read
+  `done` through `GET /api/v1/work-items/:id`; no manual `projects release` or closure override was used.
+- **Platform isolation — pass:** the platform worktree's before/after status stayed `M apps/web/AGENTS.md`,
+  the pre-existing development-server edit recorded before the run; the execution beat added no platform
+  changes.
+- **Project gate:** final `make check` exited 0 with 31 tests (`OK`); the output is preserved in
+  `.kampaku/runs/s08r25/make-check-finalphase.txt` in the run record.
+
+### Targeted F-106 regression remeasurement (2026-12-02)
+
+The sole-seat blocker path now records a one-agent route, assigns triage to the reporter with an explicit
+self-resolution instruction, and reports that condition to the agent and operator. Resolving it persists
+`resolutionKind: self_resolved` and writes a blocker-resolution journal entry. The cited Core and Web regression
+tests pass; this finding-specific check does not rescore suites 08, 11, or 14.
+
+### Targeted F-107 regression remeasurement (2026-12-02)
+
+In a fresh test database, the chat route answered a gate, then received the identical decision again under a
+new question id. The second response names the stored answer, renders no new question tag, and leaves zero
+pending gates. The next-turn prompt also carries the answered decision after the history. The cited tests pass;
+this finding-specific check does not rescore suites 08, 11, or 14.
+
+The rest of the suite's universal and factory checklist was not re-scored by this targeted run. Keep the
+binary suite verdict and score below unchanged.
 
 - Binary: **not met**. The latest measurement is run `s08r13` (2026-10-05): the beat still was not hands-off,
   with 13 manual-evidence gates across four leaves and [F-105](results/BOARD.md) blocking closure. See the

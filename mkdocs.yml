@@ -1,0 +1,71 @@
+site_name: Kampaku
+site_description: "The Kampaku engineering handbook: product contract, architecture, and evaluation."
+site_url: https://p-donoso.github.io/kampaku/
+repo_url: https://github.com/p-donoso/kampaku
+repo_name: p-donoso/kampaku
+edit_uri: edit/develop/docs/
+
+docs_dir: docs
+site_dir: site
+
+# The handbook publishes the contract and the evidence. The evaluation lab's working record (raw run
+# archives, prompt fixtures, and clean-session state) stays in the repository; the hook rewrites links
+# to these paths to GitHub. Keep this list in sync with the site's scope in docs/about.md.
+exclude_docs: |
+  /eval/archive/
+  /eval/prompts/
+  /eval/NEXT-SESSION.md
+  /eval/results/HANDOVER.md
+
+theme:
+  name: material
+  language: en
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: red
+      accent: amber
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: red
+      accent: amber
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - content.action.edit
+    - content.code.copy
+    - navigation.indexes
+    - navigation.sections
+    - navigation.top
+    - search.highlight
+    - search.suggest
+    - toc.follow
+
+hooks:
+  - scripts/mkdocs_hooks.py
+
+plugins:
+  - search
+  - awesome-pages
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true

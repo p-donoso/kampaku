@@ -140,6 +140,7 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 | `apps/core/tests/eval/eval-execution-assurance.test.ts` | Evidence-driven closure and objective coverage | Exists; re-run, green |
 | `apps/core/tests/eval/eval-closure-block-legibility.test.ts` | The closure block names the rule and the command that clears it | Exists; re-run, green |
 | `apps/core/tests/pm/criterion-checks.test.ts`, `tests/pm/manual-evidence-gate.test.ts`, `tests/pm/quality-gates` | Routing and the manual-decision gate | Exist; re-run, green |
+| `apps/core/tests/delegator/plan-validation.test.ts` | The plan's dependency graph matches its coherence strategy, and completion criteria do not depend on later leaves | Green (F-072/F-079 locks; live suite 07 measurement outstanding) |
 
 ## Pass
 

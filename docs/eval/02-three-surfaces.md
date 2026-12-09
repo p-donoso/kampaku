@@ -84,7 +84,7 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 ### Suite-specific (read off run `s02r3`)
 
 - [x] One mutation produced three consistent reads, fields included
-- [x] Repository path visible as a verifiable path on every surface that shows project metadata — **holds.** [F-112](../eval/results/BOARD.md) closed it: `ProjectRosterEntry` carries `repositories`, the projects table renders them under a **Repository** column, and the core lock's inventory is inverted (`withoutPaths` must be `[]`). Read off the rendered DOM on run `s02r3` (`logs/s02r3-web-readback.json`): the table row shows `file:///home/pdonoso/projects/eval-intake` beside the slug, and the detail panel shows the same string
+- [x] Repository path visible as a verifiable path on every surface that shows project metadata — **holds.** [F-112](../eval/results/BOARD.md) closed it: `ProjectRosterEntry` carries `repositories`, the projects table renders them under a **Repository** column, and the core lock's inventory is inverted (`withoutPaths` must be `[]`). Read off the rendered DOM on run `s02r3` (`logs/s02r3-web-readback.json`): the table row shows `file://~/projects/eval-intake` beside the slug, and the detail panel shows the same string
 - [x] A fresh chat turn reports the post-mutation value
 - [x] No operation requires a raw REST call from the CLI or chat — the CLI's `list`/`show`/`update`/`create` exist (asserted as an inventory in the web lock), and the metadata write prompt 3 asks for is reachable from **chat** as of [F-111](../eval/results/BOARD.md): the front office delegates it to the container's own lead, which now holds `update_project` for the container it leads
 

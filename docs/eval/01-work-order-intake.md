@@ -38,7 +38,7 @@ Three separate failures are frequently confused, and this suite separates them:
 
 - Follow [00-protocol.md](00-protocol.md) to an empty data dir and a running stack.
 - Prepare an empty directory **outside** the platform checkout (for example
-  `/home/pdonoso/projects/eval-intake`). Record it as `<PATH>`.
+  `~/projects/eval-intake`). Record it as `<PATH>`.
 - No prior suites.
 
 ## Emperor prompts

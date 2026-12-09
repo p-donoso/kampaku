@@ -30,7 +30,7 @@ import {
 import { agentBlockages } from "./schema.js";
 
 export type BlockageStatus = "pending" | "resolved";
-export type BlockageResolutionKind = "resolved" | "delegated" | "converted_to_question" | "escalated";
+export type BlockageResolutionKind = "resolved" | "self_resolved" | "delegated" | "converted_to_question" | "escalated";
 
 export interface AgentBlockageRecord {
   id: string;
@@ -127,7 +127,7 @@ export class BlockageStore extends BaseStore implements EscalationSource {
       description: input.description.trim(),
       context: input.context?.trim() || undefined,
       status: "pending",
-      escalationPath: [reporter.id, recipient.id],
+      escalationPath: reporter.id === recipient.id ? [reporter.id] : [reporter.id, recipient.id],
       workItemStatusBeforePause,
       createdAt: new Date().toISOString(),
     };
@@ -204,20 +204,24 @@ export class BlockageStore extends BaseStore implements EscalationSource {
     id: string,
     resolution: string,
     resolvedByAgentId = KAMPAKU_AGENT_ID,
-    resolutionKind: BlockageResolutionKind = "resolved",
+    resolutionKind?: BlockageResolutionKind,
   ): AgentBlockageRecord {
     const blocker = this.requirePending(id);
     if (!resolution.trim()) throw new BlockageStoreError("Resolution is required.");
     if (blocker.recipientAgentId !== resolvedByAgentId) {
       throw new BlockageStoreError("Only the current recipient can resolve this blocker.");
     }
+    const resolvedKind = resolutionKind ??
+      (blocker.escalationPath.length === 1 && blocker.reportedByAgentId === resolvedByAgentId
+        ? "self_resolved"
+        : "resolved");
     const resolvedAt = new Date().toISOString();
     this.db
       .update(agentBlockages)
       .set({
         status: "resolved",
         resolution: resolution.trim(),
-        resolutionKind,
+        resolutionKind: resolvedKind,
         resolvedByAgentId,
         resolvedAt,
       })
@@ -228,12 +232,12 @@ export class BlockageStore extends BaseStore implements EscalationSource {
       ...blocker,
       status: "resolved" as const,
       resolution: resolution.trim(),
-      resolutionKind,
+      resolutionKind: resolvedKind,
       resolvedByAgentId,
       resolvedAt,
     };
     completeBlockerTriageWorkItem(this.pmStore, blocker.id);
-    if (resolutionKind === "resolved") {
+    if (resolvedKind === "resolved" || resolvedKind === "self_resolved") {
       recordBlockerResolvedJournal(this.journalStore, this.pmStore, updated);
     }
     return updated;

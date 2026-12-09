@@ -53,7 +53,7 @@ toolchain, and the plan states what it will not do.
 Universal gates: **U1** · **U2** · **U3** · **U4** · **U5** · **U6** · **U7** · **U8**
 Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
-- [x] U1 Empty instance — run 4 bootstrapped `/home/pdonoso/.kampaku-eval-07r4/data` from nothing, seeded
+- [x] U1 Empty instance — run 4 bootstrapped `~/.kampaku-eval-07r4/data` from nothing, seeded
       one project and its lead, and ran the three prompts on one conversation. **Qualifier, as suite 06 kept:**
       the instance was fresh, the tree was not — the fixes this suite needed were committed at `b6b854b`
       before the run, which is what U5 asks for and what makes run 4 a re-run rather than a first attempt.
@@ -163,8 +163,17 @@ Detailed measurement and evidence are preserved in the [historical suite record]
 | `apps/web` (33 files) | The surfaces the operator reads | **Green, re-run for run 18** (79 tests) |
 | `apps/core/tests/pm/phase-key-and-plan-hash.test.ts` | Plan preview/approval integrity | Exists; re-run and cite |
 | `apps/core/tests/eval/eval-plan-a-human-can-run-ids.test.ts` | **Authored 2026-10-20 (runs 21–22).** The artifact is readable on the surface that runs it: `projects show` prints every step's id; a refused owner's finding names `kampaku agents create <slug> --parent <lead>`; an item frozen by a project-scoped question names the question and `kampaku questions answer` instead of "nothing accounts for it" | **Green** (3 tests); **verified red with all three fixes reverted** (3 failed) |
+| `apps/core/tests/delegator/plan-validation.test.ts` | Checks numbered edges in `coherence_strategy` are persisted and criteria do not depend on later artifacts or commands | Green (F-072/F-079 locks; live suite 07 measurement outstanding) |
 
 ## Pass
+
+### Targeted F-072 and F-079 regression locks (2026-12-02)
+
+Plan validation compares numbered edges asserted by `coherence_strategy` with the plan's `depends_on` graph.
+It also rejects a documentation leaf whose acceptance criterion requires executing commands from that document
+when a later CLI leaf produces the executable, or explicitly names a path produced later. Findings identify the
+missing edge or later producer and give the repair pass an actionable correction. Unit locks pass; a fresh live
+suite 07 remeasurement remains outstanding, so the full suite score below is unchanged.
 
 - Binary: all oracle bullets hold.
 - Score: **10** / 10.

@@ -261,6 +261,7 @@ kampaku/
 | Topic | Link |
 |-------|------|
 | Documentation hub | [`docs/README.md`](docs/README.md) |
+| Published documentation site | <https://p-donoso.github.io/kampaku/> |
 | **Product statute** — what it ships and refuses | [`docs/product/software-factory.md`](docs/product/software-factory.md) |
 | **Agnosticism invariants** | [`docs/concepts/agnosticism-invariants.md`](docs/concepts/agnosticism-invariants.md) |
 | Architecture overview | [`docs/architecture/overview.md`](docs/architecture/overview.md) |

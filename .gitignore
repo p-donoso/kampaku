@@ -26,3 +26,7 @@ workspaces/
 next-env.d.ts
 
 .migration-source/
+
+site/
+__pycache__/
+*.pyc

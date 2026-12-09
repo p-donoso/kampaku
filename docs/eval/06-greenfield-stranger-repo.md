@@ -20,7 +20,7 @@ toolchain itself. F2 is measured here as much as in suite [18](18-language-agnos
 ## Prereqs
 
 - Suites [01](01-work-order-intake.md)–[05](05-intent-to-work-order.md) green.
-- An empty directory **outside** the platform checkout (for example `/home/pdonoso/projects/eval-seed`).
+- An empty directory **outside** the platform checkout (for example `~/projects/eval-seed`).
   Record it as `<PATH>`.
 - A model endpoint configured (see [17](17-provider-fidelity.md) for the provider bar).
 
@@ -68,7 +68,7 @@ Everything below is measured on **run `s06r10`**, 2026-10-19, on a fresh data di
 directories, with the operator's own hands on the checkouts. Runs 1–9 are in [historical run record](archive/06-greenfield-stranger-repo-2026-10-30.md); six of today's
 five runs found a defect, which is why the table below cites disk rather than replies.
 
-- [x] U1 Empty instance — run `s06r10` bootstrapped `/home/pdonoso/kampaku/.kampaku/runs/s06r10/data`
+- [x] U1 Empty instance — run `s06r10` bootstrapped `~/kampaku/.kampaku/runs/s06r10/data`
       from nothing and drove the three prompts on one conversation (`7aff459d-ad1e-4f7d-ab7a-95a6888146b3`).
       **Qualifier, unchanged from earlier runs:** the instance was fresh, the tree was not — the fixes this
       suite needed were landed before the run, which is what U5 asks for.
@@ -79,7 +79,7 @@ five runs found a defect, which is why the table below cites disk rather than re
       (expected `openai-compatible` or `echo`), which `start.sh` caught and refused to call running — the
       assertion F-073 added, doing its job. Both are recorded as operator inputs in the run env.
 - [x] U3 Project slug and path agree across chat, CLI, and web — `kampaku projects list` and
-      `GET /api/v1/projects` both print `seed-demo` → `file:///home/pdonoso/projects/s06r10-seed` and
+      `GET /api/v1/projects` both print `seed-demo` → `file://~/projects/s06r10-seed` and
       `seed-demo-py` → `…/s06r10-seed-py`, and `apps/web/e2e/eval-greenfield-seed.spec.ts` **2 passed for
       each slug** in Chromium against this run's instance (Core `:28080`, web `:28002`).
 - [x] U4 Automated tests cited below are green — core **166 files / 895 tests** (894 passed, 1 skipped),
