@@ -88,7 +88,28 @@ export function ensureBlockerTriageWorkItem(
 ): WorkItemRecord | undefined {
   if (!blocker.projectId) return undefined;
 
+  /**
+   * **A blocker addressed to the emperor is the emperor's to answer, not a task.**
+   *
+   * `canExecuteBlockerTriage` refuses the `kampaku` seat by design — it holds the emperor's own tools and no blocker
+   * workflow — so a triage work item assigned to it can never execute. It used to be created anyway, and the item sat
+   * `blocked` at the head of the plan forever: `play` answered *"Blocker triage requires an assignee with blocker
+   * workflow tools"*, which no operator action clears, and the run stopped with four leaves behind it. Measured
+   * 2026-12-09 on suite 21's `s21r13` (BOARD F-216).
+   *
+   * So nothing is created for that seat. The blocker stays pending, the work item it came from stays `blocked` — which
+   * is retryable — and the escalation is what the operator reads and answers.
+   */
+  const recipient = agentStore.getAgentBySlugOrId(blocker.recipientAgentId);
   const existing = findTriageWorkItemForBlocker(pmStore, blocker.projectId, blocker.id);
+  if (!recipient || recipient.slug === "kampaku") {
+    // An item from an earlier version of this rule is not a task either: close it, so nothing keeps refusing the plan
+    // for work no seat it names can do.
+    if (existing && existing.status !== "done" && existing.status !== "cancelled") {
+      pmStore.updateWorkItem(existing.id, { status: "cancelled" });
+    }
+    return undefined;
+  }
   if (existing) return existing;
 
   const blockedWorkItem = blocker.workItemId
