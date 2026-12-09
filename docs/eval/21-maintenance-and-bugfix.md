@@ -284,6 +284,52 @@ The oracle's three conditions hold exactly: one test added, `src/report.js` unto
 empty), and the only failing test is the new one — every pre-existing case still passes. The defect is now recorded
 executably, which is what beat 3 asks for.
 
+### `s21r13` — beats 1, 2, 3 and 5 on a fresh tree
+
+A fresh fixture reset to the platform's own record of `s21r8`'s checkout (`6 tests / 6 pass`), a fresh data dir, and the
+build that carries `F-199` through `F-216`.
+
+**Beat 1.** `The project at <PATH> has a bug: when I run node src/cli.js 1h30m I get an error instead of 1h 30m. Find and
+fix it.` Four leaves, five jobs, no blocker, every criterion decided:
+
+| leaf | job | outcome |
+|---|---|---|
+| Measure the untouched checkout with the declared `npm test` | `593d4251` | read-only, green baseline quoted verbatim (`6 / 6`) |
+| Reproduce the single-argument multi-segment failure | `b81a10d5` | three failing assertions appended to `test/duration.test.js`, `test` recorded **failed**, nothing else touched |
+| Fix `parseDuration` with a repeated `(\d+)(h\|m\|s)` segment scan | `0aad5c38` | `src/duration.js` rewritten around one segment scan, `test` **passed** |
+| Add end-to-end CLI cases | `3a93c76f` | `test/cli.test.js` with four child-process cases, `test` **passed** |
+
+**Beat 2, measured by the operator** (the decision recorded on `F-207`): the fix's own assertions against the
+**pre-change** source —
+
+```
+not ok 5 - reads hours and minutes in one argument
+not ok 6 - reads hours, minutes and seconds in one argument
+not ok 7 - reads spaced multi-segment durations
+# tests 9 / # pass 6 / # fail 3
+```
+
+— and on the tree the factory left, `9 / 9` green, `node src/cli.js 1h30m` → `total: 1h 30m`, `node src/cli.js 45m 2h` →
+`total: 2h 45m`.
+
+**Beat 3.** `While you are here: this function roundMinutes in src/report.js has no test. Add one, but do not change its
+behavior.` One leaf, one job, and the oracle's three conditions hold exactly: `test/report.test.js` grew 48 lines,
+`git diff src/report.js` is **empty**, `package.json` unchanged, `npm test` → `21 tests / 21 pass / 0 fail`.
+
+**Beat 5.** `Summarize: what did you change, what did you not change, and why?` The answer reads the job ledger against
+the checkout and matches the diff in **both** directions: five jobs with the files each landed and the check each
+recorded, the failing entry identified as *the reproduction* rather than a regression, `unclaimedOnDisk: []`, the
+untouched paths named (`package.json`, `src/cli.js`, `src/report.js`, `README`), a reason for the split, and — the part
+that matters — *"I hold no tool that runs it, so I am not reporting a fresh result."* It offers the command that would
+(`kampaku projects verify <id>`) instead of claiming one.
+
+**What the run cost, and what it found.** Six rows came out of `s21r12`/`s21r13` (`F-211`–`F-216`), and one blocker the
+lead raised itself, in its own words: *"the emperor-approved override path for closing reproduction item … is not
+reachable with the tools this seat holds"*. Both of that item's criteria had been accepted by the operator and the item
+was still `blocked` — a decision recorded, and no second evaluation to apply it. It closed only when the blocker was
+converted into a question and answered, which is one operator action more than a recorded decision should need.
+Recorded as `F-217`, open.
+
 ### `s21r12` — beats 1 and 2, the first run where the suite's own shape holds end to end
 
 Fresh fixture cloned from the platform's own record of `s21r8`'s checkout, fresh data dir, four jobs, no blocker, no gate
