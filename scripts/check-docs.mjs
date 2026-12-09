@@ -16,6 +16,7 @@ function walk(directory) {
 }
 
 walk(path.join(root, "docs"));
+walk(path.join(root, ".agents"));
 markdown.push(path.join(root, "README.md"));
 
 const errors = [];
@@ -113,6 +114,73 @@ for (const file of markdown.filter((entry) => /docs\/roadmap\/(?!00-)\d\d-[^/]+\
     if (!new RegExp(`^[-*] \\*\\*${field}:`, "m").test(source)) {
       errors.push(`${relative(file)}: missing metadata ${field}`);
     }
+  }
+}
+
+/**
+ * Contributor guidance is code too: a skill without frontmatter, an unindexed skill or rule, or a rule the
+ * index forgot is a workflow nobody finds. The check is deliberately mechanical — the meaning is reviewed by
+ * a person, the wiring is checked here.
+ */
+const agentsDir = path.join(root, ".agents");
+const skillsDir = path.join(agentsDir, "skills");
+const rulesDir = path.join(agentsDir, "rules");
+const skillsIndex = fs.readFileSync(path.join(skillsDir, "README.md"), "utf8");
+const rulesIndex = fs.readFileSync(path.join(agentsDir, "README.md"), "utf8");
+
+if (fs.existsSync(skillsDir)) {
+  for (const entry of fs.readdirSync(skillsDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const skillFile = path.join(skillsDir, entry.name, "SKILL.md");
+    if (!fs.existsSync(skillFile)) {
+      errors.push(`.agents/skills/${entry.name}: missing SKILL.md`);
+      continue;
+    }
+    const source = fs.readFileSync(skillFile, "utf8");
+    const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(source)?.[1];
+    if (!frontmatter) {
+      errors.push(`.agents/skills/${entry.name}/SKILL.md: missing frontmatter`);
+    } else {
+      const name = /^name:\s*(\S.*)$/m.exec(frontmatter)?.[1]?.trim();
+      const description = /^description:\s*(\S.*)$/m.exec(frontmatter)?.[1]?.trim();
+      if (name !== entry.name) {
+        errors.push(`.agents/skills/${entry.name}/SKILL.md: frontmatter name "${name ?? ""}" must equal the directory`);
+      }
+      if (!description) {
+        errors.push(`.agents/skills/${entry.name}/SKILL.md: frontmatter description is required`);
+      }
+    }
+    if (!skillsIndex.includes(`${entry.name}/SKILL.md`)) {
+      errors.push(`.agents/skills/README.md: ${entry.name} is not listed`);
+    }
+  }
+}
+
+if (fs.existsSync(rulesDir)) {
+  for (const entry of fs.readdirSync(rulesDir)) {
+    if (!entry.endsWith(".md")) continue;
+    if (!rulesIndex.includes(`rules/${entry}`)) {
+      errors.push(`.agents/README.md: rules/${entry} is not listed`);
+    }
+  }
+}
+
+const roadmapReadme = path.join(root, "docs/roadmap/README.md");
+if (fs.existsSync(roadmapReadme)) {
+  // Compare the parsed host and path, not a substring: a Markdown link to `https://evil.example/?u=…github.com/users/p-donoso/projects/2`
+  // is not the Project URL, and a bare substring check would accept it.
+  const source = fs.readFileSync(roadmapReadme, "utf8");
+  const links = [...source.matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g)].map((match) => match[1]);
+  const hasProjectUrl = links.some((raw) => {
+    try {
+      const parsed = new URL(raw);
+      return parsed.hostname === "github.com" && parsed.pathname === "/users/p-donoso/projects/2";
+    } catch {
+      return false;
+    }
+  });
+  if (!hasProjectUrl) {
+    errors.push("docs/roadmap/README.md: missing the direct Kampaku Roadmap Project URL");
   }
 }
 

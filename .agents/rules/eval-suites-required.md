@@ -22,7 +22,10 @@ shipment, wiki, gates, isolation, UI journeys, toolchain discovery, repository h
    entrypoint into a product tool, skill, or prompt default.
 5. Keep each suite’s latest verdict and cited automated tests in its suite file. Archive selected manual
    run details under `docs/eval/archive/`; routine CI output belongs in GitHub Actions. Track open product
-   gaps on `docs/eval/results/BOARD.md` in product language, with the exact evidence.
+   gaps on `docs/eval/results/BOARD.md` in product language, with the exact evidence. When a suite closes or
+   the next focus changes, update [`docs/eval/NEXT-SESSION.md`](../../docs/eval/NEXT-SESSION.md) and the suite
+   handover in `docs/eval/results/` in the same change — the [guidance-currency rule](documentation-currency.md)
+   covers why; `check:docs` can verify links but not that the pointer is still true.
 6. Check the **factory gates** too: F1 software scope, F2 stack neutrality, F3 architecture
    neutrality, F4 brownfield respect, F5 shippability. A change that contradicts an invariant fails
    those gates even if its own suite is green.

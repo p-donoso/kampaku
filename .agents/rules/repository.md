@@ -24,6 +24,12 @@ guidance in `.agents/` (`AGENTS.md` is only its root index); product/runtime ski
 `packages/contracts/skills/`. Do not duplicate active evaluation status outside the suite files and
 `docs/eval/results/` board.
 
+**Guidance is part of the change.** A command, path, port, or workflow that moves must update its skill, rule,
+or doc in the same commit; [documentation-currency.md](documentation-currency.md) states the ownership map and
+the triggers, and `npm run check:docs` validates links, skill frontmatter, index coverage, roadmap metadata
+and the board budget across `docs/` and `.agents/`. Every skill is listed in
+[skills/README.md](../skills/README.md) and every rule in [`.agents/README.md`](../README.md).
+
 Roadmap tracking belongs in the private [Kampaku Roadmap Project](https://github.com/users/p-donoso/projects/2)
 linked to `p-donoso/kampaku`: issues and Project fields own active status, readiness, priority, owner area,
 dependencies, and schedule; `docs/roadmap/` owns strategy, technical context, and acceptance criteria. Do not

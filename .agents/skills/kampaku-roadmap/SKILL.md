@@ -13,7 +13,8 @@ whole document.
 ## Check access and find the board
 
 1. Read [`docs/roadmap/README.md`](../../../docs/roadmap/README.md), the target deliverable, and
-   `.agents/rules/repository.md` before changing roadmap state.
+   `.agents/rules/repository.md` before changing roadmap state. The Project's direct URL is recorded in both;
+   it is private and access is not implied by reading the repository.
 2. The repository is private. Keep the roadmap Project private and linked to `p-donoso/kampaku`; do not
    change its visibility.
 3. Use the authenticated `gh` account and check access:
@@ -23,11 +24,14 @@ whole document.
    gh project list --owner p-donoso
    ```
 
-4. If the board is missing or access requires the `project` OAuth scope, report the exact access gap and
-   request authorization before starting an authentication flow. Until the board is accessible, do not create
-   unattached issues or remove Markdown status data.
+4. If the board is missing or access requires the `project` OAuth scope, report the exact access gap
+   (`error: your authentication token is missing required scopes [read:project]`) and request authorization
+   with `gh auth refresh -s read:project` before starting any other authentication flow. Until the board is
+   accessible, do not create unattached issues or remove Markdown status data. Do not copy project rows into
+   `docs/roadmap/README.md`; only the direct URL belongs there.
 5. Once the board exists, put its direct URL in `docs/roadmap/README.md`; do not rely on an organization-wide
-   project listing as the permanent link.
+   project listing as the permanent link. The URL is `https://github.com/users/p-donoso/projects/2` unless the
+   Project moves; keep `docs/roadmap/README.md` and `.agents/rules/repository.md` in agreement.
 
 ## Track deliverables
 

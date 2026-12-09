@@ -8,11 +8,36 @@ description: Run, author, update, or score Kampaku product evaluation suites. Us
 The authoritative protocols, gates, order, and latest suite verdicts live in [`docs/eval/`](../../../docs/eval/).
 Use this skill as the operator workflow; do not copy verdicts or redefine the scoring bar here.
 
+## Read first
+
+1. [`docs/eval/NEXT-SESSION.md`](../../../docs/eval/NEXT-SESSION.md) — the current handoff: what is in flight,
+   what is blocked, and the exact next command.
+2. [`docs/eval/README.md`](../../../docs/eval/README.md) — the lab guide, run order, and scoring rules.
+3. [`docs/eval/00-protocol.md`](../../../docs/eval/00-protocol.md) — the empty-instance protocol.
+4. The target suite and [`docs/eval/results/BOARD.md`](../../../docs/eval/results/BOARD.md) — dependencies and
+   open blocking rows.
+5. A suite-specific handover, when one exists (`docs/eval/results/HANDOVER.md` for the suite that wrote one).
+
+## The runner
+
+The protocol is runnable two ways:
+
+- **With the local suite-loop harness** (this machine's operator setup, outside this repository at
+  `~/openwebui/.agents/skills/suite-loop/`): `suite-loop.py new|up|seed|turn|gates|wait|down`. Check it is
+  there first: `python3 ~/openwebui/.agents/skills/suite-loop/suite-loop.py --help`. It automates the turn
+  loop, gate cards and watcher logs; it is not part of a clean clone.
+- **Without it** (a clean clone or another machine): use `./scripts/runs.sh new|env` and drive the same beats
+  through `./scripts/kampaku chat`, `questions`, `projects` and `status` as the suite document says. Nothing in
+  the protocol depends on the harness; it only removes keystrokes.
+
+If neither path is available, stop and report the missing tool rather than substituting a shortcut.
+
 ## Run a suite
 
 1. Read the [lab guide](../../../docs/eval/README.md), [empty-instance protocol](../../../docs/eval/00-protocol.md),
    and the target suite. Check its prerequisites and dependencies against the [board](../../../docs/eval/results/BOARD.md);
-   do not start a suite whose dependency has an open blocker.
+   do not start a suite whose dependency has an open blocker. `suite-loop.py blockers --suite NN` (or the
+   board by hand) is the candidate list.
 2. Run one suite at a time, in the documented order. Use a clean checkout and a fresh isolated data directory:
 
    ```bash
