@@ -80,12 +80,43 @@ export function manualEvidenceQuestionId(workItemId: string, criterionId: string
 export function manualCriteriaAwaitingDecision(
   workItem: Pick<WorkItemRecord, "id" | "acceptanceCriteria">,
   journalStore?: JournalStore,
+  /**
+   * Criteria the closure gate refused for want of evidence, whatever the router called them.
+   *
+   * The router reads a criterion's *wording* to decide who can answer it, and the closure gate reads its own
+   * coverage. Where the two disagree, the leaf is unclosable by any surface: the refusal names the criterion, and no
+   * question is ever raised for it, so the only way through is a blind `projects closure <id> --criterion <ac-N>`.
+   * Measured 2026-12-07 on suite 21's `s21r5`: `ac-1` ("`src/duration.js` contains the compound-aware scan and no
+   * longer dispatches solely through the three anchored regexes") was routed as an artifact criterion, so
+   * `platformArtifactObservations` declined it — presence only, never content — and no review was opened, while the
+   * refusal read `criteria_without_evidence: ac-1` (BOARD F-187).
+   *
+   * So the refusal's own list is an input. A criterion the gate refused and the platform cannot prove is exactly the
+   * decision the operator owes, and it is asked like any other.
+   */
+  refusedCriterionIds: string[] = [],
 ): ManualCriterionRef[] {
   const criteria = identifyAcceptanceCriteria(workItem.acceptanceCriteria ?? []);
   if (criteria.length === 0) return [];
 
   const manual = parseCriterionChecks(criteria).filter((check) => check.kind === "manual");
-  if (manual.length === 0) return [];
+  const asked = [...manual];
+  const askedIds = new Set(manual.map((check) => check.criterionId));
+  for (const criterionId of refusedCriterionIds) {
+    if (askedIds.has(criterionId)) continue;
+    const criterion = criteria.find((candidate) => candidate.id === criterionId);
+    if (!criterion) continue;
+    // Shaped like the router's own third answer (`request_review`) so every downstream reader treats it the same.
+    asked.push({
+      criterionId: criterion.id,
+      kind: "manual",
+      instruction: criterion.text,
+      automated: false,
+      verifier: "human",
+    });
+    askedIds.add(criterion.id);
+  }
+  if (asked.length === 0) return [];
 
   const reviewed = new Set(
     (journalStore ? listManualEvidenceReviews(journalStore, workItem.id) : []).map(
@@ -102,7 +133,7 @@ export function manualCriteriaAwaitingDecision(
     ),
   );
 
-  return manual
+  return asked
     .filter((check) => !reviewed.has(check.criterionId) && !proven.has(check.criterionId))
     .map((check) => ({ criterionId: check.criterionId, text: check.instruction }));
 }
@@ -144,6 +175,17 @@ export interface OpenManualGatesInput {
   askedByAgentId: string;
   /** Why the closure gate refused, quoted in the gate so the operator sees the refusal it answers. */
   reason?: string;
+  /**
+   * The criteria the refusal named. They are asked even when the router did not call them manual: a criterion the
+   * gate counts as missing and the platform cannot prove is the operator's decision (BOARD F-187).
+   */
+  refusedCriterionIds?: string[];
+  /** Whether the job this refusal is about touched any file — see `OpenManualGateForCriterionInput`. */
+  jobLandedFiles?: readonly string[];
+  /** Whether the job was forbidden to write — see `jobWasReadOnly` on a single gate. */
+  jobWasReadOnly?: boolean;
+  /** Whether a completion report is on record for the item. */
+  jobReportPresent?: boolean;
 }
 
 export interface OpenManualGatesResult {
@@ -182,6 +224,24 @@ export function openManualEvidenceGateForCriterion(input: {
   askedByAgentId: string;
   /** Why the leaf is blocked, quoted in the gate so the operator sees the refusal it answers. */
   reason?: string;
+  /**
+   * Whether the job this gate is about touched **any** file.
+   *
+   * The gate offers two decisions and lists the recommended one first, and every operator surface renders the first
+   * option as the recommended one. On a job that wrote nothing, recommending *"the criterion is met"* invites a
+   * decision nobody can check against a diff: measured 2026-12-07 on suite 21's `s21r6`, where a leaf spent eleven
+   * iterations being refused a frozen file, landed nothing, and the closure still offered acceptance as the
+   * recommended answer. The recommendation follows the evidence: a job that landed nothing recommends rejection.
+   */
+  jobLandedFiles?: readonly string[];
+  /**
+   * Whether the job was **forbidden** to write. A leaf whose own criteria say *"no file in the checkout was created,
+   * modified or deleted"* is dispatched read-only, and its empty change set is the criterion being met rather than a
+   * sign the work was not done.
+   */
+  jobWasReadOnly?: boolean;
+  /** Whether a completion report is on record — the only thing a criterion about what the report *states* can be read in. */
+  jobReportPresent?: boolean;
 }): { review: ManualEvidenceReview; question?: AgentQuestionRecord; questionCreated: boolean } {
   const { workItem, criterion } = input;
   // The **open** review for this criterion, not merely the newest one. A criterion whose gate was answered
@@ -211,13 +271,34 @@ export function openManualEvidenceGateForCriterion(input: {
   if (!input.questionStore) return { review, questionCreated: false };
 
   const questionId = manualEvidenceQuestionId(workItem.id, criterion.criterionId);
+  // The recommended answer, and it is the one the run's evidence supports. A job that touched a file leaves something
+  // to look at; a job that touched nothing leaves the operator's own inspection of the checkout, and recommending
+  // acceptance there would be recommending a decision with nothing behind it (BOARD F-193).
+  /**
+   * **The recommendation follows why nothing landed, not only that nothing did.**
+   *
+   * F-193's rule — a job that landed nothing recommends rejection — is right for a leaf that was *allowed* to write and
+   * wrote nothing. It is exactly wrong for a leaf that was **forbidden** to write: measured 2026-12-09 on suite 21's
+   * `s21r11` and `s21r12`, where every read-only reproduction leaf's closing criteria are of the form *"the completion
+   * report states …"*. The job succeeded, the report held the analysis line by line, the criteria were not provable by a
+   * tool, and the gate recommended *"Rejected — the criterion is not met"* — which the loop took, twice, re-dispatching
+   * work that was already done and, on the second run, poisoning the leaf into `cancelled` behind a high-risk gate.
+   *
+   * So: a report on record plus a leaf that could not write recommends **acceptance**; no report at all recommends
+   * rejection, because there is nothing to read anywhere; and a leaf that could write and wrote nothing keeps F-193's
+   * rejection (BOARD F-205).
+   */
+  const landedNothing = input.jobLandedFiles !== undefined && input.jobLandedFiles.length === 0;
+  const landedNothingUnasked = landedNothing && input.jobWasReadOnly !== true;
+  const recommendReject = input.jobReportPresent === false || landedNothingUnasked;
+  const options = recommendReject ? [REJECT_OPTION, ACCEPT_OPTION] : [ACCEPT_OPTION, REJECT_OPTION];
   const tagged =
     "<kampaku-question>" +
     JSON.stringify({
       id: questionId,
       type: "single_choice",
       prompt: `Acceptance criterion ${criterion.criterionId} of "${workItem.title}" cannot be decided by any tool. Is it met?`,
-      options: [ACCEPT_OPTION, REJECT_OPTION],
+      options,
       required: true,
     }) +
     "</kampaku-question>";
@@ -231,6 +312,18 @@ export function openManualEvidenceGateForCriterion(input: {
     context: [
       `**Criterion ${criterion.criterionId}** — ${criterion.text}`,
       input.reason ? `The closure gate refused the work with: *${input.reason}*` : "",
+      input.jobReportPresent === false
+        ? "The job this gate is about left **no completion report**: there is nothing on record to read this criterion "
+            + "in, so accepting would record a decision nothing supports."
+        : landedNothingUnasked
+          ? "The job this gate is about changed **no file**: there is no diff to read, so accepting would record a "
+              + "decision nothing supports. Read the checkout yourself before choosing, and if the work was never "
+              + "done, reject."
+          : input.jobWasReadOnly === true && landedNothing
+            ? "The job this gate is about was **read-only** — its own criteria forbid it to change anything — so the "
+                + "empty change set is expected and is not a sign the work was skipped. The evidence to read is its "
+                + "completion report, which is on record."
+            : "",
       "A tool cannot witness this criterion, so the decision is the evidence. Accepting it records the "
         + "emperor's decision against the criterion and lets the leaf close; rejecting it keeps the leaf "
         + "blocked and is reported as a rejection, never as missing evidence.",
@@ -243,7 +336,11 @@ export function openManualEvidenceGateForCriterion(input: {
 
 export function openManualEvidenceGates(input: OpenManualGatesInput): OpenManualGatesResult {
   const empty: OpenManualGatesResult = { criteria: [], reviews: [], questions: [], questionsCreated: 0 };
-  const criteria = manualCriteriaAwaitingDecision(input.workItem, input.journalStore);
+  const criteria = manualCriteriaAwaitingDecision(
+    input.workItem,
+    input.journalStore,
+    input.refusedCriterionIds,
+  );
   if (criteria.length === 0 || !input.journalStore) return empty;
 
   const reviews = criteria.map(
@@ -254,6 +351,9 @@ export function openManualEvidenceGates(input: OpenManualGatesInput): OpenManual
         journalStore: input.journalStore as JournalStore,
         askedByAgentId: input.askedByAgentId,
         reason: input.reason,
+        jobLandedFiles: input.jobLandedFiles,
+        jobWasReadOnly: input.jobWasReadOnly,
+        jobReportPresent: input.jobReportPresent,
       }).review,
   );
 
@@ -279,6 +379,9 @@ export function openManualEvidenceGates(input: OpenManualGatesInput): OpenManual
       questionStore: input.questionStore,
       askedByAgentId: input.askedByAgentId,
       reason: input.reason,
+      jobLandedFiles: input.jobLandedFiles,
+      jobWasReadOnly: input.jobWasReadOnly,
+      jobReportPresent: input.jobReportPresent,
     });
     if (opened.question) questions.push(opened.question);
     if (opened.questionCreated) questionsCreated += 1;

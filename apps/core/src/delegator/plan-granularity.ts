@@ -1,3 +1,5 @@
+import { readsAsDefectReport } from "./pre-change-evidence.js";
+
 export const PLAN_GRANULARITIES = ["standard", "fine"] as const;
 export type PlanGranularity = (typeof PLAN_GRANULARITIES)[number];
 
@@ -91,8 +93,19 @@ export function complexityBudget(
 } {
   const budget = GRANULARITY_BUDGETS[granularity];
   const featureCount = countIntentFeatures(intent);
-  const estimatedPhases =
-    phaseCount > 0
+  /**
+   * **A defect is one concern, whatever punctuation it arrives with.**
+   *
+   * `countIntentFeatures` reads commas and `and`s because a feature request lists features. A defect report lists
+   * the conditions of one failure — *"when I run X I get Y, but the README says Z, find and fix it"* — and counting
+   * those clauses as features inflated the floor to five leaves for a one-line repair, which is the ceremony suite
+   * 21 exists to measure (measured 2026-12-02 on `s21r1`; run `s21r1`'s plan held two leaves and the floor asked for
+   * five). A repair owes two: the reproduction and the change.
+   */
+  const defectReport = readsAsDefectReport(intent);
+  const estimatedPhases = defectReport
+    ? 2
+    : phaseCount > 0
       ? phaseCount
       : Math.max(3, Math.min(6, Math.ceil(featureCount / 2)));
   const minFromFeatures = granularity === "standard" ? 1 : featureCount * 2;

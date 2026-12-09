@@ -22,6 +22,7 @@ import {
   type PlannedWorkItem,
 } from "./types.js";
 import { z } from "zod";
+import { readsAsDefectReport } from "../application/pm/reproduction-evidence.js";
 import {
   assertTurnBudget,
   TurnBudgetExceededError,
@@ -386,6 +387,23 @@ export async function expandUntilBudget(options: {
   const mode = options.mode ?? "greenfield";
   const maxDepth = options.maxDepth ?? MAX_EXPAND_DEPTH;
   let plan = { ...options.plan, work_items: [...options.plan.work_items] };
+
+  /**
+   * **A defect report is not expanded.** Measured 2026-12-02 on eval suite 21's run `s21r2`: a request to fix one
+   * regex, against a checkout whose own declared check is `npm test`, came out of the planner as three phases and
+   * then out of this expansion as **thirteen work items** — including four `Split overweight task` coordinators,
+   * six cancelled slices, and a verification leaf whose deliverable was `docs/audit/latest.md`, a file nobody asked
+   * for. Small work gets a small plan; the promise suite 21 measures is *reproduce, fix, verify*, which is three
+   * leaves and no more. When the intent reads as a defect report the plan the planner wrote is the plan.
+   */
+  if (readsAsDefectReport(options.intent)) {
+    // The turn's clock is checked before this return and not after it: a defect report is not expanded, but it is
+    // still planned inside a turn, and *"stops an expansion whose deadline is crossed mid-loop"* is a promise this
+    // function keeps for every caller (eval-plan-budget). Returning without the check let a crossed deadline through
+    // as a success.
+    assertTurnBudget(options.turn, "Plan expansion");
+    return plan;
+  }
 
   for (let depth = 0; depth < maxDepth; depth += 1) {
     assertTurnBudget(options.turn, "Plan expansion");

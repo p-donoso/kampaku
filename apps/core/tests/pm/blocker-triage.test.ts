@@ -143,7 +143,7 @@ describe("blocker triage workflow", () => {
     expect(ctx.pmStore.getWorkItem(workItemId)?.status).toBe("blocked");
   });
 
-  it("does not auto-resolve a blocker when its triage recipient cannot act", async () => {
+  it("does not auto-resolve a blocker when the triage assignee is not the one who can act", async () => {
     const ctx = createContext();
     const project = createProject(ctx.store, { slug: "svg-lab", name: "SVG Lab", status: "planning" });
     const lead = ctx.agentStore.createSubAgent({
@@ -194,6 +194,13 @@ describe("blocker triage workflow", () => {
       blockageStore: ctx.blockageStore,
     });
     expect(gate.gated).toBe(false);
+
+    // **The blocker is addressed to the lead; the triage item is handed to a seat that does not hold it.**
+    // A seat gets the blocker workflow because a pending blocker is addressed to it (BOARD F-218) — not
+    // merely because it was assigned a triage task. This is the case that must still refuse.
+    const triageItem = findTriageWorkItemForBlocker(ctx.pmStore, project.id, blocker.id);
+    expect(triageItem).toBeDefined();
+    ctx.pmStore.updateWorkItem(triageItem!.id, { assigneeAgentId: backend.id });
 
     await expect(playProject(
       {

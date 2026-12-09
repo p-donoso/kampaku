@@ -6,6 +6,7 @@ import {
   granularityPromptBlock,
   type PlanGranularity,
 } from "./plan-granularity.js";
+import { maintenanceReproductionBlock } from "./pre-change-evidence.js";
 import {
   decomposeIntentStub,
   parsePlannedProject,
@@ -20,7 +21,8 @@ import {
   type TurnDeadline,
 } from "../agents/runtime/turn-budget.js";
 
-export function buildDecomposeSystemPrompt(granularity: PlanGranularity): string {
+export function buildDecomposeSystemPrompt(granularity: PlanGranularity, intent = ""): string {
+  const reproduction = maintenanceReproductionBlock(intent);
   return `You are a project planning assistant for Kampaku.
 All roadmaps and work items you produce are EXECUTION PLANS FOR AI AGENTS — not human task lists.
 Agents (not humans) will perform the work. A project-lead agent maintains coherence across heavy delegation.
@@ -75,6 +77,7 @@ Recursive decomposition (mandatory):
 - Prefer emitting the full tree yourself. The platform will recursively expand remaining coarse nodes.
 
 ${granularityPromptBlock(granularity)}
+${reproduction ? `\n${reproduction}\n` : ""}
 
 Micro-task rules (mandatory for leaf tasks):
 - One concern per leaf: one component, one endpoint, one test file, or one config file — not full features.
@@ -86,6 +89,61 @@ Micro-task rules (mandatory for leaf tasks):
 - NEVER assign kampaku-* platform agents (kampaku-manager subtree) to external projects — only the project's own team under {slug}-lead.
 
 Respond with valid JSON only.`;
+}
+
+/**
+ * Parse a planning response, asking the model to correct the **shape** once before the plan is lost.
+ *
+ * This is the same recovery `expand-phase-leaves.parseExpandedLeaves` already runs for one node, at the plan
+ * layer: show the producer its own output and the exact error, and re-parse. It runs only when the response
+ * cannot be read as a plan — not when `validatePlan` later rejects a well-shaped plan, which already has its
+ * own repair pass in `plan-and-delegate`.
+ */
+async function parsePlanResponse(
+  broker: ModelBroker,
+  content: string,
+  intent: string,
+  turn: TurnDeadline | undefined,
+): Promise<PlannedProject> {
+  const attempt = (raw: string): PlannedProject | { error: unknown; parsed: unknown } => {
+    let decoded: unknown;
+    try {
+      decoded = JSON.parse(raw) as unknown;
+    } catch (error) {
+      return { error, parsed: undefined };
+    }
+    try {
+      return parsePlannedProject(decoded);
+    } catch (error) {
+      return { error, parsed: decoded };
+    }
+  };
+
+  const first = attempt(content);
+  if (!("error" in first)) return first;
+
+  assertTurnBudget(turn, "Plan repair");
+  const repair = await broker.chat([
+    {
+      role: "system",
+      content:
+        "You repair Kampaku plans that could not be read. Return only the corrected JSON object, matching the " +
+        "documented plan schema exactly: {\"work_items\": [{\"title\": string, \"description\": string, " +
+        "\"acceptance_criteria\": [string], …}]}. Preserve every item, title, description and acceptance " +
+        "criterion from the invalid response. Do not add commentary.",
+    },
+    {
+      role: "user",
+      content: JSON.stringify({
+        intent,
+        invalid_response: content.slice(0, 12000),
+        validation_error: first.error instanceof Error ? first.error.message.slice(0, 600) : String(first.error),
+      }),
+    },
+  ]);
+  const repaired = attempt(repair.content);
+  if (!("error" in repaired)) return repaired;
+  throw repaired.error;
 }
 
 export interface DecomposeIntentOptions {
@@ -146,7 +204,7 @@ export async function decomposeIntent(options: DecomposeIntentOptions): Promise<
     }));
 
     const result = await options.broker.chat([
-      { role: "system", content: buildDecomposeSystemPrompt(granularity) },
+      { role: "system", content: buildDecomposeSystemPrompt(granularity, options.intent) },
       {
         role: "user",
         content: JSON.stringify({
@@ -160,11 +218,15 @@ export async function decomposeIntent(options: DecomposeIntentOptions): Promise<
       },
     ]);
 
-    const raw = JSON.parse(result.content) as unknown;
     // Through `parsePlannedProject`, not `plannedProjectSchema.parse`: a model that writes `"parent_ref":
     // null` for a parentless node is saying what it means, and the bare parse threw the whole plan away for
     // it. See `nullsMeanAbsent`.
-    const parsed = parsePlannedProject(raw);
+    //
+    // And when the response is not a plan at all — the shape lives elsewhere, or JSON does not parse — the
+    // model is asked **once** to re-emit it in the documented shape, showing it the error. Measured on suite
+    // 21's `s21r13` (BOARD F-218): five separate previews failed on `work_items` and every one was a retry
+    // the seat had to make by hand; one repair inside the call turns that into a plan.
+    const parsed = await parsePlanResponse(options.broker, result.content, options.intent, options.turn);
 
     if (options.projectSlug && parsed.project) {
       parsed.project.slug = options.projectSlug;

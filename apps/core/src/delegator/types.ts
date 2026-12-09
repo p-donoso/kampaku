@@ -123,13 +123,70 @@ export function nullsMeanAbsent(value: unknown): unknown {
 }
 
 /**
+ * The same plan, moved into the shape the schema documents when the producer named the array differently.
+ *
+ * Measured 2026-12-09 on suite 21's `s21r13` (BOARD F-218): the planner answered five previews in a row with
+ * `path: ["work_items"], expected array, received undefined`. The plan had the items — the model had simply
+ * emitted the array itself, or a single item object, instead of `{"work_items": [...]}`. Three of five
+ * attempts were spent on a shape the parse could have accepted without losing anything, and the refusal named
+ * the key but neither the shape it got nor the repair.
+ *
+ * Two normalisations, both lossless:
+ *
+ * - a top-level array **is** the item list (`[item, …]` → `{ work_items: [item, …] }`);
+ * - a single item object where an array belongs is a one-leaf plan (`{ work_items: item }`).
+ *
+ * Nothing is invented: if the document carries no items at all, the parse still refuses, and the error names
+ * the shape it received.
+ */
+export function normalizePlanShape(raw: unknown): unknown {
+  if (Array.isArray(raw)) return { work_items: raw };
+  if (raw && typeof raw === "object") {
+    const record = { ...(raw as Record<string, unknown>) };
+    if (record.work_items && typeof record.work_items === "object" && !Array.isArray(record.work_items)) {
+      record.work_items = [record.work_items];
+    }
+    return record;
+  }
+  return raw;
+}
+
+/** The sentence a plan that cannot be read gets, naming the shape received and the repair. */
+export function planShapeRefusal(raw: unknown, error: unknown): string {
+  const keys = raw && typeof raw === "object" && !Array.isArray(raw) ? Object.keys(raw) : [];
+  const received = Array.isArray(raw)
+    ? "a top-level JSON array with no `work_items` object"
+    : keys.length > 0
+      ? `an object whose keys are [${keys.join(", ")}]`
+      : `a JSON ${raw === null ? "null" : typeof raw}`;
+  const detail = error instanceof Error ? error.message.slice(0, 240) : String(error).slice(0, 240);
+  return (
+    `A plan must carry its items in \`work_items\`, an array of at least one item: ` +
+    `{"work_items":[{"title":"…","acceptance_criteria":["…"]}]}. ` +
+    `This response was ${received}. Re-emit the plan with the items under \`work_items\` (${detail}).`
+  );
+}
+
+/**
  * Parses a model-produced plan, tolerating the one thing JSON makes unavoidable.
  *
  * Every path that turns a plan response into a `PlannedProject` goes through here, so "how does this shape
  * need to be softened" has one answer rather than one per call site.
  */
 export function parsePlannedProject(raw: unknown): PlannedProject {
-  return plannedProjectSchema.parse(nullsMeanAbsent(raw));
+  const normalized = normalizePlanShape(raw);
+  const parsed = plannedProjectSchema.safeParse(nullsMeanAbsent(normalized));
+  if (!parsed.success) {
+    // A missing/!array `work_items` is the producer's mistake about the **shape**, not a bad value inside a
+    // well-shaped item. Name the shape it sent and the repair, so a seat can act on the sentence instead of
+    // retrying the same call (BOARD F-218).
+    const workItemsIssue = parsed.error.issues.find((issue) => issue.path[0] === "work_items");
+    if (workItemsIssue && (workItemsIssue.code === "invalid_type" || workItemsIssue.code === "too_small")) {
+      throw new Error(planShapeRefusal(raw, workItemsIssue));
+    }
+    throw parsed.error;
+  }
+  return parsed.data;
 }
 
 export function isContainerPlannedItem(item: PlannedWorkItem, allItems: PlannedWorkItem[]): boolean {

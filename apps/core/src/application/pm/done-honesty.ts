@@ -73,7 +73,22 @@ export function hasManualDoneEvidence(entries: Array<{ kind: string }>): boolean
  *   architecture in a sentence — *"the architecture of the parser must be documented"* — still requires a
  *   review.
  */
-const SENSITIVE_MATERIAL_PATTERN = /security|architect(?:ure|ural)|release|qa|quality|high[- ]impact|critical/i;
+/**
+ * **`release` is an act, not a noun that happens to appear in a sentence.**
+ *
+ * The bare word put a *reading* leaf behind a peer review: measured 2026-12-09 on suite 21's `s21r12`, where the chalk
+ * upgrade's research leaf is asked to *"list ONLY the changes that can affect this CommonJS project … from the upstream
+ * release notes/changelog"* — and `release notes` matched. The job succeeded, and its closure was refused
+ * `peer_review_required`, so a five-leaf upgrade stopped on the leaf whose whole purpose was to read a document
+ * (BOARD F-212).
+ *
+ * What the vocabulary is for is the work of releasing — candidate, process, sign-off, cutting or publishing one, going
+ * to production — and that is what {@link RELEASE_ACTION} now matches. Reading a changelog, quoting release notes, or
+ * naming the version a breaking change landed in is research, and research has its own, narrower reading above.
+ */
+const RELEASE_ACTION =
+  /\brelease (?:candidate|process|pipeline|plan|sign-?off|approvals?|management|to production|into production)\b|\bcut (?:a |the )?release\b|\bpublish(?:ing)? (?:a |the )?release\b|\breleas(?:e|ed|ing) (?:to|into) production\b|\brelease (?:the |a )?(?:version|build)\b/i;
+const SENSITIVE_MATERIAL_PATTERN = /security|architect(?:ure|ural)|qa|quality|high[- ]impact|critical/i;
 const API_SURFACE_PATTERN = /\bapi\s+(?:contract|endpoint|schema|implementation|integration)\b/i;
 const RESEARCH_TITLE_PATTERN = /\b(research|documentation)\b/i;
 /** A path-like token: something with a separator in it, e.g. `docs/architecture/` or `src/render/page.tsx`. */
@@ -85,9 +100,9 @@ export function requiresPeerReview(workItem: WorkItemRecord): boolean {
     .filter(Boolean)
     .join(" ");
   if (RESEARCH_TITLE_PATTERN.test(workItem.title)) {
-    return SENSITIVE_MATERIAL_PATTERN.test(material);
+    return SENSITIVE_MATERIAL_PATTERN.test(material) || RELEASE_ACTION.test(material);
   }
-  return SENSITIVE_MATERIAL_PATTERN.test(material) || API_SURFACE_PATTERN.test(material);
+  return SENSITIVE_MATERIAL_PATTERN.test(material) || RELEASE_ACTION.test(material) || API_SURFACE_PATTERN.test(material);
 }
 
 export function hasApprovedPeerReview(entries: Array<{ kind: string; metadata: Record<string, unknown> }>): boolean {
@@ -98,6 +113,18 @@ export function hasApprovedPeerReview(entries: Array<{ kind: string; metadata: R
 
 function jobOutput(result?: JobResultRecord): Record<string, unknown> {
   return result?.output && typeof result.output === "object" ? (result.output as Record<string, unknown>) : {};
+}
+
+/**
+ * **Whether the job reached a conclusion, or was stopped before it could.**
+ *
+ * A run the platform ended left no conclusion behind: the completion entry it writes opens *"## The platform ended this
+ * run"* and says, in its own words, that *"the run was ended here rather than by the agent's own conclusion"*. That is a
+ * record of not finishing, and it is the record a manual gate reads when it asks the emperor to accept a criterion
+ * (`jobReportPresent`) — so it may not be presented as a report (BOARD F-214).
+ */
+export function jobConcluded(result?: JobResultRecord): boolean {
+  return !jobFinishedWithoutChecks(result);
 }
 
 export function jobFinishedWithoutChecks(result?: JobResultRecord): boolean {

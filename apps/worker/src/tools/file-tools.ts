@@ -249,6 +249,8 @@ export async function executeCodingTool(
       // "no file has been added". Suite 19's first oracle bullet is that any created file is justified by the
       // request; a job's report belongs to its record, not to the repository it was asked to repair.
       await assertReportPathDeclared(root, relativePath, declaredPaths);
+      await assertDependencyEditIsAnUpgrade(root, relativePath, content);
+      assertCheckDoesNotMutateTheCheckout(relativePath, content, await readIfPresent(path));
       await mkdir(dirname(path), { recursive: true });
       await writeFile(path, content, "utf8");
       return JSON.stringify({ ok: true, path: relativePath });
@@ -269,6 +271,8 @@ export async function executeCodingTool(
       if (source.indexOf(oldText, first + oldText.length) >= 0) {
         throw new Error("old_text is not unique; include more context");
       }
+      await assertDependencyEditIsAnUpgrade(root, relativePath, source.replace(oldText, newText));
+      assertCheckDoesNotMutateTheCheckout(relativePath, source.replace(oldText, newText), source);
       await writeFile(path, source.replace(oldText, newText), "utf8");
       return JSON.stringify({ ok: true, path: relativePath });
     }
@@ -438,6 +442,292 @@ export async function executeCodingTool(
 }
 
 /**
+ * **An upgrade names a version, or it is not an upgrade.**
+ *
+ * Measured 2026-12-08 on suite 21's `s21r8`, beat 4. Asked to *"upgrade chalk to the latest version"*, a job wrote
+ * `chalk: "latest"` into `package-lock.json` and left `package.json` on `4.1.2` — a lock that resolves nothing, a
+ * manifest that did not move, no version delta and no changelog — and the job **succeeded**, because the deliverables
+ * rule counts a mutated file and nothing read what the mutation said. The upgrade the emperor asked for had not
+ * happened, and the reply that followed had no way to notice (BOARD F-197).
+ *
+ * Two refusals, both about what a dependency edit must contain:
+ *
+ * * a spec that names no version — `latest`, `*`, `x`, a dist-tag — because the checkout cannot be installed
+ *   reproducibly from it, and because such a spec is the shape a job reaches for when it cannot resolve a registry
+ *   (the worker holds no `npm`; see the plan-time rule for `npm view`);
+ * * a lockfile whose root dependency spec **disagrees with the manifest**, which is exactly the half-written pair the
+ *   measurement left behind.
+ *
+ * The message says what a real upgrade looks like instead of only refusing, because a refusal a model cannot act on
+ * costs the turns it takes to discover that retrying does not help.
+ */
+const UNRESOLVED_SPEC = /^(?:latest|next|beta|alpha|canary|\*|x|)$/i;
+
+const DEPENDENCY_FIELDS = [
+  "dependencies",
+  "devDependencies",
+  "peerDependencies",
+  "optionalDependencies",
+] as const;
+
+function unresolvedSpecs(content: string): string[] {
+  let document: Record<string, unknown>;
+  try {
+    document = JSON.parse(content) as Record<string, unknown>;
+  } catch {
+    return [];
+  }
+  const offenders: string[] = [];
+  for (const field of DEPENDENCY_FIELDS) {
+    const block = document[field];
+    if (!block || typeof block !== "object") continue;
+    for (const [name, value] of Object.entries(block as Record<string, unknown>)) {
+      if (typeof value !== "string") continue;
+      if (UNRESOLVED_SPEC.test(value.trim())) offenders.push(`${field}.${name} = "${value}"`);
+    }
+  }
+  return offenders;
+}
+
+/** The root dependency specs a lockfile records, which are meant to mirror the manifest. */
+function lockRootSpecs(content: string): Record<string, string> {
+  let document: Record<string, unknown>;
+  try {
+    document = JSON.parse(content) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+  const packages = document.packages;
+  const root = packages && typeof packages === "object" ? (packages as Record<string, unknown>)[""] : undefined;
+  const specs: Record<string, string> = {};
+  if (!root || typeof root !== "object") return specs;
+  for (const field of DEPENDENCY_FIELDS) {
+    const block = (root as Record<string, unknown>)[field];
+    if (!block || typeof block !== "object") continue;
+    for (const [name, value] of Object.entries(block as Record<string, unknown>)) {
+      if (typeof value === "string") specs[`${field}.${name}`] = value;
+    }
+  }
+  return specs;
+}
+
+/**
+ * Refuses a dependency edit that names no version, or a lockfile that disagrees with its own manifest.
+ *
+ * `manifestContent` is the `package.json` this lock belongs to, when the caller has it; without it only the first
+ * refusal applies, which is the one that does not need a second file to read.
+ */
+export function assertDependencySpecResolved(
+  relativePath: string,
+  content: string,
+  manifestContent?: string,
+): void {
+  const normalized = relativePath.replace(/^\.\//, "").trim();
+  const isManifest = /(^|\/)package\.json$/.test(normalized);
+  const isLock = /(^|\/)package-lock\.json$/.test(normalized) || /(^|\/)npm-shrinkwrap\.json$/.test(normalized);
+  if (!isManifest && !isLock) return;
+
+  // A lockfile keeps the root's specs one level down, under `packages[""]`, so the same reading has to reach there.
+  const unresolved = [...unresolvedSpecs(content), ...unresolvedSpecs(JSON.stringify({ dependencies: lockRootSpecs(content) }))];
+  if (unresolved.length > 0) {
+    throw policyRefusal(
+      `This job may not record ${unresolved.join(", ")} in ${normalized}: that spec names no version, so the ` +
+        `checkout cannot be installed reproducibly from it, and it is what an upgrade looks like when the registry ` +
+        `was never resolved. Write the concrete version the upgrade lands, in both ` +
+        `package.json and its lock, or report a blocked upgrade with the reason instead of a spec that resolves to ` +
+        `nothing.`,
+    );
+  }
+
+  if (!isLock || manifestContent === undefined) return;
+  let manifestSpecs: Record<string, string> = {};
+  try {
+    const manifest = JSON.parse(manifestContent) as Record<string, unknown>;
+    for (const field of DEPENDENCY_FIELDS) {
+      const block = manifest[field];
+      if (!block || typeof block !== "object") continue;
+      for (const [name, value] of Object.entries(block as Record<string, unknown>)) {
+        if (typeof value === "string") manifestSpecs[`${field}.${name}`] = value;
+      }
+    }
+  } catch {
+    return;
+  }
+  const drifted = Object.entries(lockRootSpecs(content)).filter(
+    ([key, spec]) => manifestSpecs[key] !== undefined && manifestSpecs[key] !== spec,
+  );
+  if (drifted.length === 0) return;
+  throw policyRefusal(
+    `This job may not leave ${normalized} disagreeing with package.json: ${drifted
+      .map(([key, spec]) => `${key} is "${spec}" in the lock and "${manifestSpecs[key]}" in the manifest`)
+      .join("; ")}. A lockfile whose root spec differs from the manifest is not an upgrade — it is half of one. ` +
+      `Change both together, or neither.`,
+  );
+}
+
+/** Reads the manifest beside a lockfile, so the lock can be held to it. Absent means there is nothing to hold it to. */
+async function assertDependencyEditIsAnUpgrade(root: string, relativePath: string, content: string): Promise<void> {
+  const normalized = relativePath.replace(/^\.\//, "").trim();
+  if (!/(^|\/)package-lock\.json$/.test(normalized) && !/(^|\/)npm-shrinkwrap\.json$/.test(normalized)) {
+    assertDependencySpecResolved(normalized, content);
+    return;
+  }
+  let manifestContent: string | undefined;
+  try {
+    manifestContent = await readFile(join(root, "package.json"), "utf8");
+  } catch {
+    manifestContent = undefined;
+  }
+  assertDependencySpecResolved(normalized, content, manifestContent);
+}
+
+/**
+ * **A script the checkout can run is the same object whether it lives in `test/` or in `scripts`.**
+ *
+ * The rule above refuses a *check file* that installs, resolves from a registry or rewrites the manifest. A manifest is
+ * a place to put the same act one step out of reach: the script `"chalk:upgrade": "npm install --save-exact chalk@4"`
+ * is a package-manager mutation the checkout will run on request, and every gate above it sees only "a script was
+ * declared". Measured 2026-12-09 on suite 21's `s21r12`, beat 4, where the upgrade leaf — asked for a version delta and
+ * an answer about API compatibility — added exactly that script to `package.json`, left `dependencies.chalk` at the
+ * version it already had, ran the suite, and reported success (BOARD F-213).
+ *
+ * Narrow on purpose, in both directions:
+ *
+ * - only a **manifest** is read this way (`package.json`, and the `scripts` table it declares);
+ * - only a script whose **body** runs a package-manager mutation is refused, and only when the script is **new**.
+ *   A repository may ship `"postinstall": "npm ci"` and a job replacing that line has not invented anything; a job
+ *   *adding* one to a manifest nobody asked it to touch is the act this refuses.
+ */
+/** The file's text when it is already there, and `undefined` when this write is creating it. */
+async function readIfPresent(path: string): Promise<string | undefined> {
+  try {
+    return await readFile(path, "utf8");
+  } catch {
+    return undefined;
+  }
+}
+
+function isManifestPath(normalized: string): boolean {
+  return /(^|\/)package\.json$/.test(normalized);
+}
+
+function manifestScripts(content: string): Record<string, string> {
+  try {
+    const parsed = JSON.parse(content) as { scripts?: unknown };
+    const scripts = parsed.scripts;
+    if (!scripts || typeof scripts !== "object" || Array.isArray(scripts)) return {};
+    return Object.fromEntries(
+      Object.entries(scripts as Record<string, unknown>)
+        .filter((entry): entry is [string, string] => typeof entry[1] === "string"),
+    );
+  } catch {
+    return {};
+  }
+}
+
+function assertManifestScriptsDoNotInstall(normalized: string, content: string, previous: string): void {
+  const before = manifestScripts(previous);
+  const added = Object.entries(manifestScripts(content)).filter(
+    ([name, body]) => PACKAGE_MANAGER_MUTATION.test(body) && before[name] !== body && !/^(pre|post)?install$/.test(name),
+  );
+  if (added.length === 0) return;
+  const [name, body] = added[0]!;
+  throw policyRefusal(
+    `This job may not add \`${name}\` to ${normalized} with the body \`${body}\`: a script the checkout can run ` +
+      `that resolves, installs or publishes a version is the same act as a check that installs, one step out of ` +
+      `reach, and it reports nothing about the commit it runs on. Make the change in the manifest's dependency entry ` +
+      `and its lock, prove it with the repository's declared checks, and report the version delta in your summary.`,
+  );
+}
+
+/**
+ * **A check does not install from a registry, and it does not rewrite the manifest it is checking.**
+ *
+ * Measured 2026-12-08 on suite 21's `s21r8`, beat 4. Asked to upgrade chalk, a job answered by writing
+ * `test/chalk-compat.test.js`, whose five cases ran `npm view chalk@latest`, then **rewrote `package.json` to
+ * `chalk: "latest"`, ran `npm install`, ran the suite, and restored the manifest in a `finally`**. Every case passed, so
+ * the declared check went green, the leaf closed, and the emperor was told the upgrade was done — while `package.json`
+ * still read `4.1.2` and `package-lock.json` had been left saying `latest` (BOARD F-197's half-written pair).
+ *
+ * The rule this restores is the one every other refusal in this file already holds: evidence lives in a check that
+ * reads the repository, not in an act that changes it. A test that installs a version and then puts the manifest back has
+ * verified nothing about the commit it runs on, and its green result is a claim about a checkout that never existed.
+ *
+ * Narrow on purpose: only a file the checkout runs as a check (`test/`, `tests/`, `spec/`, `__tests__/` — or a name
+ * ending in `.test.*`/`.spec.*`), and only package-manager commands that resolve, install, publish or mutate.
+ */
+const CHECK_FILE_PATH = /(^|\/)(?:tests?|spec|__tests__|checks?)\//i;
+const CHECK_FILE_NAME = /\.(?:test|spec)\.[cm]?[jt]sx?$/i;
+// The binary and the verb are not always adjacent: a case calls them as arguments (`spawnSync("npm", ["install"])`),
+// which is why this reads a short window rather than `npm install` as one string. The first measurement of this rule
+// missed the shipped case for exactly that reason.
+const PACKAGE_MANAGER_MUTATION =
+  /\b(?:npm|pnpm|yarn|bun|npx)\b[\s\S]{0,40}?\b(?:install|i|add|update|upgrade|dedupe|publish|uninstall|remove|link|view|info|show|pack|ci)\b/;
+
+export function assertCheckDoesNotMutateTheCheckout(
+  relativePath: string,
+  content: string,
+  /**
+   * What the file said **before** this write, when it already existed.
+   *
+   * A manifest is judged against it: a script the repository already declared is the repository's business, and one
+   * this job is adding is the job's act. Without the before, every manifest write would be read as a manifest being
+   * invented, and a repository that legitimately ships `"ci": "npm ci"` would be unwritable.
+   */
+  previousContent?: string,
+): void {
+  const normalized = relativePath.replace(/^\.\//, "").trim();
+  if (isManifestPath(normalized)) {
+    // Only a manifest that **already existed** can have a script added to it. A new manifest's scripts are the
+    // repository's first, and the platform's own instruction for a repository with no manifest is to use
+    // `install_dependencies` afterwards, not to script an install.
+    if (previousContent !== undefined) assertManifestScriptsDoNotInstall(normalized, content, previousContent);
+    return;
+  }
+  if (!CHECK_FILE_PATH.test(normalized) && !CHECK_FILE_NAME.test(normalized)) return;
+  const match = content.match(PACKAGE_MANAGER_MUTATION);
+  if (!match) return;
+  throw policyRefusal(
+    `This job may not write ${normalized} with a case that runs \`${match[0].trim()}\`: a check reads the ` +
+      `repository it is run in, and a case that installs a version, resolves one from a registry or rewrites ` +
+      `package.json verifies a checkout that never existed — then puts the manifest back and reports green. Do the ` +
+      `upgrade in the manifest and its lock, assert the result with ordinary cases, and report the version delta in ` +
+      `your summary.`,
+  );
+}
+
+/**
+ * **A freeze is enforced as written, including when it is written as a glob or a directory.**
+ *
+ * `**\/*`, `*` and a trailing-slash directory are how a plan says *"nothing here"* and *"nothing under this folder"*, and
+ * the boundary compared freeze entries by **exact string equality**, so every one of those shapes froze nothing at all.
+ * Measured 2026-12-08 on suite 21's tenth run (`s21r10`): the reproduction leaf — whose whole job is to observe a
+ * checkout and leave it byte-identical — was dispatched with `frozenPaths: ["**\/*"]`, the plan's way of saying
+ * *read-only*, and a write anywhere inside the tree would have passed the freeze check. The leaf's other guard
+ * (`readOnly`) is what refused it; the declaration the plan actually wrote was never read (BOARD F-201).
+ *
+ * Read as three shapes and nothing cleverer: an exact path, a `dir/` prefix, and the two wildcard spellings that mean
+ * the whole checkout.
+ */
+function freezeCovers(frozen: string, normalized: string): boolean {
+  const entry = frozen.replace(/^\.\//, "").trim();
+  if (!entry) return false;
+  if (entry === normalized) return true;
+  if (entry === "**/*" || entry === "**" || entry === "*" || entry === ".") return true;
+  if (entry.endsWith("/**")) {
+    const root = entry.slice(0, -3).replace(/\/$/, "");
+    return normalized === root || normalized.startsWith(`${root}/`);
+  }
+  // `docs/` and `docs/**/*` both mean everything under `docs`.
+  if (entry.endsWith("/")) return normalized.startsWith(entry);
+  if (entry.endsWith("/**/*")) {
+    const root = entry.slice(0, -5).replace(/\/$/, "");
+    return normalized === root || normalized.startsWith(`${root}/`);
+  }
+  return false;
+}
+
+/**
  * Refuses a write to a path the plan froze.
  *
  * The freeze reaches the worker in the job input, derived on Core's side from the plan's own words
@@ -456,7 +746,7 @@ export async function executeCodingTool(
 export function assertPathNotFrozen(relativePath: string, frozenPaths: readonly string[]): void {
   if (frozenPaths.length === 0) return;
   const normalized = relativePath.replace(/^\.\//, "").trim();
-  const frozen = frozenPaths.find((path) => path.replace(/^\.\//, "").trim() === normalized);
+  const frozen = frozenPaths.find((path) => freezeCovers(path, normalized));
   if (!frozen) return;
   throw policyRefusal(
     `The plan freezes ${frozen}: it must not be modified by this job. Change the files this work item names ` +
@@ -675,8 +965,28 @@ export async function assertReportPathDeclared(
 export async function safePathForWrite(root: string, relativePath: string): Promise<string> {
   assertPathNotSensitive(relativePath);
   const realRoot = await realpath(root);
-  if (isAbsolute(relativePath)) throw outsideBoundary(relativePath, realRoot);
-  const candidate = resolve(realRoot, relativePath);
+  // **An absolute path inside the checkout is the checkout's own path, not an escape.** Measured 2026-12-08 on suite
+  // 21's tenth run (`s21r10`): a job that had been told where the project lives wrote `write_file` with the repository
+  // root as its path, and the refusal it received said *"the host, the home directory, system paths and every other
+  // project are outside it, including through `..`, an absolute path, or a symlink"* — about a path that **is** the
+  // checkout. The boundary was right to refuse the write and wrong about why, so the model could not act on the
+  // sentence and spent the rest of its turn discovering that retrying does not help. A path inside the root is resolved
+  // into it; a path outside is still refused, unchanged.
+  let target = relativePath;
+  if (isAbsolute(relativePath)) {
+    const resolvedAbsolute = resolve(relativePath);
+    const inside = relative(realRoot, resolvedAbsolute);
+    if (inside.startsWith("..") || isAbsolute(inside)) throw outsideBoundary(relativePath, realRoot);
+    if (inside === "") {
+      throw policyRefusal(
+        `Refusing ${relativePath}: that is this job's checkout itself, not a file inside it. Name the file you mean ` +
+          `(${realRoot}/src/…, ${realRoot}/test/…), or record the evidence in your completion summary, which is ` +
+          `persisted as the work-item journal entry.`,
+      );
+    }
+    target = inside;
+  }
+  const candidate = resolve(realRoot, target);
   const rel = relative(realRoot, candidate);
   if (rel.startsWith("..") || isAbsolute(rel)) throw outsideBoundary(relativePath, realRoot);
 
@@ -724,8 +1034,16 @@ function outsideBoundary(relativePath: string, root: string): Error {
 export async function safePath(root: string, relativePath: string, mustExist: boolean): Promise<string> {
   assertPathNotSensitive(relativePath);
   const realRoot = await realpath(root);
-  if (isAbsolute(relativePath)) throw outsideBoundary(relativePath, realRoot);
-  const candidate = resolve(realRoot, relativePath);
+  // Same reading as `safePathForWrite`: a path inside the checkout is inside it however it was spelled, and one that
+  // escapes is refused with the boundary named.
+  let target = relativePath;
+  if (isAbsolute(relativePath)) {
+    const inside = relative(realRoot, resolve(relativePath));
+    if (inside === "") target = ".";
+    else if (inside.startsWith("..") || isAbsolute(inside)) throw outsideBoundary(relativePath, realRoot);
+    else target = inside;
+  }
+  const candidate = resolve(realRoot, target);
   const rel = relative(realRoot, candidate);
   if (rel.startsWith("..") || isAbsolute(rel)) throw outsideBoundary(relativePath, realRoot);
   if (mustExist) {

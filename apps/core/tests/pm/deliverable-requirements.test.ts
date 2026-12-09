@@ -49,6 +49,33 @@ describe("inferRequiresDeliverables", () => {
     ).toBe(true);
   });
 
+  it("reads a leaf titled as an action as a writing leaf, whatever its evidence criteria say", () => {
+    // `s21r16`: both leaves were dispatched read-only because their criteria quote checks and bans. The test
+    // leaf's only deliverable was an edit to an existing test file, and the chalk leaf's was an edit to an
+    // existing CLI file; the leading verb states the intent before any evidence prose.
+    const testLeaf = [
+      "Add parser regression tests for compact durations",
+      "Quote the verbatim npm test output and exit code in the completion report.",
+      "No file other than test/duration.test.js is written, and no dependency is added.",
+    ].join("\n");
+    expect(inferRequiresDeliverables(testLeaf)).toBe(true);
+    expect(inferReadOnlyJob(testLeaf)).toBe(false);
+
+    const chalkLeaf = [
+      "Upgrade chalk to the latest published major and adapt src/cli.js without leaving CommonJS",
+      "Quote the installed package's type and exports fields in the completion report.",
+      "package.json still declares \"type\": \"commonjs\".",
+    ].join("\n");
+    expect(inferReadOnlyJob(chalkLeaf)).toBe(false);
+
+    // The control: the reproduction leaf stays read-only; its title is not an action on the tree.
+    const reproduction = [
+      "Reproduce the 1h30m compound-duration defect on the unmodified checkout (read-only)",
+      "The completion report quotes the verbatim npm test output and exit code.",
+    ].join("\n");
+    expect(inferReadOnlyJob(reproduction)).toBe(true);
+  });
+
   it("allows an independent verification task that makes no source edits", () => {
     expect(
       inferRequiresDeliverables(

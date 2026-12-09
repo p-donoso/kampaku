@@ -86,12 +86,25 @@ export function supersedePriorPlan(
   }
 
   // 2. Milestones the new plan does not restate.
-  const milestones: RoadmapMilestoneRecord[] = pmStore.listMilestonesByProject(project.id);
-  for (const milestone of milestones) {
-    if (milestone.status === "reached" || milestone.status === "cancelled") continue;
-    if (incomingMilestones.has(normalise(milestone.title))) continue;
-    pmStore.setMilestoneStatus(milestone.id, "cancelled");
-    result.cancelledMilestones.push(milestone.title);
+  //
+  // **A settled tree's milestones are a record of completed work, not a live plan.** Measured 2026-12-09 on
+  // suite 21's `s21r15`: answering beat 2 dispatched a narrow report-only plan, and applying it cancelled the
+  // two milestones describing the repair that had just landed — the work items were `done`, only the roadmap
+  // rollup changed. A re-plan supersedes a *live* track's milestones; it does not get to erase the milestones
+  // of work that is already settled (BOARD F-178). A project with no work items at all is unchanged: that is
+  // the s07 case, where the previous plan's milestone is still the only statement of intent.
+  const existingItems = pmStore.listWorkItemsByProject(project.id);
+  const hasSettledTree =
+    existingItems.length > 0 &&
+    existingItems.every((item) => item.status === "done" || item.status === "cancelled");
+  if (!hasSettledTree) {
+    const milestones: RoadmapMilestoneRecord[] = pmStore.listMilestonesByProject(project.id);
+    for (const milestone of milestones) {
+      if (milestone.status === "reached" || milestone.status === "cancelled") continue;
+      if (incomingMilestones.has(normalise(milestone.title))) continue;
+      pmStore.setMilestoneStatus(milestone.id, "cancelled");
+      result.cancelledMilestones.push(milestone.title);
+    }
   }
 
   if (result.archivedDocuments.length === 0 && result.cancelledMilestones.length === 0) {

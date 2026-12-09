@@ -2,6 +2,7 @@ import type { AppConfig } from "../../config.js";
 import { createGoalWithPlan } from "../../planner/create-goal.js";
 import { deriveFrozenPaths, extractImpliedFilePaths } from "../../delegator/plan-validation.js";
 import { inferReadOnlyJob } from "./deliverable-requirements.js";
+import { completionRecordFromJournal } from "./report-quote.js";
 import { dispatchRequiredChecks, expectsFailingCheck } from "./leaf-checks.js";
 import { baselineBefore, type BaselineObservation } from "./baseline-checks.js";
 import type { AgentStore } from "../../persistence/agent-store.js";
@@ -21,7 +22,7 @@ import { linkedFileCheckout } from "../../delegator/check-validation.js";
 import { runPhaseCompletionHooks } from "./phase-completion-hook.js";
 import { ensurePhaseAuditorAfterLeafDone, phaseGateOwesNoFiles } from "./phase-auditor-gate.js";
 import { formatAcceptanceCriteriaForWorker } from "./acceptance-criteria.js";
-import { shouldBlockDishonestSuccess } from "./done-honesty.js";
+import { jobConcluded, shouldBlockDishonestSuccess } from "./done-honesty.js";
 import { foreignCheckoutPaths } from "./plan-repositories.js";
 import {
   buildClosureRefusal,
@@ -35,7 +36,7 @@ import {
   resolveManualEvidenceFromAnswer,
 } from "./manual-evidence-gate.js";
 import type { QuestionStore } from "../../persistence/question-store.js";
-import { ensureLeafSplitWorkItem, isOverweightLeaf } from "./leaf-splitter.js";
+import { ensureLeafSplitWorkItem, isOverweightLeaf, linkedCheckoutPath } from "./leaf-splitter.js";
 import { recallLearningsForJob } from "./job-memory.js";
 import {
   resolveProjectJobContext,
@@ -47,6 +48,13 @@ import {
   isReleasableUnderBlockedContainer,
 } from "./work-item-order.js";
 import { getProjectExecutionGate } from "./project-execution-gate.js";
+import { readDispatchRepetition } from "./dispatch-repetition.js";
+import {
+  requiredCapabilitiesForJob,
+  resolveDispatchCapability,
+  type CarrierSkill,
+  type DispatchSeat,
+} from "./dispatch-capability.js";
 import { rollupDerivedStatusForItemAndAncestors } from "./work-item-parent-rollup.js";
 import {
   cancelJobsForWorkItem,
@@ -186,6 +194,154 @@ function resolveRepositoryRole(
 
 export { resolveProjectJobContext, type ProjectJobContext };
 
+
+/**
+ * Turn the assignee's capability reading into an act: route, extend, or stop with the order written out.
+ *
+ * Pure decisions live in `dispatch-capability.ts`; this is the part that touches stores, and it writes a journal
+ * entry for the two cases that change the roster, so a seat that gained a skill mid-run can be read back later.
+ */
+function applyDispatchCapabilityOrder(
+  ctx: ExecuteWorkItemContext,
+  workItem: WorkItemRecord,
+  projectSlug: string,
+): void {
+  const assigneeId = workItem.assigneeAgentId;
+  if (!assigneeId) return;
+  const assignee = ctx.agentStore.getAgentBySlugOrId(assigneeId);
+  if (!assignee) return;
+  // A caller that predates the roster stores degrades the **answer**, never the release: the capability reading needs
+  // the catalog to say what a seat carries, and a caller without one is not a caller that cannot dispatch.
+  if (!ctx.skillStore) return;
+
+  const required = requiredCapabilitiesForJob({
+    readOnly: inferReadOnlyJob(
+      workItem.description ?? "",
+      workItem.acceptanceCriteria ?? [],
+      [],
+      linkedCheckoutPath(ctx.store, workItem.projectId),
+    ),
+    phaseGateOwesNoFiles: phaseGateOwesNoFiles(workItem, projectSlug),
+  });
+  if (required.length === 0) return;
+
+  const projectItems = ctx.pmStore.listWorkItemsByProject(workItem.projectId);
+  const leadId: string | undefined = ctx.store.getProject(workItem.projectId)?.projectLeadAgentId;
+  const inRoster = new Set<string>([assignee.id]);
+  if (leadId) {
+    inRoster.add(leadId);
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const candidate of ctx.agentStore.listAllAgents()) {
+        if (candidate.parentId && inRoster.has(candidate.parentId) && !inRoster.has(candidate.id)) {
+          inRoster.add(candidate.id);
+          changed = true;
+        }
+      }
+    }
+  }
+
+  const seats: DispatchSeat[] = [...inRoster].flatMap((agentId) => {
+    const agent = ctx.agentStore.getAgentBySlugOrId(agentId);
+    if (!agent) return [];
+    const capabilities = ctx.skillStore.getAgentCapabilities(agent.id);
+    return [
+      {
+        agentId: agent.id,
+        slug: agent.slug,
+        skills: capabilities,
+        capabilities,
+        parentId: agent.parentId ?? null,
+        inProject: projectItems.some((item) => item.assigneeAgentId === agent.id),
+      },
+    ];
+  });
+
+  const carriers: CarrierSkill[] = ctx.skillStore.listSkills().map((skill) => ({
+    slug: skill.slug,
+    capabilities: skill.capabilities,
+    projectScoped: Boolean(skill.projectId),
+  }));
+  // **An empty catalog is a caller that does not model capabilities**, and the same stance as
+  // `assertWorkCanBeLeased`'s no-worker case applies: the reading degrades the *answer*, never the release. A headless
+  // Core, a fixture and an old caller all reach this branch, and none of them is a project whose seats cannot work.
+  if (carriers.length === 0) return;
+
+  const order = resolveDispatchCapability({
+    required,
+    assignee:
+      seats.find((seat) => seat.agentId === assigneeId) ??
+      (() => {
+        const capabilities = ctx.skillStore.getAgentCapabilities(assignee.id);
+        return {
+          agentId: assignee.id,
+          slug: assignee.slug,
+          skills: capabilities,
+          capabilities,
+          parentId: assignee.parentId ?? null,
+          inProject: true,
+        };
+      })(),
+    seats,
+    carriers,
+  });
+
+  if (order.action === "proceed") return;
+
+  if (order.action === "route_to_seat") {
+    ctx.pmStore.updateWorkItem(workItem.id, { assigneeAgentId: order.target.agentId });
+    ctx.journalStore?.append({
+      projectId: workItem.projectId,
+      workItemId: workItem.id,
+      kind: "delegation",
+      fromAgentId: assigneeId,
+      toAgentId: order.target.agentId,
+      title: `Routed to ${order.target.slug}: it carries the capability this leaf needs`,
+      body: order.reason,
+    });
+    return;
+  }
+
+  if (order.action === "extend_seat") {
+    ctx.skillStore.assignSkill(assigneeId, order.skillSlug);
+    ctx.journalStore?.append({
+      projectId: workItem.projectId,
+      workItemId: workItem.id,
+      kind: "delegation",
+      toAgentId: assigneeId,
+      title: `Assigned "${order.skillSlug}" so this seat can carry the leaf`,
+      body: order.reason,
+    });
+    return;
+  }
+
+  throw new ExecuteWorkItemError(order.reason, "VALIDATION");
+}
+
+/**
+ * The work items this one was cut from.
+ *
+ * Read from the parent chain, because a split writes its slices as children of the leaf it replaced. The chain is what
+ * a slice inherits — its parent's jobs are the same work — and the repetition guard cannot count a failure across a
+ * split without it (BOARD F-195).
+ */
+export function splitLineage(
+  pmStore: PmStore,
+  item: Pick<WorkItemRecord, "id" | "parentId">,
+): string[] {
+  const byId = new Map(pmStore.listAllWorkItems().map((candidate) => [candidate.id, candidate]));
+  const lineage: string[] = [];
+  let parentId = item.parentId;
+  const seen = new Set<string>([item.id]);
+  while (parentId && !seen.has(parentId)) {
+    seen.add(parentId);
+    lineage.push(parentId);
+    parentId = byId.get(parentId)?.parentId;
+  }
+  return lineage;
+}
+
 export async function executeWorkItem(
   ctx: ExecuteWorkItemContext,
   workItemId: string,
@@ -202,7 +358,21 @@ export async function executeWorkItem(
     throw new ExecuteWorkItemError("Container tasks cannot be executed directly.", "VALIDATION");
   }
 
-  if (isOverweightLeaf(workItem)) {
+  // **A leaf that has already run and failed is not split.** Splitting is the answer to a leaf that is too big
+  // *before* it runs: the slices carry the same work in smaller pieces, and a job that failed for a reason of its own —
+  // no tool to run the command, a refusal at the write boundary — fails the same way in a smaller piece. Measured
+  // 2026-12-07 on suite 21's `s21r8`: the verify leaf failed `WORKER_NO_DELIVERABLES` asking for `git commit` and a CLI
+  // run no seat can execute, the splitter cut it into two slices, a blocker triage item was opened beside them, and the
+  // surviving slice spent the same turn discovering the same wall — four items and three jobs for one answer the first
+  // job had already given (BOARD F-195). The failure path is the repetition guard below, which now counts across the
+  // split, and the blocker the job filed; neither of them is improved by more tree.
+  const alreadyRan = readDispatchRepetition({
+    jobs: ctx.store.listJobs(),
+    workItemId: workItem.id,
+    closed: false,
+    lineage: splitLineage(ctx.pmStore, workItem),
+  }).dispatches > 0;
+  if (!alreadyRan && isOverweightLeaf(workItem)) {
     ensureLeafSplitWorkItem(ctx.pmStore, ctx.agentStore, ctx.store, workItem);
     const slices = ctx.pmStore
       .listWorkItemsByProject(workItem.projectId)
@@ -264,7 +434,85 @@ export async function executeWorkItem(
     declared: workItem.frozenPaths,
   });
 
+  /**
+   * **The same leaf, the same answer, twice: stop instead of spending a third turn.**
+   *
+   * Measured 2026-12-02 on suite 21's run `s21r3`: one leaf was dispatched four times, three of those jobs *succeeded*
+   * and the item never left `in_progress`, and the plan's real work never started because the order will not advance
+   * past a head that cannot close. Nothing counted the attempts. This does, and it blocks the leaf with the count so
+   * the operator reads a decision rather than a fifth dispatch.
+   */
+  const lineage = splitLineage(ctx.pmStore, workItem);
+  const repetition = readDispatchRepetition({
+    jobs: ctx.store.listJobs(),
+    workItemId: workItem.id,
+    closed: (workItem.status as string) === "done",
+    lineage,
+  });
+  if (repetition.stop) {
+    ctx.pmStore.updateWorkItem(workItem.id, { status: "blocked" });
+    ctx.journalStore?.append({
+      projectId: workItem.projectId,
+      workItemId: workItem.id,
+      kind: "blocker_reported",
+      title: `Stopped after ${repetition.dispatches} dispatch(es) that did not close this leaf`,
+      body: repetition.stop.reason,
+    });
+    throw new ExecuteWorkItemError(repetition.stop.reason, "VALIDATION");
+  }
+
+  /**
+   * **Work that is already done is not dispatched again.**
+   *
+   * A leaf clears a closure refusal by re-deciding it, and every surface that clears one leaves the item open until the
+   * decision lands. When the decision lands late — the operator answers the last gate, the discharge runs, the item is
+   * resumed — the item reads `todo` with its change already in the tree, and the next `play` or step dispatches it a
+   * second time. Measured 2026-12-03 on suite 21's `s21r4`: the fix job `72efab94` landed `src/duration.js` and
+   * `test/duration.test.js`, all six criteria carried accepted reviews, and the queue still held the same leaf ready to
+   * run (BOARD F-186, one step past F-184's loop).
+   *
+   * So the dispatch asks the closure first. A leaf whose settled job already satisfies every rule is **closed here**
+   * and no job is queued; a leaf whose job left it open (the retry case) answers `refused` or `no_settled_job` and
+   * proceeds exactly as before. The reading is the same one the operator's surfaces use — one question, one answer.
+   */
+  const settled = decideWorkItemClosure(ctx, workItem.id);
+  if (settled.outcome === "closed") {
+    ctx.pmStore.updateWorkItem(workItem.id, { status: "done", goalId: undefined, jobId: undefined });
+    ctx.journalStore?.append({
+      projectId: workItem.projectId,
+      workItemId: workItem.id,
+      kind: "completion_report",
+      refType: "work_item",
+      refId: workItem.id,
+      title: `Closed without a dispatch: the job already on record satisfies every rule`,
+      body:
+        "This leaf already had a settled job whose result proves its acceptance criteria, so dispatching it again would " +
+        "spend a turn to reach the same answer. Nothing was queued.",
+    });
+    return {
+      workItemId: workItem.id,
+      objective,
+      repositoryRole: projectContext.repositoryRole,
+      ...(projectContext.repositoryUrl ? { repositoryUrl: projectContext.repositoryUrl } : {}),
+    };
+  }
+
   assertWorkCanBeLeased(ctx);
+
+  /**
+   * **A seat that cannot do this leaf is not sent to do it.**
+   *
+   * Measured 2026-12-02 on suite 21's run `s21r3`: a four-leaf plan for one regex, released to a project lead holding
+   * eighteen skills and none of them carrying `code.agent`. Two jobs each spent a 24-call budget re-reading the
+   * checkout for a tool the seat does not hold and expired with nothing landed; the front office then asked the
+   * emperor whether to author a capability, and the seat that unblocked it took one turn to build.
+   *
+   * So the answer here is an order, not a refusal. Another seat carries it → the leaf is routed there. A catalog
+   * skill carries it → the skill is assigned to the assignee, which keeps the memory that seat already has. Nothing
+   * carries it → the release stops with the order written out, and **no job is queued**, which is the part that saves
+   * the forty-eight calls.
+   */
+  applyDispatchCapabilityOrder(ctx, workItem, project.slug);
 
   // **A pending gate stops dispatch here too.**
   //
@@ -314,6 +562,10 @@ export async function executeWorkItem(
     // The criteria are read for **one** question: does this leaf require the checkout to be left exactly as it was
     // found? A leaf whose evidence demands an empty `git status` cannot also owe a file (suite 19 `s19r25`).
     leafCriteria: workItem.acceptanceCriteria ?? [],
+    // What the checkout holds decides whether a read-only leaf is one at all (BOARD F-194).
+    ...(linkedCheckoutPath(ctx.store, project.id)
+      ? { checkoutPath: linkedCheckoutPath(ctx.store, project.id) as string }
+      : {}),
     plannedTask: {
       title: workItem.title,
       prompt: objective,
@@ -509,27 +761,36 @@ export function reevaluateBlockedWorkItemClosure(
   return { status: outcome.closed ? "done" : "blocked", reason: outcome.reason, refusal: outcome.refusal };
 }
 
-/** The most recent job whose completion was recorded for this work item. */
-function latestCompletedJobId(
+/**
+ * The job a completion record names, read from the completion entries **about** this work item.
+ *
+ * The record that carries the job is not always the last one written. A completion writes up to three entries: the
+ * job's own (`refType: "job"`), and one or more reports about the work item written *after* it (`refType:
+ * "work_item"`). Taking the latest entry and requiring it to name a job therefore answers "none" at the moment the
+ * item most needs an answer — measured 2026-12-03 on suite 21's `s21r4`, where job `72efab94` had landed the whole
+ * change, every criterion carried an accepted manual review, and `decideWorkItemClosure` still answered
+ * `no_settled_job` because the last completion entry was a report about the item. The leaf could not be closed by any
+ * surface, including the operator's own override (BOARD F-186).
+ *
+ * So: the **latest entry that names a job**, not the latest entry if it happens to name one. The container/child guard
+ * is unchanged and still first — `listForWorkItem` carries a container's children, so the entry has to be checked
+ * against the item it is *about*.
+ */
+export function latestCompletedJobId(
   journalStore: JournalStore | undefined,
   workItemId: string,
 ): string | undefined {
   if (!journalStore) return undefined;
-  // `listForWorkItem` carries a container's children — that is what the anchor is for — so the entry has to be
-  // checked against the item it is *about*. Without this a container's job is its child's job: measured 2026-11-09 on
-  // suite 19 run `s19r17`, where `projects blocked` decided the Phase R container against L1's settled job and
-  // reported it `evidence_failed: test` — the child's finding, under the container's id, with a clearing command
-  // (`retry <container>`) the platform refuses because a container cannot be retried.
   const entries = journalStore.listForWorkItem(workItemId, {
     kinds: ["completion_report"],
     limit: 50,
   });
-  const latest = entries
-    .filter((entry) => entry.workItemId === workItemId)
+  const latestJobEntry = entries
+    .filter((entry) => entry.workItemId === workItemId && entry.refType === "job" && Boolean(entry.refId))
     .slice()
     .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt))
     .at(-1);
-  return latest?.refType === "job" ? latest.refId : undefined;
+  return latestJobEntry?.refId ?? undefined;
 }
 
 /**
@@ -554,6 +815,42 @@ export function applyAnsweredManualEvidence(
   if (resolved.length === 0 || !input.workItemId) return { resolved: resolved.length };
 
   const outcome = reevaluateBlockedWorkItemClosure(ctx, input.workItemId);
+  // **A decision that closed the leaf is recorded as the close, not only as the answer.**
+  //
+  // `reevaluateBlockedWorkItemClosure` updates the item and runs the completion hooks, but it writes no
+  // completion entry of its own — the job that did the work wrote the report, and this is a second decision
+  // about it. Measured 2026-12-09 on suite 21's `s21r13` (BOARD F-217): answering the second criterion did
+  // close the reproduction leaf, the journal showed the two `evidence_review_resolved` entries and nothing
+  // else, and the front office read the leaf as still paused and raised a blocker for an override it already
+  // held. A close that leaves no record of itself is indistinguishable, from every surface, from a decision
+  // that did not take.
+  if (outcome?.status === "done" && ctx.journalStore) {
+    const workItem = ctx.pmStore.getWorkItem(input.workItemId);
+    if (workItem) {
+      const closedAt = new Date().toISOString();
+      ctx.journalStore.append({
+        projectId: workItem.projectId,
+        workItemId: workItem.id,
+        kind: "completion_report",
+        title: `Closed by an accepted decision: ${workItem.title}`,
+        body: [
+          "The closure was re-evaluated against the job already on record after the operator's decision, " +
+            "and every rule it owed is now satisfied.",
+          `Accepted reviews: ${resolved.map((review) => review.criterionId).join(", ")}.`,
+          "No new job was dispatched: the evidence is the job that did the work.",
+        ].join("\n\n"),
+        refType: "work_item",
+        refId: workItem.id,
+        metadata: {
+          jobStatus: "succeeded",
+          closedBy: "manual-evidence-decision",
+          criteria: resolved.map((review) => review.criterionId),
+          decidedAt: closedAt,
+        },
+        occurredAt: closedAt,
+      });
+    }
+  }
   return {
     resolved: resolved.length,
     workItemStatus: outcome?.status,
@@ -792,6 +1089,25 @@ function attemptWorkItemClosure(
       questionStore: completionCtx?.questionStore,
       askedByAgentId: workItem.assigneeAgentId ?? workItem.assignedByAgentId ?? "",
       reason: decision.block.reason,
+      // The refusal's own list is what makes "missing" and "not asked" impossible at once (BOARD F-187).
+      refusedCriterionIds: decision.block.criterionIds,
+      // And the gate's recommended answer follows what the job actually landed (BOARD F-193) — and, since F-205, why:
+      // a leaf that was forbidden to write is not incomplete for having written nothing.
+      jobLandedFiles: Array.isArray(result.output?.filesChanged)
+        ? (result.output.filesChanged as unknown[]).filter((entry): entry is string => typeof entry === "string")
+        : undefined,
+      jobWasReadOnly: inferReadOnlyJob(
+        `${workItem.title}\n${workItem.description ?? ""}`,
+        workItem.acceptanceCriteria ?? [],
+      ),
+      // A run the platform ended is not a report, it is a record of not finishing (BOARD F-214): the gate must not
+      // recommend accepting a criterion on the strength of it.
+      jobReportPresent:
+        jobConcluded(result) &&
+        Boolean(
+          completionRecordFromJournal(journalStore, workItem.id)?.reportText?.trim() ||
+            (typeof result.output?.summary === "string" && result.output.summary.trim()),
+        ),
     });
     pmStore.updateWorkItem(workItem.id, { status: "blocked" });
     // A child that just became `blocked` is the container's business too: without this the container's

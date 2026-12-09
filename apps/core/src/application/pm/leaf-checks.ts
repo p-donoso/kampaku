@@ -74,12 +74,28 @@ function textOf(input: LeafCheckInput): string {
   return [input.title, input.description, ...(input.acceptanceCriteria ?? [])].filter(Boolean).join("\n\n");
 }
 
+/**
+ * A success assertion **scoped to part of the suite**, which is not an assertion that the whole check is green.
+ *
+ * *"The same quoted `npm test` output shows every pre-existing test still passing: the number of failing tests is
+ * exactly 1"* is how a red-baseline leaf states that it broke nothing else. `SUCCESS_ASSERTION` read the word
+ * *passing* and counted it as a demand for a green check, so the leaf that exists to produce a failing test was
+ * dispatched as a repair, its job was failed `WORKER_CHECKS_INCOMPLETE: Required checks failed: test`, and the run
+ * opened a triage blocker on the one deliverable the order asked for (BOARD F-210, measured 2026-12-09 on suite 21's
+ * `s21r12`).
+ *
+ * The qualifier is what makes the difference and it is always written: *pre-existing*, *existing*, *other*,
+ * *remaining*, *the rest*, *still*. A criterion without one of those words is a claim about the check as a whole.
+ */
+const SCOPED_SUCCESS =
+  /\b(?:pre-?existing|existing|other|remaining|unrelated|untouched|the rest)\b[^.\n]{0,60}\b(?:pass|passes|passing|green|succeed|succeeds)|\bstill\s+(?:pass|passes|passing|green|succeed|succeeds)\b/i;
+
 /** The criteria of a leaf that require a check to come out green. */
 function successTexts(input: LeafCheckInput): string[] {
   if (input.text) return [input.text];
   const criteria = input.acceptanceCriteria ?? [];
   if (criteria.length === 0) return [textOf(input)];
-  return criteria.filter((criterion) => SUCCESS_ASSERTION.test(criterion));
+  return criteria.filter((criterion) => SUCCESS_ASSERTION.test(criterion) && !SCOPED_SUCCESS.test(criterion));
 }
 
 /**

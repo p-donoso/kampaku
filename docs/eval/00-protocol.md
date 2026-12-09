@@ -131,6 +131,51 @@ and one fixed row (F-129) still listed open. The row says what was **measured**;
 **outstanding**. A resolution moves both, in the same commit window, and the issue closes only against a named
 commit, a named lock, and the statement that the lock was verified red with the fix reverted.
 
+## One suite, one branch, one pull request
+
+A suite is worked on its **own branch**, cut from `develop`, and reaches `develop` only through a pull request that
+is merged when the suite's own pass condition holds. The branch is not ceremony: it is what makes the suite's diff
+reviewable as one unit, lets the tracker name a SHA, and keeps a half-finished suite from arriving on `develop` as
+a series of unrelated-looking commits.
+
+```bash
+git fetch origin && git switch -c eval/suite-21-maintenance develop
+git push -u origin eval/suite-21-maintenance
+gh pr create --draft --base develop --head eval/suite-21-maintenance \
+  --title "eval(21): suite 21 — maintenance and bugfix" --body "Run s21r1. Score: pending."
+```
+
+Rules, and each one costs a run when it is skipped:
+
+1. **One branch per suite, not per run.** `s21r1`, `s21r2`, `s21r3` are measurements of one piece of work; the branch
+   accumulates the suite document, its board rows, its locks and its fixes.
+2. **Cut from an up-to-date `develop`**, and rebase rather than merge `develop` into the branch: a suite whose diff
+   contains unrelated merges cannot be read for *smallest fix* (suite 21's oracle) or *no unrequested refactor*
+   (F4).
+3. **Nothing else rides on it.** A change that belongs to another suite or to the roadmap is its own branch.
+4. **The PR opens draft and is updated as the loop runs** — a comment per iteration with the measurement, the score
+   so far and the evidence path; a rewrite of the body only when the score changes.
+5. **The merge is the last step of a green run, and it cites the fresh run.** `gh pr ready <n>` then
+   `gh pr merge <n> --squash --delete-branch`, with the PR body holding the 10/10 table, the evidence paths, the
+   gates taken by proxy, and the regression run of the earlier suites' locks required by § *Incremental fixes*.
+6. **A branch left open with no green run is a suite nobody can call done**; `gh pr list --state open` is therefore
+   the list of suites in flight, and a stale one is closed with the reason rather than forgotten.
+
+The tracker objects and their jobs:
+
+| Object | Title | Carries | Closes when |
+|---|---|---|---|
+| Tracking issue | `Suite NN — <theme> (run s<NN>r<k>)` | The 10/10 checklist as checkboxes, one comment per iteration, the final score | The PR merges |
+| Row issue | `F-NNN: <the defect in a phrase>` | The row's measurement, its specimen ids, its commit and lock, and whether the lock was verified red with the fix reverted | The fix is in `develop` and the fresh run measured it |
+| Draft PR | `eval(NN): suite NN — <theme>` | The diff, the score table, the evidence paths, the proxy decisions | Green suite, fresh data dir |
+
+```bash
+gh issue comment 150 --body "s21r1 beat 1: no reproduction obtained before the fix — row F-160 filed."
+gh pr comment 151 --body "Iteration 1: 6/10. Re-measuring s21r2 after 4c153f3."
+gh issue close 160 --comment "Fixed in 4c153f3; lock eval/eval-maintenance-scale.test.ts verified red with the fix reverted; s21r2 measured it."
+gh pr ready 151 && gh pr merge 151 --squash --delete-branch
+```
+
 ## Fresh re-run rule (U5)
 
 After closing board items, re-run the affected suites from a **fresh** data dir before claiming the

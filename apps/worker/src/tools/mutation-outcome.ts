@@ -88,7 +88,24 @@ export function evaluateWorkerCompletion(input: {
   policyRefusals?: readonly string[];
 }): WorkerCompletionFailure | undefined {
   const refusals = input.policyRefusals ?? [];
-  if (input.successfulMutations === 0 && refusals.length > 0) {
+  /**
+   * **A refusal only fails a job that was asked to write.**
+   *
+   * The counting above answers *"did the leaf try?"* for a leaf that owes a file. It also answered it for a leaf that
+   * owes none, and there the answer is not a failure — it is the boundary doing its job on a job that should never have
+   * tried. Measured 2026-12-08 on suite 21's tenth run (`s21r10`): the repro leaf's own text reads *"Do not modify any
+   * files"* and its criteria close with *"No files are modified"*, so Core read it correctly — `readOnly: true`,
+   * `requiresDeliverables: false` — and the write boundary refused the one write the job attempted (its own checkout's
+   * absolute path). The job then died `WORKER_INCOMPLETE_MUTATIONS` **on a leaf that was never allowed to write**, two
+   * dispatches in a row; each failure opened a blocker, each blocker opened a triage item, and one gate on the triage
+   * stopped the whole run three steps short of the fix (BOARD F-200). A read-only job that records its evidence in its
+   * summary has done exactly what it was asked.
+   *
+   * The read-only direction keeps its own guard elsewhere: `assertJobMayWrite` refuses the write before it happens, and
+   * the refusal is in the record either way — the ledger keeps `policyRefusals` beside the outcome, so the operator
+   * still reads that the job tried.
+   */
+  if (resolveRequiresDeliverables(input) && input.successfulMutations === 0 && refusals.length > 0) {
     return {
       code: WORKER_INCOMPLETE_MUTATIONS_CODE,
       message:

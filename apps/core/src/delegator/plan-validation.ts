@@ -10,6 +10,19 @@ import {
 } from "./plan-granularity.js";
 import { validateVerticalSlicePlan } from "./vertical-slice.js";
 import { inferRequiredCheckScripts } from "../application/pm/work-item-checks.js";
+import {
+  inventedEvidencePaths,
+  isReproductionLeaf,
+  landsAChange,
+  missingReproductionFinding,
+  preChangeCriteriaOf,
+  preChangeEvidenceFinding,
+  readsAsDefectReport,
+  readsAsMaintenanceRequest,
+  unrequestedEvidenceFinding,
+  unrunnableInvocationFinding,
+  unrunnableInvocations,
+} from "./pre-change-evidence.js";
 
 export const VERIFIABLE_AC_PATTERN =
   /\bnpm (test|run)\b|\b(file|document|artifact|dataset|image|audio|video) exists\b|\bpytest\b|\bcargo test\b|\bgo test\b|\b(run|execute|invoke)\b.{0,80}\b(check|command|script|test)\b|\b(endpoint|route|URL|API)\b.{0,100}\b(return|respond|status|behave|reachable)\b|\b(UI|screen|page|form|workflow)\b.{0,100}\b(open|render|display|navigate|submit|complete|work)\b|\b(published|exported|recorded|transcribed|plays back|persists|saved)\b|\.(ts|tsx|js|mjs|py|go|rs|md|yaml|yml|json|csv|pdf|png|jpg|jpeg|wav|mp3|mp4)\b/i;
@@ -109,7 +122,13 @@ export function assessWorkItemBudget(input: {
   if (files.length > LEAF_FILE_BUDGET_MAX) {
     reasons.push(`names ${files.length} file paths in its scope (max ${LEAF_FILE_BUDGET_MAX})`);
   }
-  if (checks.length > LEAF_CHECK_BUDGET_MAX) {
+  // **One file is one file: the check budget cannot split it.** Measured 2026-12-07 on suite 21's `s21r5`: the leaf
+  // *"Extend test/duration.test.js with compound-form cases without weakening the existing four"* named **one** file
+  // and required more than the two checks it is allowed, so the splitter cut it into three slices — and one of the
+  // slices was cut again — leaving the run with 26 work items for a defect, an untested function and a dependency
+  // question (BOARD F-189). The splitter's only lever is the file list, so a leaf that names one path has nothing to
+  // split along; the checks it names are one run of that repository's suite, not three concerns.
+  if (files.length > 1 && checks.length > LEAF_CHECK_BUDGET_MAX) {
     reasons.push(
       `requires ${checks.length} checks in its acceptance criteria (max ${LEAF_CHECK_BUDGET_MAX}): ${checks.join(", ")}`,
     );
@@ -134,6 +153,10 @@ export interface PlanValidationIssue {
     | "undefined_requirement_reference"
     | "dangling_parent_ref"
     | "invalid_dependency_graph"
+    | "pre_change_evidence_in_change_leaf"
+    | "unrequested_evidence_artifact"
+    | "criterion_requires_unrunnable_invocation"
+    | "defect_plan_without_reproduction"
     | "criterion_depends_on_later_leaf"
     | "missing_coherence_dependency";
   message: string;
@@ -389,9 +412,30 @@ function pathOccurrences(text: string): Array<{ path: string; index: number }> {
  */
 export function extractImpliedFilePaths(text: string): string[] {
   const permitted = pathOccurrences(text)
+    // A path in a command invocation is the **subject** of a command, not a deliverable: `run node src/cli.js
+    // 1h30m` names the program it runs. Read as work, that occurrence kept `src/cli.js` in the file budget even
+    // when the same leaf said *"no change to src/cli.js"*, and a two-file repair read as four and was split
+    // (BOARD F-219, measured on suite 21's `s21r14`).
+    .filter((occurrence) => !isCommandInvocation(text, occurrence.index))
     .filter((occurrence) => !isPathProhibited(text, occurrence.index) || isPathRequested(text, occurrence.index))
     .map((occurrence) => occurrence.path);
   return [...new Set(permitted)];
+}
+
+/**
+ * The runners that make the token after them a command's operand rather than a file this leaf owes.
+ *
+ * Deliberately a closed list of what a plan actually writes in an invocation (`node src/cli.js`, `npm test`,
+ * `pytest tests/test_x.py`, `git -C <path>`): a heuristic over "anything followed by a slash" would re-classify
+ * deliverables. `extractImpliedFilePaths` is the one reader; the invocation gate for criteria is separate
+ * (`unrunnableInvocations`).
+ */
+const COMMAND_RUNNER_PATTERN =
+  /\b(?:node|npm|npx|pnpm|yarn|bun|deno|python3?|pytest|cargo|go|make|bash|sh|zsh|git|ruby|java|mvn|gradle|dotnet)\s+(?:run\\s+|--test\\s+|-C\\s+[^\\s]+\\s+)?$/i;
+
+function isCommandInvocation(text: string, index: number): boolean {
+  const window = text.slice(Math.max(0, index - 40), index);
+  return COMMAND_RUNNER_PATTERN.test(window);
 }
 
 /**
@@ -435,6 +479,45 @@ export function extractForbiddenFilePaths(text: string): string[] {
   return prohibited.filter((path) => !writable.has(path));
 }
 
+
+/**
+ * **A freeze never covers the leaf's own deliverable.**
+ *
+ * Measured 2026-12-07 on suite 21's `s21r6`. The leaf whose scope read *"Scope, exactly two files: 1. `src/duration.js`
+ * — replace the three patterns … 2. `test/duration.test.js` …"* was dispatched with
+ * `["test/", "README.md", "package.json", "package-lock.json", "src/duration.js"]` frozen. Its own required file was
+ * on the list, so the worker's write boundary refused `src/duration.js` — correctly, per its own rule — and the job
+ * spent eleven iterations reporting a blocker it could not clear: the leaf could not be done by any seat, and nothing
+ * had said so before the dispatch (BOARD F-192).
+ *
+ * Two readings, both structural rather than a third wording rule:
+ *
+ * - a frozen **file** that the leaf names as a deliverable is dropped, because a plan that orders a file and freezes
+ *   it has contradicted itself and the deliverable is the half the suite measures;
+ * - a frozen **directory** that *contains* a deliverable is dropped too, because `test/` freezes `test/duration.test.js`
+ *   the moment anybody makes the boundary read prefixes — which is what the neighbouring slice wrote, and what the
+ *   worker's message already claimed.
+ *
+ * Substring matching would drop `src/duration.js` from the freeze for a leaf that writes `src/duration.test.js`, so the
+ * containment test is a path-segment one: equal, or a `dir/` prefix ending at a boundary.
+ */
+export function freezeCoversPath(frozen: string, path: string): boolean {
+  const whole = frozen.replace(/^\.\//, "").trim().replace(/\/+$/, "");
+  const target = path.replace(/^\.\//, "").trim();
+  if (!whole || !target) return false;
+  return target === whole || target.startsWith(`${whole}/`);
+}
+
+/** Whether a frozen entry covers any of the paths a leaf must produce. */
+function coversAnyDeliverable(frozen: string, deliverables: Set<string>): boolean {
+  for (const deliverable of deliverables) {
+    if (freezeCoversPath(frozen, deliverable)) return true;
+    // The other direction: the leaf names a directory and the freeze names a file inside it.
+    if (freezeCoversPath(deliverable, frozen)) return true;
+  }
+  return false;
+}
+
 /**
  * The frozen paths of a work item: those it declares, and those its own prose forbids.
  *
@@ -457,7 +540,12 @@ export function deriveFrozenPaths(input: {
   // plan written after the fix derived an empty freeze. Subtracting the text's deliverables here makes the item's own
   // criteria the last word, which is what a plan means by "this file must exist".
   const requested = new Set(extractImpliedFilePaths(text));
-  return [...new Set([...declared.filter((path) => !requested.has(path)), ...extractForbiddenFilePaths(text)])];
+  return [
+    ...new Set([
+      ...declared.filter((path) => !coversAnyDeliverable(path, requested)),
+      ...extractForbiddenFilePaths(text).filter((path) => !coversAnyDeliverable(path, requested)),
+    ]),
+  ];
 }
 
 export function extractImpliedNpmScripts(text: string): string[] {
@@ -842,6 +930,57 @@ export function validatePlan(
         message: `Leaf "${leaf.title}" lists ${assessment.checks.length} checks (max ${LEAF_CHECK_BUDGET_MAX}): ${assessment.checks.join(", ")}.`,
       });
     }
+  }
+
+  // **A repair proves itself before and after, and one leaf cannot be both.** Measured 2026-12-02 on eval suite
+  // 21's run `s21r1`: the plan for a one-line defect gave one leaf the pre-fix reproduction, the change, and the
+  // criterion to quote the reproduction in its own report. The job edited first (it is one dispatch), the pre-fix
+  // output was gone, and the leaf could never close on its own criteria — the product discovered the impossibility
+  // two turns later, in prose, instead of at plan time where the model can still split the leaf.
+  // **A defect does not grow documentation.** Measured 2026-12-02 on suite 21's run `s21r3`: the plan for one
+  // regex opened with *"Record the reproduction in docs/maintenance/bug-1h30m-repro.md"* and closed with a second
+  // page of the same kind. Both are files the checkout does not carry, in a repository the request asked to be
+  // fixed — the record belongs in the completion report, which every surface already reads.
+  //
+  // **And a maintenance request is the same promise.** Measured 2026-12-07 on `s21r5`: the plan for the upgrade beat
+  // grew a leaf whose whole deliverable was `chalk-upgrade-evidence.md` at the checkout root, and the job then spent a
+  // dispatch refusing to write it. A feature request may write its own documentation; a repair or an upgrade adds no
+  // page to somebody else's tree (BOARD F-182, F-191).
+  const keepsEvidenceOutOfTheTree = readsAsDefectReport(input.intent) || readsAsMaintenanceRequest(input.intent);
+  if (keepsEvidenceOutOfTheTree) {
+    for (const leaf of leaves) {
+      const text = [leaf.title, leaf.description ?? "", ...(leaf.acceptance_criteria ?? [])].join("\n");
+      for (const path of inventedEvidencePaths(text)) {
+        issues.push(unrequestedEvidenceFinding(leaf.title, path));
+      }
+    }
+  }
+
+  // **A defect report owes a leaf that reproduces it.** Measured 2026-12-07 on `s21r5`: the plan for a one-line
+  // defect carried three implementation leaves and one evidence leaf and **no reproduction at all**, so the fix
+  // landed first, the regression test followed it, and the repository's declared check is green on both sides — the
+  // red-then-green pair the oracle asks for cannot exist. `F-175` refuses a leaf that owes the measurement and lands
+  // the change; nothing required the measurement to exist (BOARD F-188).
+  if (readsAsDefectReport(input.intent) && !leaves.some((leaf) => isReproductionLeaf(leaf))) {
+    issues.push(missingReproductionFinding());
+  }
+
+  // **An agent cannot run an arbitrary command, so a criterion that quotes one is unmeetable.** Measured 2026-12-03
+  // on suite 21's `s21r4`: `node src/cli.js 1h30m` was required by the reproduction leaf and again by the fix leaf,
+  // and the worker's only command tool resolves checks the repository *declares*. Read for every plan, not only a
+  // defect report: the tool boundary does not change with the intent.
+  for (const leaf of leaves) {
+    const text = [leaf.title, leaf.description ?? "", ...(leaf.acceptance_criteria ?? [])].join("\n");
+    for (const invocation of unrunnableInvocations(text)) {
+      issues.push(unrunnableInvocationFinding(leaf.title, invocation));
+    }
+  }
+
+  for (const leaf of leaves) {
+    const owed = preChangeCriteriaOf(leaf);
+    if (owed.length === 0) continue;
+    if (!landsAChange([leaf.title, leaf.description ?? "", ...(leaf.acceptance_criteria ?? [])].join("\n"))) continue;
+    issues.push(preChangeEvidenceFinding(leaf.title, owed[0] ?? ""));
   }
 
   return {

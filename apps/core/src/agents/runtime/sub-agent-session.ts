@@ -290,10 +290,31 @@ export async function runSubAgentSession(
  * (see `TOOL_HANDLERS.update_project`). A seat that leads nothing still has nothing.
  */
 export function toolsForAgent(
-  ctx: Pick<KampakuToolContext, "skillStore" | "store">,
+  ctx: Pick<KampakuToolContext, "skillStore" | "store" | "blockageStore">,
   agentId: string,
 ): typeof KAMPAKU_TOOLS {
   const allowed = new Set(ctx.skillStore.getAgentToolNames(agentId));
+  // **A blocker addressed to this seat is this seat's to answer, whatever its skill set grants.**
+  //
+  // Measured 2026-12-09 on suite 21's `s21r13` (BOARD F-218): a project lead reported a decision it could not
+  // take, the blocker was routed to the lead because its parent was `kampaku`, and the lead held no blocker
+  // workflow — `resolve_blocker` was not in its grant, so the triage item could never execute and the run
+  // stopped behind a sentence no operator action cleared. The grant follows the record, the same way a question
+  // addressed to a seat is answerable by that seat.
+  const holdsAddressedBlocker = ctx.blockageStore
+    ?.list("pending")
+    .some((blocker) => blocker.recipientAgentId === agentId) === true;
+  if (holdsAddressedBlocker) {
+    for (const tool of [
+      "report_blocker",
+      "resolve_blocker",
+      "escalate_blocker",
+      "convert_blocker_to_question",
+      "delegate_blocker",
+    ]) {
+      allowed.add(tool);
+    }
+  }
   if (ctx.store.listProjects().some((project) => project.projectLeadAgentId === agentId)) {
     allowed.add("update_project");
     // ...and one capability, for the same reason and by the same rule: a lead is the seat that staffs

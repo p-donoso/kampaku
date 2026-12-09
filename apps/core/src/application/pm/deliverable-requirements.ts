@@ -1,3 +1,6 @@
+import { existsSync } from "node:fs";
+import { relative, resolve } from "node:path";
+
 /**
  * @module application/pm/deliverable-requirements
  *
@@ -36,6 +39,8 @@
  * refused for landing no file, the plan's own lead amended it to write `docs/evidence/…` into the checkout it exists
  * to prove untouched. One missed hyphen put a new top-level entry in a legacy tree.
  */
+import { owesPreChangeEvidence } from "./reproduction-evidence.js";
+
 const EVIDENCE_ONLY_PATTERN =
   /\b(?:review[- ]only|read[- ]only|investigate[- ]only|analysis[- ]only|verification[- ]only|evidence[- ]only|audit[- ]only|inspection[- ]only|no file changes|no code changes|no (?:source )?edits?\b(?!\s+to\b)|writ(?:e|es|ing|ten) no (?:files?|changes?)|make no (?:source )?(?:edits?|changes?)|writes no file)\b/i;
 
@@ -194,9 +199,51 @@ function withoutForeignCheckoutClauses(text: string, foreignCheckouts: readonly 
 const NOTHING_ADDED_PATTERN = /\bno\s+(?:files?|paths?|entries)\b[^.\n]{0,40}\b(?:added|created)\b/i;
 const PATH_NAMED_PATTERN = /\b[\w.-]+\/[\w./-]*[\w]\b/;
 
+/**
+ * A clean-tree claim **scoped to a directory** — *"no file under `src/` was written"* — and the path it names.
+ *
+ * Measured 2026-12-02 on eval suite 21's first run (`s21r1`). A leaf whose whole purpose was to add the test that
+ * proves a fix — *"add exactly one new test file, `test/report.totalLine.test.js`, no change anywhere under
+ * `src/`"* — carried the criterion *"the totalLine function body is unchanged and no file under `src/` was
+ * written"*. `CLEAN_TREE_PATTERNS` read `no file … written` as *leave the checkout as you found it*, dispatched the
+ * job `readOnly: true`, and the job answered honestly that it could not write the file it was dispatched for:
+ * `WORKER_INCOMPLETE_MUTATIONS`, one policy refusal, nothing landed. The leaf then sat `blocked` and the suite's
+ * third beat could not be measured at all.
+ *
+ * A scoped claim is a licence for everything else, which is the reading the plan intended: it names the place that
+ * must **not** change so that the change somewhere else is legible. It stays a ban when the leaf names no writable
+ * path outside the scope — a leaf told `no file under src/ was written` and asked for nothing else owes no file.
+ */
+const SCOPED_CLEAN_TREE_CLAIM =
+  /\bno\s+(?:files?|paths?|entries)\b[^.\n]{0,40}?\b(?:under|inside|within|in)\s+`?([\w.-]+(?:\/[\w.-]*)*)`?[^.\n]{0,40}?\b(?:created|modified|added|deleted|written|renamed|changed)\b/i;
+
+/** Every path a piece of text names, in either spelling a plan uses (backticked or bare, file or directory). */
+function mentionedPaths(text: string): string[] {
+  const paths: string[] = [];
+  for (const match of text.matchAll(/`([\w.-]+(?:\/[\w./-]*)?)`/g)) paths.push(match[1] ?? "");
+  for (const match of text.matchAll(/(?:^|[\s(])([\w.-]+\/[\w./-]*[\w])/g)) paths.push(match[1] ?? "");
+  return paths.map((path) => path.replace(/\/+$/, "")).filter(Boolean);
+}
+
+/** The text with every clean-tree claim that is scoped to a directory the leaf also writes outside of removed. */
+function withoutScopedCleanTreeClauses(text: string): string {
+  const match = text.match(SCOPED_CLEAN_TREE_CLAIM);
+  if (!match) return text;
+  const scope = (match[1] ?? "").replace(/\/+$/, "");
+  if (!scope) return text;
+  const writesOutside = mentionedPaths(text).some(
+    (path) => path !== scope && !path.startsWith(`${scope}/`),
+  );
+  if (!writesOutside) return text;
+  return text.replace(match[0], " ");
+}
+
 /** Whether the text requires the checkout to be left exactly as it was found. */
 export function requiresCleanCheckout(text: string, foreignCheckouts: readonly string[] = []): boolean {
-  let whole = withoutForeignCheckoutClauses(withoutOtherFilesClauses(text), foreignCheckouts);
+  let whole = withoutForeignCheckoutClauses(
+    withoutScopedCleanTreeClauses(withoutOtherFilesClauses(text)),
+    foreignCheckouts,
+  );
   // The scope reading: a request to change named paths, plus a claim that nothing was *added*.
   if (NOTHING_ADDED_PATTERN.test(whole) && PATH_NAMED_PATTERN.test(whole) && asksForAChange(whole)) {
     whole = whole
@@ -258,6 +305,17 @@ export function isEvidenceOnlyObjective(
   ) {
     return true;
   }
+  /**
+   * **A reproduction measures the tree as it stands, so it writes nothing.**
+   *
+   * Measured 2026-12-02 on eval suite 21's run `s21r2`. The plan split correctly — reproduce first, then repair —
+   * and the reproduction leaf still read *"Reproduce `node src/cli.js 1h30m` failure **and add grammar tests to
+   * test/duration.test.js**"*, with a criterion asking for the run *"on the unmodified checkout"*. Dispatched
+   * write-enabled, that job modifies the tree it was sent to observe and leaves a scratch probe file behind, which
+   * is what happened. The reading is the pair, not either half: text that owes the pre-change measurement and asks
+   * for no change is an observation, whatever verbs the rest of its prose uses to describe what it recorded.
+   */
+  if (owesPreChangeEvidence(objective) && !asksForAChange(objective)) return true;
   return PROOF_VERB_PATTERN.test(objective) && !asksForAChange(objective);
 }
 
@@ -289,7 +347,7 @@ const NEGATION_PATTERN =
  *
  * So a change verb counts only when nothing in the twenty characters before it negates it.
  */
-function asksForAChange(text: string): boolean {
+export function asksForAChange(text: string): boolean {
   const scan = text.slice(0, 2000);
   const pattern = new RegExp(CHANGE_VERB_PATTERN.source, "gi");
   for (const match of scan.matchAll(pattern)) {
@@ -330,12 +388,49 @@ const PATH_TOKEN_PATTERN =
   /(?:^|[\s`'"])(?:[\w.-]+\/)+[\w.-]+\.(?:js|mjs|cjs|ts|tsx|jsx|py|go|rs|rb|java|kt|cs|php|swift|md|json|ya?ml|toml|ini|cfg|sh|sql|html|css)\b/i;
 
 /** Whether the job must produce files. The deliverables gate's question. */
+/**
+ * A leaf **titled as an action** is an action, whatever its criteria quote.
+ *
+ * Measured 2026-12-09 on suite 21's `s21r16`: the leaf *"Add parser regression tests for compact durations"*
+ * carried criteria about what the report and the file would contain, so `isEvidenceOnlyObjective` read it as
+ * evidence and the dispatch was `readOnly: true`. The job stopped, correctly, because its only deliverable was an
+ * edit to an existing `test/duration.test.js`; the same happened to the chalk upgrade leaf. The plan states the
+ * intent in the title, and the title is the one part written before the evidence prose: a leading write verb is
+ * the leaf asking to change the tree.
+ *
+ * Narrow on purpose: only the **first word of the first line** counts. "Reproduce", "Verify", "Observe", "Audit"
+ * and "Capture" are not on the list, so a read-only leaf stays read-only; a leaf titled "Reproduce … and add
+ * tests" is still the F-175 shape and is refused at plan time rather than made writable here.
+ */
+const LEADING_WRITE_VERB =
+  /^(?:add|implement|fix|upgrade|update|edit|modify|create|write|extend|replace|remove|delete|rename|refactor|migrate|bump|introduce|pin)\b/i;
+
+function titledAsAnAction(
+  objective: string,
+  criteria: readonly string[] = [],
+  foreignCheckouts: readonly string[] = [],
+): boolean {
+  const firstLine = objective.trimStart().split("\n", 1)[0] ?? "";
+  if (!LEADING_WRITE_VERB.test(firstLine.trim())) return false;
+  // **A whole-tree clean demand still wins.** A leaf told its checkout must be byte-identical cannot also owe a
+  // write, whatever its title says (F-161); a *scoped* clean-tree claim (`no file other than X`) is a licence
+  // (F-176) and does not cancel the title.
+  if (
+    requiresCleanCheckout(objective, foreignCheckouts) ||
+    criteria.some((criterion) => requiresCleanCheckout(criterion, foreignCheckouts))
+  ) {
+    return false;
+  }
+  return true;
+}
+
 export function inferRequiresDeliverables(
   objective: string,
   criteria: string[] = [],
   foreignCheckouts: readonly string[] = [],
 ): boolean {
   if (publishesKnowledgeOnly(objective, criteria)) return false;
+  if (titledAsAnAction(objective, criteria, foreignCheckouts)) return true;
   return !isEvidenceOnlyObjective(objective, criteria, foreignCheckouts);
 }
 
@@ -350,7 +445,54 @@ export function inferReadOnlyJob(
   objective: string,
   criteria: string[] = [],
   foreignCheckouts: readonly string[] = [],
+  /** The checkout this job will be leased into, when the caller holds it. */
+  checkoutPath?: string,
 ): boolean {
   if (publishesKnowledgeOnly(objective, criteria)) return true;
-  return isEvidenceOnlyObjective(objective, criteria, foreignCheckouts);
+  if (titledAsAnAction(objective, criteria, foreignCheckouts)) return false;
+  const readOnly = isEvidenceOnlyObjective(objective, criteria, foreignCheckouts);
+  // **A leaf that owes a file the checkout does not have is not a read-only leaf.**
+  //
+  // Read from the checkout rather than from the prose, because the prose is exactly what went wrong. Measured
+  // 2026-12-07 on suite 21's `s21r7`: the leaf *"Add regression coverage for compound durations and CLI stdout in
+  // test/…"* carried the criteria *"The new file test/compound-duration.test.js contains cases asserting …"* and
+  // *"Only test/compound-duration.test.js was added by this job"* — and was dispatched `readOnly: true`,
+  // `requiresDeliverables: false`, because its description reads as evidence (*"`npm test` was executed … quoted
+  // verbatim"*). The write boundary then refused the only file it existed to write, the job died
+  // `WORKER_INCOMPLETE_MUTATIONS`, and the leaf that the suite's failing-before half depends on never ran
+  // (BOARD F-194).
+  //
+  // The rule is one of contradiction: a criterion that says a path **not in the checkout** must exist, contain
+  // something, or have been added cannot be met by a job that may not write. A criterion naming a path the checkout
+  // already holds (`file exists at packages/contract/package.json`, F-145) stays read-only, which is the case this
+  // must not break.
+  if (readOnly && checkoutPath && owesAbsentPath(criteria, checkoutPath)) return false;
+  return readOnly;
+}
+
+/** A criterion asserting a path must exist or change, where that path is not in the checkout. */
+const DELIVERABLE_ASSERTION =
+  /(?:^|[\s`"'(])((?:[\w.-]+\/)+[\w.-]+\.\w{1,6})\b[^.\n]{0,80}\b(?:contains|is added|is created|is written|was added|was created|was written|must exist|exists\b)/gi;
+
+/** The splitter's own phrasing: a child handed `file exists at <path>` is a child that must produce it. */
+const PRESENCE_ASSERTION = /\bfile exists at\s+`?((?:[\w.-]+\/)+[\w.-]+\.\w{1,6})`?/gi;
+
+function owesAbsentPath(criteria: readonly string[], checkoutPath: string): boolean {
+  const root = resolve(checkoutPath);
+  const absent = (named: string): boolean => {
+    const cleaned = named.replace(/^\.\//, "").trim();
+    if (!cleaned) return false;
+    const absolute = resolve(root, cleaned);
+    if (relative(root, absolute).startsWith("..")) return false;
+    return !existsSync(absolute);
+  };
+  for (const criterion of criteria) {
+    for (const match of criterion.matchAll(DELIVERABLE_ASSERTION)) {
+      if (absent(match[1] ?? "")) return true;
+    }
+    for (const match of criterion.matchAll(PRESENCE_ASSERTION)) {
+      if (absent(match[1] ?? "")) return true;
+    }
+  }
+  return false;
 }

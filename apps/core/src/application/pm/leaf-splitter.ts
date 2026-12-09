@@ -14,6 +14,7 @@ import {
   type WorkItemBudgetAssessment,
 } from "../../delegator/plan-validation.js";
 import { resolveDeclaredCheckCommands, type DeclaredCheckCommand } from "./declared-checks.js";
+import { hasEvidenceOnlyWording } from "./deliverable-requirements.js";
 import { requiredPassingChecksFor } from "./leaf-checks.js";
 
 export const LEAF_SPLIT_ROUTING_PREFIX = "leaf_split:";
@@ -65,11 +66,33 @@ export function isLeafSplitWorkItem(item: WorkItemRecord): boolean {
  * scope either.
  */
 export function overweightLeafAssessment(item: WorkItemRecord): WorkItemBudgetAssessment {
-  return assessWorkItemBudget({
+  const assessment = assessWorkItemBudget({
     title: item.title,
     description: item.description,
     acceptanceCriteria: item.acceptanceCriteria,
   });
+  // **A leaf that says out loud it writes nothing has no files to split along.** Its path list is citations —
+  // the module it reads, the test file it quotes, the manifest that declares the check — and counting them as
+  // scope split a read-only reproduction leaf into a coordinator plus two slices on suite 21's `s21r14`
+  // (BOARD F-219). The splitter's only lever is the file list (F-189); when the leaf declares it writes
+  // nothing, the lever has nothing to move.
+  //
+  // The narrow reading (`hasEvidenceOnlyWording`), not `inferReadOnlyJob`: the latter also classifies a repair
+  // or a verification leaf as read-only from its evidence-shaped prose, and a real four-file repair still has
+  // four sides to cut along.
+  const evidenceOnly = hasEvidenceOnlyWording(
+    [item.title, item.description ?? "", ...(item.acceptanceCriteria ?? [])].join("\n"),
+  );
+  if (evidenceOnly) return { ...assessment, overweight: false, reason: "" };
+  // **A slice is a split's answer, not a new question.** Measured 2026-12-07 on suite 21's `s21r5`: a leaf was split
+  // into three slices, and slice 1 — reading *"… without weakening the existing four — slice 1"* — was itself read as
+  // overweight and split again, so the project grew `… — slice 1 — slice 1` and a second whole split tree beside the
+  // first (BOARD F-189). Splitting a slice re-asks the question the split already answered, and each answer spends a
+  // dispatch; the row's own run ended with 26 work items for three concerns.
+  if (item.routingReason?.startsWith(LEAF_SLICE_ROUTING_PREFIX)) {
+    return { ...assessment, overweight: false, reason: "" };
+  }
+  return assessment;
 }
 
 export function isOverweightLeaf(item: WorkItemRecord): boolean {
