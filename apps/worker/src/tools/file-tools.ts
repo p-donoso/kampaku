@@ -620,6 +620,37 @@ export function assertCheckDoesNotMutateTheCheckout(relativePath: string, conten
 }
 
 /**
+ * **A freeze is enforced as written, including when it is written as a glob or a directory.**
+ *
+ * `**\/*`, `*` and a trailing-slash directory are how a plan says *"nothing here"* and *"nothing under this folder"*, and
+ * the boundary compared freeze entries by **exact string equality**, so every one of those shapes froze nothing at all.
+ * Measured 2026-12-08 on suite 21's tenth run (`s21r10`): the reproduction leaf — whose whole job is to observe a
+ * checkout and leave it byte-identical — was dispatched with `frozenPaths: ["**\/*"]`, the plan's way of saying
+ * *read-only*, and a write anywhere inside the tree would have passed the freeze check. The leaf's other guard
+ * (`readOnly`) is what refused it; the declaration the plan actually wrote was never read (BOARD F-201).
+ *
+ * Read as three shapes and nothing cleverer: an exact path, a `dir/` prefix, and the two wildcard spellings that mean
+ * the whole checkout.
+ */
+function freezeCovers(frozen: string, normalized: string): boolean {
+  const entry = frozen.replace(/^\.\//, "").trim();
+  if (!entry) return false;
+  if (entry === normalized) return true;
+  if (entry === "**/*" || entry === "**" || entry === "*" || entry === ".") return true;
+  if (entry.endsWith("/**")) {
+    const root = entry.slice(0, -3).replace(/\/$/, "");
+    return normalized === root || normalized.startsWith(`${root}/`);
+  }
+  // `docs/` and `docs/**/*` both mean everything under `docs`.
+  if (entry.endsWith("/")) return normalized.startsWith(entry);
+  if (entry.endsWith("/**/*")) {
+    const root = entry.slice(0, -5).replace(/\/$/, "");
+    return normalized === root || normalized.startsWith(`${root}/`);
+  }
+  return false;
+}
+
+/**
  * Refuses a write to a path the plan froze.
  *
  * The freeze reaches the worker in the job input, derived on Core's side from the plan's own words
@@ -638,7 +669,7 @@ export function assertCheckDoesNotMutateTheCheckout(relativePath: string, conten
 export function assertPathNotFrozen(relativePath: string, frozenPaths: readonly string[]): void {
   if (frozenPaths.length === 0) return;
   const normalized = relativePath.replace(/^\.\//, "").trim();
-  const frozen = frozenPaths.find((path) => path.replace(/^\.\//, "").trim() === normalized);
+  const frozen = frozenPaths.find((path) => freezeCovers(path, normalized));
   if (!frozen) return;
   throw policyRefusal(
     `The plan freezes ${frozen}: it must not be modified by this job. Change the files this work item names ` +
@@ -857,8 +888,28 @@ export async function assertReportPathDeclared(
 export async function safePathForWrite(root: string, relativePath: string): Promise<string> {
   assertPathNotSensitive(relativePath);
   const realRoot = await realpath(root);
-  if (isAbsolute(relativePath)) throw outsideBoundary(relativePath, realRoot);
-  const candidate = resolve(realRoot, relativePath);
+  // **An absolute path inside the checkout is the checkout's own path, not an escape.** Measured 2026-12-08 on suite
+  // 21's tenth run (`s21r10`): a job that had been told where the project lives wrote `write_file` with the repository
+  // root as its path, and the refusal it received said *"the host, the home directory, system paths and every other
+  // project are outside it, including through `..`, an absolute path, or a symlink"* — about a path that **is** the
+  // checkout. The boundary was right to refuse the write and wrong about why, so the model could not act on the
+  // sentence and spent the rest of its turn discovering that retrying does not help. A path inside the root is resolved
+  // into it; a path outside is still refused, unchanged.
+  let target = relativePath;
+  if (isAbsolute(relativePath)) {
+    const resolvedAbsolute = resolve(relativePath);
+    const inside = relative(realRoot, resolvedAbsolute);
+    if (inside.startsWith("..") || isAbsolute(inside)) throw outsideBoundary(relativePath, realRoot);
+    if (inside === "") {
+      throw policyRefusal(
+        `Refusing ${relativePath}: that is this job's checkout itself, not a file inside it. Name the file you mean ` +
+          `(${realRoot}/src/…, ${realRoot}/test/…), or record the evidence in your completion summary, which is ` +
+          `persisted as the work-item journal entry.`,
+      );
+    }
+    target = inside;
+  }
+  const candidate = resolve(realRoot, target);
   const rel = relative(realRoot, candidate);
   if (rel.startsWith("..") || isAbsolute(rel)) throw outsideBoundary(relativePath, realRoot);
 
@@ -906,8 +957,16 @@ function outsideBoundary(relativePath: string, root: string): Error {
 export async function safePath(root: string, relativePath: string, mustExist: boolean): Promise<string> {
   assertPathNotSensitive(relativePath);
   const realRoot = await realpath(root);
-  if (isAbsolute(relativePath)) throw outsideBoundary(relativePath, realRoot);
-  const candidate = resolve(realRoot, relativePath);
+  // Same reading as `safePathForWrite`: a path inside the checkout is inside it however it was spelled, and one that
+  // escapes is refused with the boundary named.
+  let target = relativePath;
+  if (isAbsolute(relativePath)) {
+    const inside = relative(realRoot, resolve(relativePath));
+    if (inside === "") target = ".";
+    else if (inside.startsWith("..") || isAbsolute(inside)) throw outsideBoundary(relativePath, realRoot);
+    else target = inside;
+  }
+  const candidate = resolve(realRoot, target);
   const rel = relative(realRoot, candidate);
   if (rel.startsWith("..") || isAbsolute(rel)) throw outsideBoundary(relativePath, realRoot);
   if (mustExist) {
