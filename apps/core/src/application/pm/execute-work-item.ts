@@ -2,6 +2,7 @@ import type { AppConfig } from "../../config.js";
 import { createGoalWithPlan } from "../../planner/create-goal.js";
 import { deriveFrozenPaths, extractImpliedFilePaths } from "../../delegator/plan-validation.js";
 import { inferReadOnlyJob } from "./deliverable-requirements.js";
+import { completionRecordFromJournal } from "./report-quote.js";
 import { dispatchRequiredChecks, expectsFailingCheck } from "./leaf-checks.js";
 import { baselineBefore, type BaselineObservation } from "./baseline-checks.js";
 import type { AgentStore } from "../../persistence/agent-store.js";
@@ -1054,10 +1055,19 @@ function attemptWorkItemClosure(
       reason: decision.block.reason,
       // The refusal's own list is what makes "missing" and "not asked" impossible at once (BOARD F-187).
       refusedCriterionIds: decision.block.criterionIds,
-      // And the gate's recommended answer follows what the job actually landed (BOARD F-193).
+      // And the gate's recommended answer follows what the job actually landed (BOARD F-193) — and, since F-205, why:
+      // a leaf that was forbidden to write is not incomplete for having written nothing.
       jobLandedFiles: Array.isArray(result.output?.filesChanged)
         ? (result.output.filesChanged as unknown[]).filter((entry): entry is string => typeof entry === "string")
         : undefined,
+      jobWasReadOnly: inferReadOnlyJob(
+        `${workItem.title}\n${workItem.description ?? ""}`,
+        workItem.acceptanceCriteria ?? [],
+      ),
+      jobReportPresent: Boolean(
+        completionRecordFromJournal(journalStore, workItem.id)?.reportText?.trim() ||
+          (typeof result.output?.summary === "string" && result.output.summary.trim()),
+      ),
     });
     pmStore.updateWorkItem(workItem.id, { status: "blocked" });
     // A child that just became `blocked` is the container's business too: without this the container's
