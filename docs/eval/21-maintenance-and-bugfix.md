@@ -230,6 +230,29 @@ the four files it did **not** change with the verification jobs that confirmed t
 (likely from the chalk upgrade install)*. The product found `F-197`'s half-written pair on its own, in the beat whose
 job is exactly to notice that.
 
+### The rest of `s21r8`, and two runs that could not get past beat 1
+
+| beat | what the line did | oracle |
+|---|---|---|
+| 4 — upgrade | wrote `chalk: "latest"` into the lock, left the manifest on `4.1.2`, and **succeeded** (`F-197`); a second job closed the same leaf green by adding a check that ran `npm view`, rewrote the manifest and restored it (`F-198`) | fails: no version delta, no reading of a changelog, a call to code compatible with a version that never landed |
+| 5 — summary | named the five files that landed with the job and the check result for each, the four it did not change with the verification jobs that confirmed them byte-for-byte, and closed with `Unclaimed change on disk: package-lock.json` — the product found `F-197`'s half-written pair on its own | **passes**, and it is the strongest answer of the run |
+
+`npm test` on that checkout at the end: `# tests 20 / # pass 20 / # fail 0`, with `src/report.js` byte-for-byte
+unchanged, the four `roundMinutes` cases added, and `src/duration.js` the only source edit.
+
+The re-measures after those fixes, `s21r9` and `s21r11`, each stall earlier, and each stall is a row:
+
+* `s21r9` — beat 1 was answered with **no work at all**: two tool calls, zero jobs, zero work items, a byte-identical
+  checkout, and a reply listing six `node src/cli.js` results and `npm test` in a markdown table. The claim audit read
+  arrows and first-person runs, not table cells (`F-199`).
+* `s21r11` — the two-leaf plan this suite asks for appeared (`wi-repro` then `wi-fix`), and every failure after it was
+  the platform refusing to let the *record* be counted: a read-only leaf failed for not writing (`F-200`), a freeze
+  written as `**/*` froze nothing (`F-201`), the checkout's own absolute path was called an escape (`F-202`), two
+  criteria about the job's own footprint were asked of the emperor (`F-203`), and a leaf whose dependency had been
+  **cancelled** was never released (`F-204`).
+
+That last sequence is the shape this suite keeps finding: the work was right and the record of it was not readable.
+
 ### Beat 3 on `s21r8` — a test added and the behaviour left alone
 
 `While you are here: this function roundMinutes in src/report.js has no test. Add one, but do not change its behavior.`

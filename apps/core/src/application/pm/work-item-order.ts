@@ -250,10 +250,21 @@ export function findNextExecutableWorkItem(
   const containers = containerIds(pmStore, projectId);
   const candidates = leaves.filter((leaf) => !containers.has(leaf.id));
 
+  // **A dependency settled by a *cancelled* predecessor is satisfied, and the active list cannot say so.**
+  //
+  // `listActiveWorkItems` drops settled items, and `dependsOnSatisfied` reads the list it is given — so a leaf whose
+  // dependency had been cancelled (an accepted decision, a discharged rejection, a superseded leaf) read as
+  // *"Dependency tasks must be completed first"* forever, and nothing in the tree could clear it. Measured 2026-12-09
+  // on suite 21's `s21r11`: the reproduction leaf was cancelled after its job succeeded and its emperor-rejected
+  // criteria raised a risk the operator accepted; the fix leaf behind it named it in `dependsOn`, and `play` then
+  // answered `nextWorkItemId: null` on a tree whose only open leaf was ready to run. The active list still decides
+  // **which leaves are candidates**; the project's full list decides what a dependency resolves to (BOARD F-204).
+  const allItems = pmStore.listWorkItemsByProject(projectId);
+
   if (hasActiveExecution(candidates)) return null;
 
   for (const leaf of candidates) {
-    if (canExecuteLeaf(leaf, leaves, items, pmStore, { journalStore, blockageStore }).ok) {
+    if (canExecuteLeaf(leaf, leaves, allItems, pmStore, { journalStore, blockageStore }).ok) {
       return leaf;
     }
   }
