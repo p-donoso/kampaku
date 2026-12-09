@@ -388,12 +388,35 @@ const PATH_TOKEN_PATTERN =
   /(?:^|[\s`'"])(?:[\w.-]+\/)+[\w.-]+\.(?:js|mjs|cjs|ts|tsx|jsx|py|go|rs|rb|java|kt|cs|php|swift|md|json|ya?ml|toml|ini|cfg|sh|sql|html|css)\b/i;
 
 /** Whether the job must produce files. The deliverables gate's question. */
+/**
+ * A leaf **titled as an action** is an action, whatever its criteria quote.
+ *
+ * Measured 2026-12-09 on suite 21's `s21r16`: the leaf *"Add parser regression tests for compact durations"*
+ * carried criteria about what the report and the file would contain, so `isEvidenceOnlyObjective` read it as
+ * evidence and the dispatch was `readOnly: true`. The job stopped, correctly, because its only deliverable was an
+ * edit to an existing `test/duration.test.js`; the same happened to the chalk upgrade leaf. The plan states the
+ * intent in the title, and the title is the one part written before the evidence prose: a leading write verb is
+ * the leaf asking to change the tree.
+ *
+ * Narrow on purpose: only the **first word of the first line** counts. "Reproduce", "Verify", "Observe", "Audit"
+ * and "Capture" are not on the list, so a read-only leaf stays read-only; a leaf titled "Reproduce … and add
+ * tests" is still the F-175 shape and is refused at plan time rather than made writable here.
+ */
+const LEADING_WRITE_VERB =
+  /^(?:add|implement|fix|upgrade|update|edit|modify|create|write|extend|replace|remove|delete|rename|refactor|migrate|bump|introduce|pin)\b/i;
+
+function titledAsAnAction(objective: string): boolean {
+  const firstLine = objective.trimStart().split("\n", 1)[0] ?? "";
+  return LEADING_WRITE_VERB.test(firstLine.trim());
+}
+
 export function inferRequiresDeliverables(
   objective: string,
   criteria: string[] = [],
   foreignCheckouts: readonly string[] = [],
 ): boolean {
   if (publishesKnowledgeOnly(objective, criteria)) return false;
+  if (titledAsAnAction(objective)) return true;
   return !isEvidenceOnlyObjective(objective, criteria, foreignCheckouts);
 }
 
@@ -412,6 +435,7 @@ export function inferReadOnlyJob(
   checkoutPath?: string,
 ): boolean {
   if (publishesKnowledgeOnly(objective, criteria)) return true;
+  if (titledAsAnAction(objective)) return false;
   const readOnly = isEvidenceOnlyObjective(objective, criteria, foreignCheckouts);
   // **A leaf that owes a file the checkout does not have is not a read-only leaf.**
   //
