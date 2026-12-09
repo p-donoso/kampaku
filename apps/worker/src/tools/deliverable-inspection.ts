@@ -544,6 +544,12 @@ function inspectWav(buffer: Buffer): AudioInspection {
   }
 
   const sampleCount = Math.floor(dataLength / 2);
+  // **A header is not audio.** A 44-byte WAV with a zero-length `data` chunk used to inspect as "valid":
+  // duration 0, peak 0, rms 0, codec pcm_s16le — metadata that proves nothing about content and that a
+  // sabotage check could pass (BOARD F-009). No samples means no deliverable to verify.
+  if (sampleCount === 0) {
+    malformed("WAV carries no audio samples: a header alone is not an audio deliverable.");
+  }
   let peak = 0;
   let squareTotal = 0;
   for (let index = 0; index < sampleCount; index += 1) {
