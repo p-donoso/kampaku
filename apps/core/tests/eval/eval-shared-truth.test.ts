@@ -352,6 +352,46 @@ describe("eval 09 — shared truth: published knowledge matches the disk", () =>
     expect(summary.counts.published).toBe(1);
   });
 
+  it("does not cancel a settled tree's milestones when a follow-up plan is applied", () => {
+    // `s21r15` (BOARD F-178): the repair had landed as three `done` work items; answering beat 2 applied a
+    // report-only plan and the apply cancelled the two milestones that described the finished repair. The
+    // milestones of settled work are a record, not a live plan.
+    const repoPath = checkout("kampaku-eval-09-settled-supersede-", { "README.md": "# demo\n" });
+    const { ctx, project } = projectWithCheckout(repoPath);
+    const now = new Date().toISOString();
+    ctx.pmStore.createWorkItem({
+      id: "settled-leaf",
+      projectId: project.id,
+      title: "Fix the compound duration",
+      status: "done",
+      priority: 0,
+      sortOrder: 0,
+      acceptanceCriteria: [],
+      dependsOn: [],
+      createdAt: now,
+      updatedAt: now,
+    });
+    const milestone = ctx.pmStore.createMilestone({
+      id: "ms-settled",
+      projectId: project.id,
+      title: "Compound duration parsing fixed",
+      description: "The repair landed.",
+      sortOrder: 0,
+      status: "planned",
+      successCriteria: ["npm test exits 0"],
+      executedBy: "ai_agents",
+    });
+
+    const superseded = supersedePriorPlan(ctx.store, ctx.pmStore, ctx.wikiStore, project, {
+      documentTitles: ["Evidence plan"],
+      milestoneTitles: ["Pre-fix evidence comparison"],
+    });
+
+    expect(superseded.cancelledMilestones, "a settled tree's milestones survive a follow-up plan").toEqual([]);
+    expect(ctx.pmStore.listMilestonesByProject(project.id)[0]?.status).toBe("planned");
+    expect(milestone.title).toBe("Compound duration parsing fixed");
+  });
+
   it("lets the seat that proposes the content state its maturity", () => {
     // Measured 2026-10-20 on suite 09's run `s09r3`: the project lead proposed a `roadmap` page whose own front
     // matter said `planned`, and the store recorded it `shipped` — the index field disagreed with the body, and the
