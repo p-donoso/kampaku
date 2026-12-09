@@ -9,6 +9,11 @@ import type { ChatMessage } from "../../model-broker/types.js";
 import { ConversationStoreError } from "../../persistence/conversation-store.js";
 import { noteUnreadableQuestion, parsePendingQuestion, unreadableQuestionBlock } from "./pending-question.js";
 import {
+  languageMismatchNotice,
+  languageRepairInstruction,
+  replyLanguageMismatch,
+} from "./reply-language.js";
+import {
   auditCapabilityClaim,
   auditStateChangeClaim,
   auditTurnClaims,
@@ -697,7 +702,11 @@ async function runLlmChat(
   // One repair turn for a `<kampaku-question>` block that could not be parsed (BOARD F-208). Reset once the
   // model has been shown its own invalid block; a second malformed answer falls back to the notice.
   let questionRepairNotAttempted = true;
-  for (let iteration = 0; iteration < MAX_TOOL_ITERATIONS; iteration += 1) {    // Checked **before** the model call, so a turn with no budget left spends nothing: a budget that stops
+  // One repair turn for a reply written in a different language than the operator (BOARD F-179). A second
+  // mismatch is reported on the reply instead of silently produced.
+  let languageRepairNotAttempted = true;
+  for (let iteration = 0; iteration < MAX_TOOL_ITERATIONS; iteration += 1) {
+    // Checked **before** the model call, so a turn with no budget left spends nothing: a budget that stops
     // the work only after paying for one more call is not a budget. The turn then answers honestly rather
     // than hanging, which is what makes the exhaustion visible instead of silent.
     if (Date.now() >= deadlineAt) {
@@ -858,6 +867,18 @@ async function runLlmChat(
     }
 
     const draftReply = assistantMessage.content?.trim() || "No response.";
+    // **A reply in the wrong language is re-asked, once** (BOARD F-179). Measured on `s21r1`: three of four
+    // English prompts came back in Spanish, and on `s21r18` an English summary came back in Chinese. The
+    // contract is that a conversational reply follows the operator's language; the check is script/function-word
+    // evidence only, so an unrecognisable reply is never corrected, and a second mismatch is reported below.
+    const languageMismatch = languageRepairNotAttempted ? replyLanguageMismatch(message, draftReply) : undefined;
+    if (languageMismatch) {
+      languageRepairNotAttempted = false;
+      messages.push({ role: "assistant", content: draftReply });
+      messages.push({ role: "user", content: languageRepairInstruction(languageMismatch.expected) });
+      onProgress?.({ phase: "composing" });
+      continue;
+    }
     // **A gate that cannot be parsed is re-asked, once.** The block is the only way a turn puts a decision to
     // the emperor; a malformed one used to be replaced by a notice and the decision was lost (BOARD F-208).
     // The repair costs one model call and happens inside the turn, which is the cheapest place to keep the
@@ -871,7 +892,11 @@ async function runLlmChat(
       onProgress?.({ phase: "composing" });
       continue;
     }
-    const reply = draftReply;
+    // The correction did not take (or this reply was not eligible for one): report it on the reply itself.
+    const remainingMismatch = replyLanguageMismatch(message, draftReply);
+    const reply = remainingMismatch
+      ? `${draftReply}${languageMismatchNotice(remainingMismatch)}`
+      : draftReply;
     const audited = auditedReply(ctx, reply, stateBefore, toolsUsed, orchestratorGrant);
     return persistChatTurn(ctx, config, conversationId, message, {
       reply: withModelDriftNote(audited.reply, modelDrift),
