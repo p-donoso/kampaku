@@ -815,6 +815,42 @@ export function applyAnsweredManualEvidence(
   if (resolved.length === 0 || !input.workItemId) return { resolved: resolved.length };
 
   const outcome = reevaluateBlockedWorkItemClosure(ctx, input.workItemId);
+  // **A decision that closed the leaf is recorded as the close, not only as the answer.**
+  //
+  // `reevaluateBlockedWorkItemClosure` updates the item and runs the completion hooks, but it writes no
+  // completion entry of its own — the job that did the work wrote the report, and this is a second decision
+  // about it. Measured 2026-12-09 on suite 21's `s21r13` (BOARD F-217): answering the second criterion did
+  // close the reproduction leaf, the journal showed the two `evidence_review_resolved` entries and nothing
+  // else, and the front office read the leaf as still paused and raised a blocker for an override it already
+  // held. A close that leaves no record of itself is indistinguishable, from every surface, from a decision
+  // that did not take.
+  if (outcome?.status === "done" && ctx.journalStore) {
+    const workItem = ctx.pmStore.getWorkItem(input.workItemId);
+    if (workItem) {
+      const closedAt = new Date().toISOString();
+      ctx.journalStore.append({
+        projectId: workItem.projectId,
+        workItemId: workItem.id,
+        kind: "completion_report",
+        title: `Closed by an accepted decision: ${workItem.title}`,
+        body: [
+          "The closure was re-evaluated against the job already on record after the operator's decision, " +
+            "and every rule it owed is now satisfied.",
+          `Accepted reviews: ${resolved.map((review) => review.criterionId).join(", ")}.`,
+          "No new job was dispatched: the evidence is the job that did the work.",
+        ].join("\n\n"),
+        refType: "work_item",
+        refId: workItem.id,
+        metadata: {
+          jobStatus: "succeeded",
+          closedBy: "manual-evidence-decision",
+          criteria: resolved.map((review) => review.criterionId),
+          decidedAt: closedAt,
+        },
+        occurredAt: closedAt,
+      });
+    }
+  }
   return {
     resolved: resolved.length,
     workItemStatus: outcome?.status,
