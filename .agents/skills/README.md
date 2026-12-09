@@ -18,3 +18,8 @@ Keep product-facing Kampaku skills in `packages/contracts/skills/`; do not copy 
   protocols and evidence rules.
 - [kampaku-roadmap](kampaku-roadmap/SKILL.md) — track roadmap deliverables in GitHub Projects while keeping
   strategy and technical acceptance criteria versioned in the repository.
+- [kampaku-tests](kampaku-tests/SKILL.md) — run and author the repository's tests: targeted checks, the full
+  matrix, SQLite fixtures, red-before locks, and load-sensitive timeouts.
+
+Every directory here must contain a `SKILL.md` whose frontmatter `name` matches the directory, and must be
+listed above. `npm run check:docs` enforces both, along with every relative link.

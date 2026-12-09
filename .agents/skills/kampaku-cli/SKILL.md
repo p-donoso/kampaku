@@ -29,10 +29,11 @@ The CLI command table in the Core README is a useful map; the live CLI help is a
 2. Before starting services, run `./scripts/ports.sh list` or `./scripts/ports.sh check`. Use ports from
    [`docs/development/local-ports.md`](../../../docs/development/local-ports.md); never kill a process you
    did not start. Choose another declared port if one is occupied.
-3. Start the local stack with the documented command (`./scripts/kampaku dev` for the Core and worker
-   development process). Use `./scripts/kampaku --help` to confirm available operational commands, then
-   inspect status and health through the CLI or documented operator endpoints.
-4. Stop only the processes started for this task, using the documented lifecycle script where applicable.
+3. Start the local stack with the documented command (`./scripts/kampaku dev` or `up` for the model endpoint,
+   Core, Worker and Web UI; `serve` for Core alone). Use `./scripts/kampaku --help` to confirm available
+   operational commands, then inspect status and health through the CLI or documented operator endpoints.
+4. Stop only the processes started for this task with [`scripts/stop.sh`](../../../scripts/stop.sh); a port
+   that is still held after a run is an orphan, not a reason to kill an unknown process.
 
 Keep secrets in the local environment; do not print or copy API keys into run notes, commits, or artifacts.
 
@@ -47,10 +48,12 @@ source .kampaku/runs/<run-id>/run.env
 ./scripts/ports.sh check
 ```
 
-The run environment isolates `KAMPAKU_DATA_DIR` and `KAMPAKU_RUN_DIR`. Assign free ports from the declared
-block when the run needs its own server; never share a live instance's port. Keep raw logs and run-specific
-instrumentation in that ignored run directory. Remove it with `./scripts/runs.sh rm <run-id>` when the run
-closes, after preserving any selected evidence according to the archive policy.
+`./scripts/runs.sh list` prints the runs this checkout owns, `env <run-id>` reprints a run's environment, and
+`path <run-id>` prints its directory. The run environment isolates `KAMPAKU_DATA_DIR` and `KAMPAKU_RUN_DIR`.
+Assign free ports from the declared block when the run needs its own server; never share a live instance's port.
+Keep raw logs and run-specific instrumentation in that ignored run directory. Remove it with
+`./scripts/runs.sh rm <run-id>` when the run closes, after preserving any selected evidence according to the
+archive policy.
 
 ## Keep the skill in scope
 

@@ -4,6 +4,9 @@ This directory contains the roadmap's stable deliverable specifications: product
 scope, rationale, and acceptance criteria. **Active delivery tracking lives in the private Kampaku
 Roadmap Project, which is not publicly accessible.**
 
+- Project: [Kampaku Roadmap](https://github.com/users/p-donoso/projects/2) (private; requires `read:project`
+  access on the `gh` account — `gh auth refresh -s read:project`).
+
 ## Sources of truth
 
 | Information | Source |
