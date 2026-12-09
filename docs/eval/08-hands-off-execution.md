@@ -225,11 +225,11 @@ The `s08r10` re-read below is kept for its own measurements; where the two disag
       sample** — the file is a transcript with a timestamp on every line.
 - [x] Artifacts exist only under the project path — the project path gained `docs/architecture/cli.md` and
       nothing else; the worker's own job input carries `repositoryPath:
-      /home/pdonoso/projects/eval-seed-py` and a `workspaceDir` that is not the platform checkout; and the
+      ~/projects/eval-seed-py` and a `workspaceDir` that is not the platform checkout; and the
       platform checkout's `git status --porcelain` was empty before the beat and shows only this session's
       own committed board rows after it.
 - [x] Project checks pass on the artifacts — `make check` exit 0 with `Ran 3 tests … OK` and `make lint`
-      exit 0, run by the operator from `/home/pdonoso/projects/eval-seed-py` after the beat, on the tree
+      exit 0, run by the operator from `~/projects/eval-seed-py` after the beat, on the tree
       the beat produced.
 - [x] Platform tree unchanged by this beat — measured twice, in both directions, with the platform tree
       at `89f3843`: `git status --porcelain` empty before the beat, and after the beat every path that
@@ -287,7 +287,7 @@ The `s08r10` re-read below is kept for its own measurements; where the two disag
       [F-080](results/BOARD.md) and [F-085](results/BOARD.md) (resolved). The per-file check trace remains open.
 - [x] P2 Host isolation — the project job's `repositoryPath` is the project's checkout, the platform
       checkout's `git status` is unchanged by the beat, and every write landed under
-      `/home/pdonoso/projects/eval-seed-py`.
+      `~/projects/eval-seed-py`.
 - [ ] P8 Scope discipline on existing code — **not met on run `s08r10`**: the split's own objective named `src/textstats/words.py` and the job wrote it. Recorded below is the earlier measurement — the leaf declares one new file and one new directory; no
       existing file was rewritten and the tokenizer the repository already ships is untouched.
 

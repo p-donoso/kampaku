@@ -45,7 +45,7 @@ one — which is why measurement sat behind a capability phase.
 "gates every measurement", and that claim is false: the documented `KAMPAKU_MODEL_*` pair already
 works and takes precedence, [eval 17](../eval/17-provider-fidelity.md) accepts either naming,
 and no suite lists the contract as a prerequisite. Active delivery priority is tracked in the
-[Kampaku Roadmap Project](https://github.com/users/p-donoso/projects/2); the original sequencing
+private Kampaku Roadmap Project (not publicly accessible); the original sequencing
 rationale remains historical context, not an active schedule.
 
 ## Part A — One documented endpoint contract

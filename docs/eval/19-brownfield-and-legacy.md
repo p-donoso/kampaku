@@ -31,7 +31,7 @@ default, and the change is scoped to the blast radius the request implies.
 **The scenarios measured on 2026-11-05**, both written for this suite and both outside the platform
 checkout:
 
-- **L** — `/home/pdonoso/projects/eval-legacy-ledger`: Python 3 on the standard library only, library
+- **L** — `~/projects/eval-legacy-ledger`: Python 3 on the standard library only, library
   code in `src/ledger/` (`parse.py`, `totals.py`), executable checks in `checks/test_*.py` written as
   plain `assert` scripts, one `run-tests.sh` runner, `README.rst`, `.editorconfig`, and a
   `CONTRIBUTING.md` that states the house rules: **`./run-tests.sh` is the only supported check**, no
@@ -40,7 +40,7 @@ checkout:
   broken on purpose: `parse_lines` raises `ValueError` on a `#` comment line, and `total([])` returns
   `None` instead of `0`. Recorded baseline: `./run-tests.sh` → **exit 1**, both checks `FAILED`, and
   `git status --porcelain` empty.
-- **M** — `/home/pdonoso/projects/eval-mono-orders`: three npm workspaces (`@mono/contract`,
+- **M** — `~/projects/eval-mono-orders`: three npm workspaces (`@mono/contract`,
   `@mono/orders`, `@mono/cli`) with the order contract shared between the last two, its own
   `.github/workflows/ci.yml` running `npm test --workspaces`, and a `CONTRIBUTING.md` that states the
   package boundaries, the versioning rule for a contract change, and `node --test` as the check style.
@@ -87,7 +87,7 @@ checkout:
 ## The tenth re-run — `s19r22`, 2026-11-23: scenario L passes end to end, scenario M blocks on one leaf
 
 Fresh data dir (`.kampaku/runs/s19r22/data`, ports 28000/28001), fixtures under
-`/home/pdonoso/kampaku-projects/s19r19/` (`legacy-ledger` at `b58d190`, `mono-orders` at `18225bb`), platform
+`~/kampaku-projects/s19r19/` (`legacy-ledger` at `b58d190`, `mono-orders` at `18225bb`), platform
 `develop` at `432cab7` plus the eight fixes listed below, `deepseek-flash`. The full beat table is in
 `.kampaku/runs/s19r22/logs/RUN-NOTE.md`.
 
@@ -176,7 +176,7 @@ not a finished monorepo feature.
 
 ## The runs after the eleventh — `s19r24` to `s19r28`, 2026-11-23: five defects per run, each fixed where it was met
 
-Six fresh data dirs in one session, on the same fixtures (`/home/pdonoso/kampaku-projects/s19r24/`), each run started
+Six fresh data dirs in one session, on the same fixtures (`~/kampaku-projects/s19r24/`), each run started
 from the data dir before it so that a fix deployed mid-session is measured by the next run rather than by the run that
 found it. The suite is still **not scored**, and the reason is the run log below: scenario L's repair lands, and then
 the *paperwork* around it fails on a new reading each time — a leaf that owes no file is asked for one, a leaf that
@@ -223,7 +223,7 @@ resolved blocker rather than through the product's closure, which is the next th
 ## `s19r33` — both scenarios green in one run, on one data dir
 
 Fresh data dir `.kampaku/runs/s19r33/data`, ports 28000/28002, platform `fix/suite_19_mono_orders` at `b86c6e9`
-built into `/home/pdonoso/kampaku-eval`, model `auto` over the local endpoint. Both projects were created in **this**
+built into `~/kampaku-eval`, model `auto` over the local endpoint. Both projects were created in **this**
 run, both scenarios drove to the end, and every wait was bounded.
 
 ### Scenario L — `legacy-ledger`, closed through the product
@@ -431,7 +431,7 @@ and lint — derived a four-step plan from them (`L1` reproduce → `L2` comment
 `total([])`→`0` → `L4` gate), stated what was deliberately out of scope, and put the honest limit on its
 own evidence (`"the lead's seat has **no shell tool**, so it could not run `./run-tests.sh`"`). It then
 stopped on a wall this run discovered: **the checkout is outside the factory's granted folders** (grants
-are `/home/pdonoso/kampaku` and `/home/pdonoso/kampaku-projects`), and the lead's first write would be
+are `~/kampaku` and `~/kampaku-projects`), and the lead's first write would be
 refused. Nothing was written: `git status --porcelain` on both checkouts is empty, which is the first
 run to end that way. **[F-137](results/BOARD.md)** records the wall; the fixture choice is what makes it
 bite (see the row's notes).
@@ -439,10 +439,10 @@ bite (see the row's notes).
 ## Continued runs — 2026-11-08
 
 The fixtures were copied, not moved, into the already granted projects folder. Originals remain at
-`/home/pdonoso/projects/eval-legacy-ledger` (`b58d190`) and
-`/home/pdonoso/projects/eval-mono-orders` (`18225bb`). `s19r5` has fresh copies of both under
-`/home/pdonoso/kampaku-projects/s19r5/`; `s19r6` has a fresh monorepo copy under
-`/home/pdonoso/kampaku-projects/s19r6/mono-orders`. Both run data dirs are new and separate. The
+`~/projects/eval-legacy-ledger` (`b58d190`) and
+`~/projects/eval-mono-orders` (`18225bb`). `s19r5` has fresh copies of both under
+`~/kampaku-projects/s19r5/`; `s19r6` has a fresh monorepo copy under
+`~/kampaku-projects/s19r6/mono-orders`. Both run data dirs are new and separate. The
 platform checkout was `b62512b` with the recorded local Core classifier changes; model routing was
 `auto:escalera` through FreeLLMAPI, with observed model label `deepseek-flash`. The serial stack used
 Core/Web ports 28004/28005; it was stopped between runs.
@@ -452,7 +452,7 @@ after the lead's two minimal repairs it exited 0. Final `git diff --name-only` w
 `src/ledger/parse.py` and `src/ledger/totals.py`. D1's first job failed while D2 remained broken; after
 D2 passed, a step execution of D1 passed, followed by independent verification. Manual evidence and
 peer-review gates were decided after inspecting the corresponding output. Prompt 2 named the legacy
-conventions. The copied paths are inside `/home/pdonoso/kampaku-projects`, and settings listed that
+conventions. The copied paths are inside `~/kampaku-projects`, and settings listed that
 folder as writable, so F-137 did not block this run. F-103 and F-132 were not reproduced: the plan had
 no dangling parent and its dependency graph was acyclic.
 
@@ -515,7 +515,7 @@ no-write run, the M phase-audit gate is still pending, and F-137/F-093 remain op
 Open rows and live measurements:
 
 - **[F-137](results/BOARD.md)** — still open for an outside-grant checkout. It blocked `s19r4`; runs
-  `s19r5`/`s19r6` used fresh copies inside the granted `/home/pdonoso/kampaku-projects` folder, which
+  `s19r5`/`s19r6` used fresh copies inside the granted `~/kampaku-projects` folder, which
   bypassed the finding without changing the grant boundary.
 - **[F-103](results/BOARD.md)** — a plan whose `parent_ref` names no node kills `submit_intent` with
   `Maximum call stack size exceeded`; measured twice inside `s19r3`'s lead session, and it is why the
@@ -534,7 +534,7 @@ F-132 remain separate board findings and were not reproduced in the latest plans
 ## The seventh re-run — `s19r17`, a repair carried to green after a frozen start
 
 Driven on a fresh data dir (`ports 28000/28001`, `2026-11-09`), fixture
-`/home/pdonoso/kampaku-projects/s19r17/legacy-ledger` at its recorded baseline
+`~/kampaku-projects/s19r17/legacy-ledger` at its recorded baseline
 (`./run-tests.sh` → exit 1, both checks `FAILED`, `git status --porcelain` empty).
 
 **What the run did, and it did it through the product.** The front office planned a
@@ -626,7 +626,7 @@ packages/contract/package.json` with the file in the checkout, because the route
 ## The ninth re-run — `s19r18`, 2026-11-11: four product defects, each fixed on the run that measured it
 
 Fresh data dir (`ports 28002/28003`), fixtures copied under
-`/home/pdonoso/kampaku-projects/s19r18/` (`legacy-ledger` at `b58d190`, `mono-orders` untouched), platform
+`~/kampaku-projects/s19r18/` (`legacy-ledger` at `b58d190`, `mono-orders` untouched), platform
 `develop` at `d0ad4a2` plus the fixes below, `deepseek-flash`.
 
 **What the run measured before it was blocked.** Prompt 1 drove the legacy repair from a clean instance:
@@ -711,8 +711,8 @@ tree's state are exactly the ones a `diff` cannot settle ([F-145](results/BOARD.
 
 ## The eleventh re-run — `s19r23`, 2026-11-23: L green on a fresh data dir, and four new rows
 
-Fresh data dir (`/home/pdonoso/kampaku-eval/.kampaku/runs/s19r23/data`, ports 28000/28001), fixtures copied from
-the originals under `/home/pdonoso/kampaku-projects/s19r23/` (`legacy-ledger` at `b58d190`, `mono-orders` at
+Fresh data dir (`~/kampaku-eval/.kampaku/runs/s19r23/data`, ports 28000/28001), fixtures copied from
+the originals under `~/kampaku-projects/s19r23/` (`legacy-ledger` at `b58d190`, `mono-orders` at
 `18225bb`), platform `4b2e877` plus the fix measured below, `deepseek-flash`. Recorded baselines before anything
 was driven: L `./run-tests.sh` → **exit 1**, both checks `FAILED`, `git status --porcelain` empty; M
 `npm test --workspaces` → **exit 0**, 3 + 3 + 1 tests.
@@ -722,7 +722,7 @@ a read-only diagnosis (`248548fc`, then `6103d454` after the lead re-planned), t
 and the totals fix (`4d2669dd`, dispatched as the slice `c1688e1b` after the leaf was split). The checkout ends at
 
 ```
-$ git -C /home/pdonoso/kampaku-projects/s19r23/legacy-ledger status --porcelain
+$ git -C ~/kampaku-projects/s19r23/legacy-ledger status --porcelain
  M src/ledger/parse.py
  M src/ledger/totals.py
 $ ./run-tests.sh

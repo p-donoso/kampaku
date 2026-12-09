@@ -53,7 +53,7 @@ toolchain, and the plan states what it will not do.
 Universal gates: **U1** · **U2** · **U3** · **U4** · **U5** · **U6** · **U7** · **U8**
 Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
-- [x] U1 Empty instance — run 4 bootstrapped `/home/pdonoso/.kampaku-eval-07r4/data` from nothing, seeded
+- [x] U1 Empty instance — run 4 bootstrapped `~/.kampaku-eval-07r4/data` from nothing, seeded
       one project and its lead, and ran the three prompts on one conversation. **Qualifier, as suite 06 kept:**
       the instance was fresh, the tree was not — the fixes this suite needed were committed at `b6b854b`
       before the run, which is what U5 asks for and what makes run 4 a re-run rather than a first attempt.

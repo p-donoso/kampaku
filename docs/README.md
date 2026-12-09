@@ -1,14 +1,20 @@
-# Kampaku Documentation
+# Kampaku engineering handbook
 
 Kampaku is a **personal software factory**: a production line between one person's intent and shipped
 software. A person opens a work order; Kampaku plans it, staffs a line, builds it, verifies it
 against the project's own toolchain, and reports what actually shipped.
 
+This handbook is the engineering record for that product: the contract, the concepts and invariants,
+the architecture and decisions, and the evaluation method. It is written for contributors and
+operators, not as a product landing page.
+
 The product knows the deliverable is software. It assumes nothing else about the work — not the
 language, not the project type, not the architecture. Those three agnosticisms are permanent
 invariants with dedicated documents and eval suites.
 
-The same documentation is published as a site at <https://p-donoso.github.io/kampaku/>.
+This handbook is published at <https://p-donoso.github.io/kampaku/>. Raw evaluation records, prompt
+fixtures, and clean-session state stay in the repository; [About this site](about.md) explains the
+boundary.
 
 Platform source lives in this monorepo under `apps/`, `packages/`, and `docs/`. Projects the factory
 works on are runtime records that reference external repositories.
@@ -42,7 +48,7 @@ External contributors can start with the repository [contribution guide](../CONT
 | Development | [`development/`](development/) | Branching, principles, validation, worker capabilities, [local ports](development/local-ports.md) |
 | Design | [`design/`](design/) | UI guidelines |
 | Branding | [`branding/`](branding/) | Voice, positioning, logo foundations, palette previews |
-| Evaluation | [`eval/`](eval/) | Suite protocols, factory contract, probe protocol, run records; board/learnings in [`eval/results/`](eval/results/) |
+| Evaluation | [`eval/`](eval/) | Suite protocols, factory contract, probe protocol; board and learnings in [`eval/results/`](eval/results/). Run archive and prompt fixtures stay in the repository |
 | Roadmap | [`roadmap/`](roadmap/) | Product philosophy, factory flow, model, skills, and adoption phases |
 
 ## Decisions that define the product

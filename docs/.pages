@@ -11,4 +11,5 @@ nav:
   - Branding: branding
   - Evaluation: eval
   - Roadmap: roadmap
+  - About: about.md
   - ...
