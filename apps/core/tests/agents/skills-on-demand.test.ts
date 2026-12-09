@@ -12,7 +12,7 @@ import { createTestContext, type TestContext } from "../helpers/test-context.js"
 /**
  * `list_skills` at the size the decision needs, and `get_skill` so nothing is lost by it.
  *
- * Measured before this changed, on the real 36-skill catalog: `list_skills` returned 9 575 characters
+ * Measured before this changed, on the real catalog (36 skills at the time): `list_skills` returned 9 575 characters
  * containing `slug, name, description, capabilities, tools` per skill, and answering suite 01's
  * `what exists here?` made it **62% of all tool weight in the turn**. Its two heaviest fields,
  * `description` (3 288 chars) and `tools` (1 946), account for 5 234 of the 9 969 serialized characters,
@@ -48,7 +48,7 @@ describe("list_skills and get_skill", () => {
     const result = executeListSkills(skillStore);
 
     expect(result.detail).toBe("summary");
-    expect(result.skills.length).toBe(36);
+    expect(result.skills.length, "the seeded catalog is listed").toBeGreaterThanOrEqual(36);
     for (const skill of result.skills) {
       expect(skill.slug).toBeTruthy();
       // The slug is what `assign_skill` takes, and the name is how a person reads the list.
