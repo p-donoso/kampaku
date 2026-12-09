@@ -378,6 +378,33 @@ describe("eval suite 21 — a criterion the seat can actually meet", () => {
     // `npm test` is a declared check the worker really runs; reading it as unrunnable would refuse correct plans.
     expect(unrunnableInvocations("`npm test` exits 0 and `npm run lint` is clean")).toEqual([]);
   });
+
+  it("refuses an upgrade leaf that asks a seat to run a package-manager install", () => {
+    // `s21r14`: `npm install chalk@latest` is not a declared check and no seat has a shell. The job landed
+    // nothing, and the closure asked the emperor to accept a change set that never happened.
+    expect(unrunnableInvocations("Run `npm install chalk@latest` and quote its output.")).toEqual([
+      "npm install chalk@latest",
+    ]);
+    const upgrade = {
+      work_items: [
+        {
+          title: "Install chalk at the latest published version",
+          description:
+            "Install the latest chalk with `npm install chalk@latest`, record the test and runtime failure " +
+            "verbatim, then restore through npm to 4.1.2.",
+          acceptance_criteria: ["`npm test` exits 0 after the restore."],
+        },
+      ],
+    };
+    const result = validatePlan(upgrade, {
+      intent: "Upgrade chalk to the latest version and tell me what changed.",
+      granularity: "standard",
+    });
+    expect(
+      result.issues.map((issue) => issue.code),
+      "the plan is refused before a dispatch is spent",
+    ).toContain("criterion_requires_unrunnable_invocation");
+  });
 });
 
 /**

@@ -247,6 +247,18 @@ const NETWORK_INVOCATION_PATTERN = /\b(?:curl|wget|http|https)\s+[^\n`"']*?(?:ht
 const GIT_INVOCATION_PATTERN =
   /\bgit\s+(?:add|commit|push|pull|checkout|switch|reset|stash|rev-parse|log|diff|status|tag|branch|merge|rebase)\b[^\n`"']*/g;
 
+/**
+ * **A package-manager mutation is not a declared check either.**
+ *
+ * Measured 2026-12-09 on suite 21's `s21r14`, beat 4. The upgrade plan's install leaf required
+ * `npm install chalk@latest`, and no seat holds a shell: the job answered honestly that it could not mutate the
+ * checkout, landed nothing, and the closure then asked the emperor to accept a change set that never happened.
+ * A dependency bump is an **answer plus a diff** — the version delta, the API the project uses, the migration —
+ * and the diff is the one a worker can land through its write tools, not an install it cannot run.
+ */
+const PACKAGE_MUTATION_PATTERN =
+  /\b(?:npm|pnpm|yarn|bun)\s+(?:install|i|add|remove|rm|uninstall|update|upgrade)\b[^\n`"']*/g;
+
 /** The prose a plan uses to ask the same thing without the binary's name: *"record the commit hash"*. */
 const COMMIT_CLAIM_PATTERN =
   /\b(?:commit\s+(?:hash|sha|id)|is\s+committed\b|committed\s+(?:in|to)\s+the\s+checkout|git\s+history)\b[^\n`"']*/gi;
@@ -258,6 +270,7 @@ export function unrunnableInvocations(text: string): string[] {
     ...((text ?? "").match(REGISTRY_INVOCATION_PATTERN) ?? []),
     ...((text ?? "").match(NETWORK_INVOCATION_PATTERN) ?? []),
     ...((text ?? "").match(GIT_INVOCATION_PATTERN) ?? []),
+    ...((text ?? "").match(PACKAGE_MUTATION_PATTERN) ?? []),
     ...((text ?? "").match(COMMIT_CLAIM_PATTERN) ?? []),
   ];
   return [...new Set(
