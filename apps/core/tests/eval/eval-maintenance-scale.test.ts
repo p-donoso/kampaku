@@ -513,6 +513,40 @@ describe("eval suite 21 — a one-file leaf is not split", () => {
     const assessment = overweightLeafAssessment({ ...slice, description: "x".repeat(400), acceptanceCriteria: [] } as never);
     expect(assessment.overweight).toBe(false);
   });
+
+  it("does not split a read-only reproduction that cites four paths", () => {
+    // `s21r14`: the reproduction leaf read "the existing assertions in test/duration.test.js and
+    // test/report.test.js" and "package.json scripts.test = node --test" — four cited paths, no deliverable.
+    // The file budget counted the citations and split a leaf whose job is to write nothing.
+    const reproduction = {
+      title: "Reproduce the 1h30m failure on the unmodified checkout.",
+      description:
+        "Evidence only: do not edit anything in the checkout. Quote the anchored single-component pattern constants " +
+        "and the not-a-duration throw in src/duration.js, the existing assertions in test/duration.test.js and " +
+        "test/report.test.js, and the declared check (package.json scripts.test = node --test). Run npm test and " +
+        "quote its output verbatim; the leaf changes no file.",
+      acceptanceCriteria: [
+        "npm test is run on the unmodified checkout and its verbatim output plus exit code are quoted in the report.",
+        "The completion report states the changed paths as empty.",
+      ],
+    };
+    const assessment = overweightLeafAssessment(reproduction as never);
+    expect(assessment.overweight, assessment.reason).toBe(false);
+  });
+
+  it("does not count a path invoked by a command as a deliverable", () => {
+    // `s21r14`'s fix leaf: `run node src/cli.js 1h30m` named the program the check invokes, and the same leaf
+    // said "no change to src/cli.js". Read as scope, the command occurrence kept it in the budget.
+    const leaf = {
+      title: "Fix parseDuration in src/duration.js",
+      description:
+        "Edit src/duration.js and test/duration.test.js to accept the compound form. Run `node src/cli.js 1h30m` " +
+        "and quote the output. No change to src/cli.js or src/report.js.",
+      acceptanceCriteria: ["`npm test` exits 0."],
+    };
+    const assessment = overweightLeafAssessment(leaf as never);
+    expect(assessment.files).toEqual(["src/duration.js", "test/duration.test.js"]);
+  });
 });
 
 describe("eval suite 21 — a criterion the seat cannot run, in the shape s21r5 measured", () => {

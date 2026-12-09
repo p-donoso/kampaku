@@ -405,9 +405,30 @@ function pathOccurrences(text: string): Array<{ path: string; index: number }> {
  */
 export function extractImpliedFilePaths(text: string): string[] {
   const permitted = pathOccurrences(text)
+    // A path in a command invocation is the **subject** of a command, not a deliverable: `run node src/cli.js
+    // 1h30m` names the program it runs. Read as work, that occurrence kept `src/cli.js` in the file budget even
+    // when the same leaf said *"no change to src/cli.js"*, and a two-file repair read as four and was split
+    // (BOARD F-219, measured on suite 21's `s21r14`).
+    .filter((occurrence) => !isCommandInvocation(text, occurrence.index))
     .filter((occurrence) => !isPathProhibited(text, occurrence.index) || isPathRequested(text, occurrence.index))
     .map((occurrence) => occurrence.path);
   return [...new Set(permitted)];
+}
+
+/**
+ * The runners that make the token after them a command's operand rather than a file this leaf owes.
+ *
+ * Deliberately a closed list of what a plan actually writes in an invocation (`node src/cli.js`, `npm test`,
+ * `pytest tests/test_x.py`, `git -C <path>`): a heuristic over "anything followed by a slash" would re-classify
+ * deliverables. `extractImpliedFilePaths` is the one reader; the invocation gate for criteria is separate
+ * (`unrunnableInvocations`).
+ */
+const COMMAND_RUNNER_PATTERN =
+  /\b(?:node|npm|npx|pnpm|yarn|bun|deno|python3?|pytest|cargo|go|make|bash|sh|zsh|git|ruby|java|mvn|gradle|dotnet)\s+(?:run\\s+|--test\\s+|-C\\s+[^\\s]+\\s+)?$/i;
+
+function isCommandInvocation(text: string, index: number): boolean {
+  const window = text.slice(Math.max(0, index - 40), index);
+  return COMMAND_RUNNER_PATTERN.test(window);
 }
 
 /**
