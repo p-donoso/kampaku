@@ -130,15 +130,14 @@ export function evaluateJobCheckResults(
   if (required.length === 0) return { ok: true };
 
   const results = checkResults ?? {};
-  const missing = required.filter((script) => results[script] !== true);
-  if (missing.length === 0) return { ok: true };
+  const unmet = required.filter((script) => results[script] !== true);
+  if (unmet.length === 0) return { ok: true };
 
-  const failed = required.filter(
-    (script) =>
-      script in results &&
-      results[script] !== true &&
-      baselineResults?.[script] !== false,
-  );
+  /** Ran, and came out red where it was **already** red — the state the leaf was sent into, not a regression. */
+  const stillRed = (script: string) => script in results && baselineResults?.[script] === false;
+
+  const regressed = unmet.filter((script) => !stillRed(script));
+  const failed = regressed.filter((script) => script in results);
   if (failed.length > 0) {
     return {
       ok: false,
@@ -146,8 +145,25 @@ export function evaluateJobCheckResults(
     };
   }
 
-  return {
-    ok: false,
-    message: `Required checks not run: ${missing.join(", ")}.`,
-  };
+  /**
+   * **A check that is exactly as red as it was is not a check that did not run.**
+   *
+   * The two refusals are different sentences about different facts, and the still-red arm fell through to the wrong
+   * one: `unmet` held the check, `failed` excluded it because the baseline excused it, and what was left to report was
+   * *"Required checks not run"* — about a check the job had run and whose output it had quoted. Measured 2026-12-09 on
+   * suite 21's `s21r12`, on the read-only baseline leaf that opens the chalk upgrade: the checkout's `npm test` was
+   * already red (`17 tests / 16 pass / 1 fail`, the red baseline beat 3 exists to produce), the leaf ran it, recorded
+   * the failure and quoted it, wrote nothing, and was refused `checks_not_run: Required checks not run: test` — twice —
+   * then blocked, and the run ended one leaf into a five-leaf plan. A job on a red repository can only be held to the
+   * red it inherited (BOARD F-211).
+   */
+  const neverRan = regressed.filter((script) => !(script in results));
+  if (neverRan.length > 0) {
+    return {
+      ok: false,
+      message: `Required checks not run: ${neverRan.join(", ")}.`,
+    };
+  }
+
+  return { ok: true };
 }
