@@ -459,6 +459,104 @@ function proveSoleCheck(
 }
 
 /**
+ * **"Only these paths changed" is a claim about the record, not a judgement (BOARD F-215).**
+ *
+ * Every repair leaf in suite 21 closes with it: *"No file other than `test/duration.test.js` is added, edited or deleted
+ * by this item"*. The platform holds `filesChanged`, so the claim is a set inclusion and nothing else — yet no prover
+ * recognised the shape (*"no file other than X"* is not *"no file changed"*, which {@link proveCheckoutUnchanged} owns),
+ * so the criterion became a required question to the emperor on a job that had done exactly what it was asked.
+ * Measured 2026-12-09 on suite 21's `s21r13`.
+ *
+ * The named paths are read from backticks only, and the proof is containment in that direction: every path the job
+ * touched must be one the criterion names. A job that touched nothing satisfies it, which is correct — a criterion that
+ * permits *these* paths permits fewer.
+ */
+const PATH_PERMISSION_CLAUSE =
+  /\bno (?:file|files|path|paths)\b[^.\n;]{0,40}\b(?:other than|besides|except)\b|\bexcept\b[^.\n;]{0,40}\b(?:file|files|path|paths)\b|\bonly\b[^.\n;]{0,30}\b(?:file|files|path|paths)\b[^.\n;]{0,30}\b(?:is|are|was|were|being)?\s*(?:changed|modified|edited|touched|added|deleted)\b/i;
+const PATH_PROHIBITION_CLAUSE =
+  /\b(?:untouched|unchanged|unmodified|not (?:edited|modified|changed|touched|added|deleted))\b/i;
+
+/**
+ * The paths a criterion **permits** and the paths it **forbids**, read clause by clause.
+ *
+ * The two halves are usually in one criterion — *"No file other than `test/duration.test.js` is added, edited or deleted
+ * by this item; `src/duration.js` and `package.json` are untouched"* — and reading every backticked path as permitted is
+ * how a prover would certify the one change the criterion exists to forbid. So a clause is read for what it says:
+ * *other than …* names what may change, *untouched …* names what may not, and a path in neither is evidence of nothing.
+ */
+/**
+ * A criterion's clauses, split on `;` and on a sentence-ending `.` **outside** backticks.
+ *
+ * A plain split on `.` cuts `test/duration.test.js` in half and leaves an unbalanced backtick, which is how the first
+ * version of this reading found no permitted path in a criterion that names one.
+ */
+function clausesOf(text: string): string[] {
+  const clauses: string[] = [];
+  let current = "";
+  let inBacktick = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index]!;
+    if (char === "`") inBacktick = !inBacktick;
+    const endsSentence = !inBacktick && (char === ";" || (char === "." && /\s|$/.test(text[index + 1] ?? "")));
+    if (endsSentence) {
+      clauses.push(current);
+      current = "";
+      continue;
+    }
+    current += char;
+  }
+  if (current.trim()) clauses.push(current);
+  return clauses;
+}
+
+function pathPermissions(text: string): { permitted: string[]; forbidden: string[] } {
+  const permitted: string[] = [];
+  const forbidden: string[] = [];
+  for (const clause of clausesOf(text)) {
+    const paths = [...clause.matchAll(/`([^`]+)`/g)]
+      .map((match) => (match[1] ?? "").trim().replace(/^\.\//, ""))
+      .filter((value) => value.length > 0 && /[./]/.test(value));
+    if (paths.length === 0) continue;
+    if (PATH_PROHIBITION_CLAUSE.test(clause)) forbidden.push(...paths);
+    else if (PATH_PERMISSION_CLAUSE.test(clause)) permitted.push(...paths);
+  }
+  return { permitted, forbidden };
+}
+
+const ONLY_THESE_PATHS =
+  /\bno (?:file|files|path|paths)\b[^.\n]{0,40}\b(?:other than|besides|except)\b|\bonly\b[^.\n]{0,30}\b(?:file|files|path|paths)\b[^.\n]{0,30}\b(?:is|are|was|were|being)?\s*(?:changed|modified|edited|touched|added|deleted)\b|\b(?:nothing|no other (?:file|path))\b[^.\n]{0,30}\b(?:beside|besides|apart from|outside)\b/i;
+
+function proveOnlyThesePathsChanged(
+  text: string,
+  record: CompletionRecordInput,
+): Omit<CriterionEvidenceRecord, "criterionId"> | undefined {
+  if (!ONLY_THESE_PATHS.test(text)) return undefined;
+  const { permitted, forbidden } = pathPermissions(text);
+  if (permitted.length === 0) return undefined;
+  const changed = (record.changedPaths ?? []).map((path) => path.trim().replace(/^\.\//, "")).filter(Boolean);
+  const covered = (path: string, entry: string) => path === entry || path.startsWith(`${entry}/`);
+  const outside = changed.filter((path) => !permitted.some((entry) => covered(path, entry)));
+  const violates = changed.filter((path) => forbidden.some((entry) => covered(path, entry)));
+  if (outside.length > 0 || violates.length > 0) return undefined;
+  return {
+    subjectType: "artifact",
+    format: "document",
+    verificationMethod: "file-inspection",
+    subject: `job record — only the permitted paths changed (${permitted.join(", ")})`,
+    passed: true,
+    verified: true,
+    platformRead: true,
+    sourceTool: "inspect_document",
+    observedAt: record.observedAt ?? new Date().toISOString(),
+    reference: record.reference,
+    output: changed.length === 0
+      ? `the record lists no changed path, and this criterion permits only ${permitted.join(", ")}`
+      : `every path the record lists is one this criterion permits: ${changed.join(", ")}`,
+    diagnostics: { changedPaths: changed, permittedPaths: permitted, forbiddenPaths: forbidden },
+  };
+}
+
+/**
  * The report-quote criteria the platform can prove, each with the record that proves it.
  *
  * A criterion this module cannot prove produces **no** record, which is what leaves it a human gate: the caller
@@ -480,6 +578,7 @@ export function reportQuoteObservations(
         ? proveReportQuote(criterion.text, record) ?? proveChangedPathsListing(criterion.text, record)
         : undefined) ??
       proveCheckoutUnchanged(criterion.text, record) ??
+      proveOnlyThesePathsChanged(criterion.text, record) ??
       proveSoleCheck(criterion.text, record);
     if (proof) observations.push({ criterionId: criterion.id, ...proof });
   }

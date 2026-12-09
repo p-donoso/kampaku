@@ -82,3 +82,55 @@ describe("the platform decides what its own record says", () => {
     expect(reportQuoteObservations(unrelated, record).map((o) => o.criterionId)).not.toContain("ac-2");
   });
 });
+
+/**
+ * **"Only these paths changed" is the record again, read in the other direction (BOARD F-215).**
+ *
+ * Measured on suite 21's `s21r13`: every repair leaf closes with *"No file other than `test/duration.test.js` is added,
+ * edited or deleted by this item"*, and no prover recognised the shape — "no file **other than** X" is not "no file
+ * changed" — so it became a required question to the emperor on a job that had done exactly what it was asked.
+ */
+describe("a criterion that permits only named paths", () => {
+  const criterion = [
+    {
+      id: "ac-2",
+      text: "No file other than `test/duration.test.js` is added, edited or deleted by this item; `src/duration.js` and `package.json` are untouched.",
+    },
+  ];
+
+  const record = {
+    reportText: "Appended three cases to test/duration.test.js and ran the declared check.",
+    checks: { test: false },
+    outputs: ["not ok 5 - reads compact hours and minutes"],
+    commands: ["npm run test"],
+    reference: "journal-1",
+    observedAt: "2026-12-09T02:10:00.000Z",
+  };
+
+  it("proves it when every changed path is one the criterion names", () => {
+    expect(
+      reportQuoteObservations(criterion, { ...record, changedPaths: ["test/duration.test.js"] }).map((o) => o.criterionId),
+    ).toContain("ac-2");
+  });
+
+  it("proves it when the job changed nothing at all", () => {
+    expect(reportQuoteObservations(criterion, { ...record, changedPaths: [] }).map((o) => o.criterionId)).toContain("ac-2");
+  });
+
+  it("refuses it when the job touched a path the criterion did not permit", () => {
+    expect(
+      reportQuoteObservations(criterion, { ...record, changedPaths: ["test/duration.test.js", "src/duration.js"] }).map(
+        (o) => o.criterionId,
+      ),
+    ).not.toContain("ac-2");
+  });
+
+  it("does not read a criterion with no named path that way", () => {
+    expect(
+      reportQuoteObservations(
+        [{ id: "ac-9", text: "The change is minimal and directly addresses the observation." }],
+        { ...record, changedPaths: ["test/duration.test.js"] },
+      ),
+    ).toEqual([]);
+  });
+});
