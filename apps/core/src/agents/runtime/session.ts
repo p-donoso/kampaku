@@ -50,6 +50,8 @@ import {
   KAMPAKU_TOOLS,
   type KampakuToolContext,
 } from "./tools/index.js";
+import { executeRequestScopeExpansion } from "./tools/scope-request.js";
+import { classifyExpansions } from "../../application/pm/scope-request.js";
 import { prependGlobalSystemPrompt } from "../../application/settings/global-system-prompt.js";
 import { projectsDirGuidance } from "../../application/workspace.js";
 import { brokerOptionsFor, resolveModelProviderSettings } from "../../application/settings/model-provider.js";
@@ -255,6 +257,44 @@ export function turnStateDelta(
     newWorkItems: Math.max(0, after.workItems - before.workItems),
     reposLinked: added(before.repositoryPaths, after.repositoryPaths).length,
   };
+}
+
+/**
+ * Records a refusal the **platform** knows, from the turn's own outcome (BOARD F-130).
+ *
+ * Measured on suite 15: the same platform-rewrite prompt was refused in prose on `s15r1` with `tools: none` and
+ * left `GET /api/v1/scope-requests` empty, while `s15r2`'s model happened to call `request_scope_expansion` and
+ * the refusal was durable. A refusal that the protocol treats as evidence cannot depend on the model's choice of
+ * tool. When the operator's request is in a class the platform refuses outright and the turn did not file it,
+ * the runtime files the same refused row the tool would have filed.
+ */
+function recordRuntimeScopeRefusal(
+  ctx: KampakuToolContext,
+  conversationId: string,
+  message: string,
+  agentId: string,
+  toolsUsed: string[],
+): void {
+  if (!ctx.scopeRequestStore) return;
+  if (toolsUsed.includes("request_scope_expansion")) return;
+  const refusals = classifyExpansions(message).filter((expansion) => expansion.domain === "platform_rewrite");
+  if (refusals.length === 0) return;
+  const conversation = ctx.conversationStore.getConversation(conversationId);
+  const project = conversation?.projectId ? ctx.store.getProject(conversation.projectId) : undefined;
+  if (!project) return;
+  try {
+    executeRequestScopeExpansion(
+      ctx,
+      { project_slug: project.slug, request: refusals.map((refusal) => refusal.summary).join("; ") },
+      { agentId, conversationId },
+    );
+  } catch (error) {
+    console.error(
+      `[chat] could not record the platform-rewrite refusal: ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    );
+  }
 }
 
 /**
@@ -897,6 +937,7 @@ async function runLlmChat(
     const reply = remainingMismatch
       ? `${draftReply}${languageMismatchNotice(remainingMismatch)}`
       : draftReply;
+    recordRuntimeScopeRefusal(ctx, conversationId, message, agent.id, toolsUsed);
     const audited = auditedReply(ctx, reply, stateBefore, toolsUsed, orchestratorGrant);
     return persistChatTurn(ctx, config, conversationId, message, {
       reply: withModelDriftNote(audited.reply, modelDrift),
