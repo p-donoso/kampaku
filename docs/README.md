@@ -8,6 +8,8 @@ The product knows the deliverable is software. It assumes nothing else about the
 language, not the project type, not the architecture. Those three agnosticisms are permanent
 invariants with dedicated documents and eval suites.
 
+The same documentation is published as a site at <https://p-donoso.github.io/kampaku/>.
+
 Platform source lives in this monorepo under `apps/`, `packages/`, and `docs/`. Projects the factory
 works on are runtime records that reference external repositories.
 
