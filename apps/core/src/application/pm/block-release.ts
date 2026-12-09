@@ -122,9 +122,30 @@ export function releaseUnaccountedBlock(
 ): BlockReleaseResult {
   const workItem = ctx.pmStore.getWorkItem(input.workItemId);
   if (!workItem) throw new BlockReleaseError("Work item not found.", "NOT_FOUND");
-  if (workItem.status !== "blocked") {
+  // **The command reads the same status the surfaces show.** A container whose own column is `todo` but whose
+  // derived status is `blocked` (a child carries the block) used to answer *"reads todo, not blocked: there is
+  // no block to release"* while `projects show` printed blocked — the operator followed the product's own
+  // instruction and was refused for the wrong reason (BOARD F-131). The derived status is computed once and
+  // used for the rest of the decision.
+  const derived = derivedWorkItemStatuses(
+    ctx.pmStore,
+    workItem.projectId,
+    new Set(),
+    ownBlockWorkItemIds(ctx.journalStore, workItem.projectId),
+  );
+  const derivedStatus = derived.get(workItem.id)?.status;
+  if (workItem.status !== "blocked" && derivedStatus !== "blocked") {
     throw new BlockReleaseError(
       `"${workItem.title}" reads ${workItem.status}, not blocked: there is no block to release.`,
+      "CONFLICT",
+    );
+  }
+  if (workItem.status !== "blocked" && derivedStatus === "blocked") {
+    // The block is in the tree, not on this item's column: name what it is waiting on instead of claiming
+    // there is no block. Releasing the container would not lift a child's block.
+    const { detail } = explainBlockedWorkItem(ctx, workItem, workItem.projectId, { derived });
+    throw new BlockReleaseError(
+      `"${workItem.title}" reads ${workItem.status} on its own column but blocked in the tree. ${detail}`,
       "CONFLICT",
     );
   }
