@@ -1,6 +1,6 @@
 import type { AppConfig } from "../../config.js";
 import { createGoalWithPlan } from "../../planner/create-goal.js";
-import { deriveFrozenPaths, extractImpliedFilePaths } from "../../delegator/plan-validation.js";
+import { deriveFrozenPaths, extractImpliedFilePaths, freezeCoversPath } from "../../delegator/plan-validation.js";
 import { inferReadOnlyJob } from "./deliverable-requirements.js";
 import { completionRecordFromJournal } from "./report-quote.js";
 import { dispatchRequiredChecks, expectsFailingCheck } from "./leaf-checks.js";
@@ -895,6 +895,31 @@ export function closureRequiredChecksFor(
   );
 }
 
+/**
+ * The paths this leaf's own text hands it, which are the paths its closure may claim.
+ *
+ * **A criterion that names the file it owes names a deliverable.** Measured 2026-12-09 on suite 22's `s22r1`:
+ * the leaf's description said *"touches only the parser and its test file"* and its `ac-2` named
+ * `test/duration.test.js`; the job wrote both files and the closure refused it `files_changed_out_of_scope` for
+ * the test file, because the allowed set was read from the title and description alone. The plan's own freeze
+ * reader already treats a criteria-named path as a deliverable — `deriveFrozenPaths` drops it from the freeze —
+ * so the claim reader is the half that disagreed with the plan it was judging.
+ *
+ * Read once, in the same direction: the title and description plus every acceptance criterion, minus what the
+ * item declares frozen. A frozen path named in a criterion (`package.json` in *"still declares no dependency"*)
+ * is not a licence to write it.
+ */
+export function declaredScopePaths(workItem: WorkItemRecord): string[] {
+  const planned = extractImpliedFilePaths([workItem.title, workItem.description ?? ""].join("\n"));
+  const fromCriteria = (workItem.acceptanceCriteria ?? []).flatMap((criterion) =>
+    extractImpliedFilePaths(String(criterion)),
+  );
+  const frozen = workItem.frozenPaths ?? [];
+  return [...new Set([...planned, ...fromCriteria])].filter(
+    (path) => !frozen.some((entry) => freezeCoversPath(entry, path)),
+  );
+}
+
 function decideClosureAgainstJob(
   pmStore: PmStore,
   journalStore: JournalStore | undefined,
@@ -985,7 +1010,7 @@ function decideClosureAgainstJob(
       container: pmStore.listWorkItemsByProject(workItem.projectId).some((item) => item.parentId === workItem.id),
       // The checkout, so Core can answer a criterion about a path it is already holding (BOARD F-145).
       ...(checkoutPath ? { checkoutPath } : {}),
-      allowedPaths: extractImpliedFilePaths([workItem.title, workItem.description ?? ""].join("\n")),
+      allowedPaths: declaredScopePaths(workItem),
       baselineChangedPaths,
       // And a red that was already red when this job started is not this job's doing.
       ...(baseline ? { baseline } : {}),

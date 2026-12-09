@@ -1,0 +1,122 @@
+import { describe, expect, it } from "vitest";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { declaredScopePaths } from "../../src/application/pm/execute-work-item.js";
+import { shouldBlockDishonestSuccess } from "../../src/application/pm/done-honesty.js";
+import { extractImpliedFilePaths } from "../../src/delegator/plan-validation.js";
+import type { WorkItemRecord } from "../../src/persistence/pm-store.js";
+
+/**
+ * **A criterion that names the file it owes names a deliverable.**
+ *
+ * Suite 22's `s22r1`, leaf `d341cc4c` ("Implement composite duration parsing") had the description *"touches only
+ * the parser and its test file"* and `ac-2` said *"New cases in `test/duration.test.js` …"*. The job wrote
+ * `src/duration.js` and `test/duration.test.js`; the closure recorded `files_changed_out_of_scope:
+ * test/duration.test.js`, because the allowed set was read from title and description alone. The plan's freeze
+ * reader already drops a criteria-named path from the freeze, so the claim reader was judging the leaf by a
+ * narrower scope than the plan that wrote it (BOARD F-224).
+ *
+ * The cases below are red against the old derivation: the inline `extractImpliedFilePaths([title, description])`
+ * still refuses the test file, while the leaf's own criteria name it.
+ */
+function item(overrides: Partial<WorkItemRecord> = {}): WorkItemRecord {
+  return {
+    id: "leaf-1",
+    projectId: "p1",
+    title: "Implement composite duration parsing",
+    description:
+      "Extend parseDuration in src/duration.js so the composite form is accepted. It touches only the parser " +
+      "and its test file and adds no dependency.",
+    acceptanceCriteria: [
+      "`npm test` passes, and the completion report quotes the run.",
+      "New cases in test/duration.test.js assert parseDuration('1h30m') === 5400.",
+      "package.json and package-lock.json declare no dependency beyond chalk and dotenv.",
+    ],
+    frozenPaths: ["package.json", "package-lock.json", "src/report.js", "src/cli.js"],
+    status: "in_progress",
+    priority: 0,
+    sortOrder: 0,
+    dependsOn: [],
+    createdAt: "",
+    updatedAt: "",
+    ...overrides,
+  };
+}
+
+describe("a criterion names the file it owes", () => {
+  it("includes the criteria-named test file in the declared scope", () => {
+    const paths = declaredScopePaths(item());
+    expect(paths).toContain("src/duration.js");
+    expect(paths).toContain("test/duration.test.js");
+  });
+
+  it("does not turn a frozen path named by a criterion into a writable one", () => {
+    const paths = declaredScopePaths(item());
+    expect(paths).not.toContain("package.json");
+    expect(paths).not.toContain("package-lock.json");
+  });
+
+  it("closes the leaf whose job changed both the parser and the test it owed", () => {
+    const checkoutPath = mkdtempSync(join(tmpdir(), "kampaku-criteria-scope-"));
+    try {
+      for (const path of ["src/duration.js", "test/duration.test.js"]) {
+        const absolute = join(checkoutPath, path);
+        mkdirSync(join(checkoutPath, path.split("/")[0]!), { recursive: true });
+        writeFileSync(absolute, "// present\n");
+      }
+      const workItem = item();
+      const result = shouldBlockDishonestSuccess(
+        workItem,
+        {
+          jobId: "job-owed-test",
+          leaseId: "lease-owed-test",
+          status: "succeeded",
+          output: {
+            summary: "the parser and its test landed",
+            checkResults: { test: true },
+            filesChanged: ["src/duration.js", "test/duration.test.js"],
+          },
+          finishedAt: "",
+        },
+        [],
+        undefined,
+        { requiredChecks: ["test"], checkoutPath, allowedPaths: declaredScopePaths(workItem) },
+      );
+      expect(result, "the criteria-named test file is in scope").not.toMatchObject({
+        code: "files_changed_out_of_scope",
+      });
+    } finally {
+      rmSync(checkoutPath, { recursive: true, force: true });
+    }
+  });
+
+  it("still refuses the test file when the scope is read from the description alone", () => {
+    const workItem = item();
+    const descriptionOnly = extractImpliedFilePaths(
+      [workItem.title, workItem.description ?? ""].join("\n"),
+    );
+    expect(descriptionOnly).toContain("src/duration.js");
+    expect(descriptionOnly, "the old reading is the defect this locks").not.toContain(
+      "test/duration.test.js",
+    );
+    const blocked = shouldBlockDishonestSuccess(
+      workItem,
+      {
+        jobId: "job-old-scope",
+        leaseId: "lease-old-scope",
+        status: "succeeded",
+        output: {
+          summary: "the parser and its test landed",
+          checkResults: { test: true },
+          filesChanged: ["src/duration.js", "test/duration.test.js"],
+        },
+        finishedAt: "",
+      },
+      [],
+      undefined,
+      { requiredChecks: ["test"], allowedPaths: descriptionOnly },
+    );
+    expect(blocked).toMatchObject({ code: "files_changed_out_of_scope" });
+  });
+});
