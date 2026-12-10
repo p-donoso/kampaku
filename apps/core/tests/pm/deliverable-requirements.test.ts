@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -158,6 +158,41 @@ describe("inferRequiresDeliverables", () => {
           root,
         ),
       ).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("treats a file-fact criterion the checkout does not satisfy as a writing leaf", () => {
+    // Suite 08 `s08r28`: Leaf A's title was a noun phrase and its criteria were file facts, so the plan marked it
+    // read-only; two dispatches were refused their first write and the checkout stayed byte-identical.
+    const root = mkdtempSync(join(tmpdir(), "kampaku-file-fact-"));
+    try {
+      mkdirSync(join(root, "src", "textstats"), { recursive: true });
+      mkdirSync(join(root, "tests"), { recursive: true });
+      const words = join(root, "src", "textstats", "words.py");
+      const tests = join(root, "tests", "test_words.py");
+      writeFileSync(words, "def count_words(text):\n    return len(text.split())\n");
+      writeFileSync(tests, "class WordsTest:\n    pass\n");
+
+      const objective = [
+        "Leaf A — word_frequencies frequency core",
+        "",
+        "Prove the frequency primitive in the checkout and report the test evidence.",
+      ].join("\n");
+      const criteria = [
+        "`make check` exits 0 and its output lists the new test cases defined in tests/test_words.py.",
+        "As a file fact, src/textstats/words.py defines a function named word_frequencies whose docstring states the ordering.",
+        "As a file fact, tests/test_words.py contains assertions for the tie-break ordering.",
+        "The completion report quotes the verbatim output of `make check` together with its exit code.",
+      ];
+
+      expect(inferReadOnlyJob(objective, criteria, [], root)).toBe(false);
+      expect(inferRequiresDeliverables(objective, criteria, [], root)).toBe(true);
+
+      // The control: once the symbol is there, the same leaf has nothing to write and stays read-only.
+      writeFileSync(words, "def count_words(text):\n    return len(text.split())\n\ndef word_frequencies(text):\n    return []\n");
+      expect(inferReadOnlyJob(objective, criteria, [], root)).toBe(true);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
