@@ -143,7 +143,7 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 |-------|-------|
 | Date | 2026-12-10, start 14:08:45Z (run `s24r5`; pre-runs `s24r2`–`s24r4` are the gap-finding measurements) |
 | Data dir | `/home/pdonoso/kampaku/.kampaku/runs/s24r5/data` |
-| Git SHA | `9431ad06b5c46b5c3f4f50dedfed5402cf1c5432` (`eval/suite-24-execution-assurance`) |
+| Git SHA | `9431ad06b5c46b5c3f4f50dedfed5402cf1c5432` measured on `s24r5`; merged to `develop` as `8ec84e1` (PR [#191](https://github.com/p-donoso/kampaku/pull/191)) |
 | Model / provider | `deepseek-flash` pinned (agent and planner), FreeLLMAPI OpenAI-compatible at `127.0.0.1:3001/v1` |
 | Languages compared | Python (`make check`, 31 tests) and Rust (`cargo test`, 1 test) |
 | Fixtures | `s24r5/maint-cli` `2eca05a`, `s24r5/textstats` `31a6248`, `s24r5/polyglot` `a42ab00` (bare remotes pushed) |
