@@ -80,7 +80,7 @@ const WRITING_BAN_PATTERN =
  * a leaf write a file nobody asked it to write.
  */
 const SCOPED_WRITING_BAN =
-  /\b(?:do not|don't|does not|must not|never|no)\s+(?:(?:edit|create|delete|write|modify|change|touch)\b[\s,]*(?:or\s+|and\s+)?){1,4}(?:anything|any\s+(?:file|files|source|code|path|paths|content)|a\s+file)\s+(?:outside|beyond|other than|except)\b/i;
+  /\b(?:do not|don't|does not|must not|never|no)\s+(?:(?:edit|create|delete|write|modify|change|touch)\b[\s,]*(?:or\s+|and\s+)?){1,4}(?:anything|any\s+(?:file|files|source|code|path|paths|content)|a\s+file)\s+(?:outside|beyond|other than|except)\b|\b(?:change|edit|modify|write|touch|add|remove|delete|create)\s+no\s+(?:files?|paths?|changes?|edits?|director(?:y|ies))\s+(?:other than|outside|beyond|except)\b/i;
 
 /** Whether the text bans this leaf from writing at all. */
 export function bansWriting(text: string): boolean {

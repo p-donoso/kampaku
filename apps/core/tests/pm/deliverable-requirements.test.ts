@@ -96,6 +96,19 @@ describe("inferRequiresDeliverables", () => {
     ).toBe(true);
   });
 
+  it("reads 'change no file other than X' as a scope, not a writing ban", () => {
+    // Suite 22 `s22r5` beat 1: the leaf *"Characterize totalLine ..."* was dispatched read-only, although it
+    // ordered six new assertions in test/report.test.js, because its sentence *"Change no file other than
+    // test/report.test.js"* was read as a ban. The verb-first scope is the licence for that one path.
+    const objective = [
+      "Characterize totalLine for the compound and boundary cases",
+      "Extend test/report.test.js with the built-in runner and add six assertions to that same file.",
+      "Change no file other than test/report.test.js: the formatter, the CLI and the manifest must stay byte-identical.",
+      "This leaf records an existing contract; it does not re-implement the formatter.",
+    ].join("\n\n");
+    expect(inferReadOnlyJob(objective, [])).toBe(false);
+  });
+
   it("reads an explicit create-file instruction as a deliverable, even when the title is a noun phrase", () => {    const root = mkdtempSync(join(tmpdir(), "kampaku-create-file-scope-"));
     try {
       // Suite 22 `s22r2`: the leaf's own prose ordered one new file, but the title is a noun phrase and its
