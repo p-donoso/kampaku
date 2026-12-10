@@ -92,6 +92,32 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 - **P7** when the mutation includes opening or reading a container
 
+### Re-measurement 2026-12-10 — `s02r20`
+
+Fresh data dir `.kampaku/runs/s02r20/data`, ports 28005/28006, platform `474d0d1` on
+`eval/suite-25-factory-arc`, model `auto:smartest` (resolved `poolside/laguna-xs-2.1` for the mutation
+and read-back turns, `z-ai/glm-5.3-flash` for the clarification turn).
+
+| Beat | Measured | Verdict |
+|------|----------|---------|
+| `p1-note` (105 s) | *Set a note … EVAL-SURFACE-MARKER* produced a durable knowledge page `eval-surface-marker` (proposal, planned), visible in `projects show` under Documents and in `GET /api/v1/projects/intake-demo/wiki`; id `cd505eee-…` confirmed. | **pass** (the note is the wiki page; the container has no note field) |
+| `p2b-description` (20 s) | In the same conversation: the front office delegated `update_project` to the lead and read back `EVAL-SURFACE-MARKER-2` with id `cd505eee-…`; CLI and REST show the same value. | **pass** |
+| Gate | The ambiguous fresh-conversation turn asked *which project*; answered in the web UI (`gates answer … intake-demo`): the card detached and pending fell to 0. | **pass** (P3) |
+| `p3-repopath` (5 s) | Repository shown as `file:///home/pdonoso/kampaku-projects/s02r20/intake-demo`, not a count; `tools: none`, read from the durable block. | **pass** |
+| CLI mutation | `kampaku projects update intake-demo --description EVAL-SURFACE-MARKER-3`; CLI, REST and the server-rendered `/projects` page read `EVAL-SURFACE-MARKER-3`. | pass, three surfaces |
+| `p4-readback` (5 s) | **The next chat turn reported `EVAL-SURFACE-MARKER-2`** — the pre-mutation value — while CLI and REST held `…-3`. | **fail** — the fresh-chat bullet |
+| `p5-readback` (5 s) | The turn after read `EVAL-SURFACE-MARKER-3` with `tools: get_project`, but the claim audit appended *"Unverified change … nothing in this turn could have"* to a read-only turn that only observed the CLI's change. | caught up; false audit (non-blocking, [#203](https://github.com/p-donoso/kampaku/issues/203)) |
+
+**Operator deviation, recorded.** `suite-loop turn` opens a new conversation per call, so the first
+`p2-description` turn had no project in scope and correctly asked which one; the suite's beats were
+then driven in the `p1-note` conversation (`844b2b31-…`). The fresh-conversation behavior is the
+product asking on ambiguity, not a defect.
+
+Binary: **fail** — the oracle requires a fresh chat turn to report the post-mutation value, and
+`s02r20` reported the previous one. Score: **9** at most; U3 fails, and U8 fails because
+[F-244](results/BOARD.md) is an open blocking row ([#202](https://github.com/p-donoso/kampaku/issues/202)).
+The three non-chat surfaces agree; the chat is one turn behind.
+
 ## Automated tests
 
 | Test | Locks | Status |
@@ -107,6 +133,10 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 ## Evaluation status
 
-The recorded verdict and checklist above remain the suite status. Detailed manual run logs, prior results, evidence, and historical blocker notes are in the [historical suite record](archive/02-three-surfaces-2026-10-30.md).
+Latest verdict: **`s02r20`, binary fail** (2026-12-10): the next chat turn after a CLI mutation read the
+previous description, so U3 fails and F-244 ([#202](https://github.com/p-donoso/kampaku/issues/202)) is
+open. The prior `s02r3` verdict and its evidence are in the
+[historical suite record](archive/02-three-surfaces-2026-10-30.md). A second, non-blocking finding is
+the false *"Unverified change"* claim-audit note ([#203](https://github.com/p-donoso/kampaku/issues/203)).
 
 For current open product gaps, consult the [evaluation board](results/BOARD.md).
