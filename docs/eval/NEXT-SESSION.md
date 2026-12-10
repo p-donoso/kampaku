@@ -1,54 +1,58 @@
-# Resume pointer — suite 24 closed, suite 25 next
+# Resume pointer — suite 02 regression open, suite 25 blocked at beat 4
 
-Current focus: suite **25** (factory arc) has not started. Suite **24** (execution assurance) closed at
-**10 / 10** on `s24r5` (`9431ad0`); its run log, evidence and the five fixes it forced are in
-[24-execution-assurance.md](24-execution-assurance.md). Suite **23** closed at **10 / 10** on `s23r5`;
-suite **22** on `s22r12`; suite **21** on `s21r18`.
+Current focus: **F-244** (suite 02, [#202](https://github.com/p-donoso/kampaku/issues/202)) and
+**F-243** (suite 25, [#199](https://github.com/p-donoso/kampaku/issues/199)). This session re-measured
+suite **01** (10/10 on `s01r12`), suite **02** (binary fail on `s02r20`) and suite **25** (binary fail
+at beat 4 on `s25r2`). Suites **03–24** were not re-driven in this window; their last recorded green
+verdicts stand, and the battery-wide locks are green (`npm run test:eval`, 54 files / 419 tests,
+2026-12-10).
 
 This file is a navigation pointer; the suite protocol owns its verdict and the evaluation board owns
-open gaps.
+open gaps. The resolved-model record is [results/MODEL-REGISTRY.md](results/MODEL-REGISTRY.md).
 
-## Before starting 25
+## What is open
 
-- Run `python3 ~/openwebui/.agents/skills/suite-loop/suite-loop.py blockers --suite 25`. A suite starts
-  only when no `open` row blocks it.
-- Read [suite 25](25-factory-arc.md), [the run protocol](00-protocol.md), and the
-  [board](results/BOARD.md). `F-019` (battery-wide locks, `#22`) stays open for the suites that still
-  lack locks; suite 24's locks are committed and cited in its table.
-- `F-131` is `in_progress` for suite **15**: its 24-side behavior was re-measured green on `s24r5`
-  (a container with a done child reads `done` on the overview and `release` returns `done`), while the
-  live 15 re-measure remains on `#77`. Treat it as not-open for 24 and as outstanding for 15.
+- **F-244 / #202 — a chat turn after a CLI mutation reads the previous value.** Suite 02's `s02r20`:
+  `kampaku projects update intake-demo --description EVAL-SURFACE-MARKER-3` was followed by a chat turn
+  that reported `EVAL-SURFACE-MARKER-2`; the next turn caught up. CLI, REST and web held `…-3` all
+  along. Reproduce from `.kampaku/runs/s02r20/logs/{p4,p5}-readback.out` and
+  `u3-stale-read.txt`. A fix needs a fresh data dir and a new suite-02 run before the suite can be
+  called green (U5).
+- **F-243 / #199 — a preview request is delegated as APPLY.** Suite 25's `s25r2` beat 4: the operator
+  said *preview only, do not apply*; the front office delegated *"Author and APPLY a plan"*, the lead
+  called `submit_intent` seven times and the turn stopped at its budget with no plan. Beats 1–3 hold.
+- **#203 — the claim audit calls an observed change an unverified change by the turn.** Non-blocking
+  for suite 02; recorded from the same run (`p5-readback`).
 
-## Facts suite 24 established (use them, do not re-learn them)
+## First commands
 
-- **A rejection names its cause.** Closure refuses `checks_not_run: test`, `evidence_failed: test`, and
-  `invalid evidence record: "<subject>" references no acceptance criterion`; blocker resolve/retry name
-  the active job id and status.
-- **A plan's omissions are a public decision.** `POST /api/v1/plans/validate` and `kampaku plans validate`
-  refuse `uncovered_requirement` and `scope_decision_without_reason` by requirement id. The plan schema
-  carries `scope_decisions` (`requirement_id`, `decision`, `reason`).
-- **An empty job is not proof.** A manual criterion with no decision is `criteria_without_evidence`; the
-  gate opens and an accepted decision closes it. A job that recorded at least one check keeps the legacy
-  check-result path.
-- **A requeue has a precondition.** `blockers resolve` and `work-items retry` refuse while a job holds the
-  item; a retry the gate refuses restores `blocked`, never leaves `todo`.
-- **The public evidence read is part of the record.** `GET /api/v1/jobs/:jobId/evidence` accepts the
-  current `subjectType` shape (and the legacy `kind`); a Python `make check` and a Rust `cargo test` job
-  produce the same `subjectType` / `format` / `verificationMethod` fields.
-- **A directory named `tests` is not a language.** A foreign manifest outranks the Python `tests/` guess
-  in both toolchain readers.
+```bash
+cd /home/pdonoso/kampaku
+gh issue view 202
+# reproduce: a fresh suite-02 run, one conversation, then a CLI mutation and one chat turn
+python3 ~/openwebui/.agents/skills/suite-loop/suite-loop.py new s02r21 --suite 02 \
+  --project intake-demo --fixture file:///home/pdonoso/kampaku-projects/s02r21/intake-demo
+# pin KAMPAKU_AGENT_MODEL / KAMPAKU_PLANNER_MODEL to auto:smartest in run.env before up
+python3 ~/openwebui/.agents/skills/suite-loop/suite-loop.py --run s02r21 up
+python3 ~/openwebui/.agents/skills/suite-loop/suite-loop.py --run s02r21 seed
+```
+
+## Model note
+
+The `auto:smartest` alias resolved a different upstream on almost every call. The planning calls
+(~20 k tokens) did not answer inside 120 s or 300 s on `nvidia/nemotron-3-ultra-550b-a55b`, and
+`z-ai/glm-5.3-flash` stalled on the suite-25 planning context. Both are recorded with their scope in
+[MODEL-REGISTRY.md](results/MODEL-REGISTRY.md); neither is a product row. `deepseek-flash` is disabled
+by operator policy and was not used after the switch.
 
 ## Runner
 
 With the local `suite-loop` harness (`~/openwebui/.agents/skills/suite-loop/`):
 
 ```bash
-python3 ~/openwebui/.agents/skills/suite-loop/suite-loop.py blockers --suite 25
-python3 ~/openwebui/.agents/skills/suite-loop/suite-loop.py new s25r1 --suite 25 --project <project> --fixture file://<checkout>
-# pin KAMPAKU_AGENT_MODEL=deepseek-flash and KAMPAKU_PLANNER_MODEL=deepseek-flash in run.env before up
-python3 ~/openwebui/.agents/skills/suite-loop/suite-loop.py --run s25r1 up
-python3 ~/openwebui/.agents/skills/suite-loop/suite-loop.py --run s25r1 seed
+python3 ~/openwebui/.agents/skills/suite-loop/suite-loop.py blockers --suite 02
+python3 ~/openwebui/.agents/skills/suite-loop/suite-loop.py --run s02r21 status
 ```
 
-Without it, `./scripts/runs.sh new s25r1` and the same beats through `./scripts/kampaku` and the suite
-document. See the [evals skill](../../.agents/skills/kampaku-evals/SKILL.md) for the full workflow.
+Without it, `./scripts/runs.sh new s02r21` and the same beats through `./scripts/kampaku` and the
+suite document. See the [evals skill](../../.agents/skills/kampaku-evals/SKILL.md) for the full workflow.
