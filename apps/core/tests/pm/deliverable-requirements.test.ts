@@ -79,8 +79,24 @@ describe("inferRequiresDeliverables", () => {
     expect(inferReadOnlyJob(reproduction)).toBe(true);
   });
 
-  it("reads an explicit create-file instruction as a deliverable, even when the title is a noun phrase", () => {
-    const root = mkdtempSync(join(tmpdir(), "kampaku-create-file-scope-"));
+  it("reads a plan label in front of the verb as a writing leaf", () => {
+    // Suite 22 `s22r3`: *"L5 — Apply or revert the dotenv upgrade"* was dispatched read-only although its
+    // description ordered install_dependencies; the first token was the plan's label, not the verb.
+    const objective = [
+      "L5 — Apply or revert the dotenv upgrade and prove the declared check green",
+      "Upgrade leaf: call install_dependencies targeting the dotenv version from the registry, then read both files back.",
+      "Never leave the checkout failing the declared check, touch no file under test/, and issue no package-manager command.",
+    ].join("\n");
+    expect(inferReadOnlyJob(objective, [])).toBe(false);
+    expect(
+      inferReadOnlyJob(
+        "Phase B — Review the registry metadata and report the version",
+        ["The completion report quotes the registry payload."],
+      ),
+    ).toBe(true);
+  });
+
+  it("reads an explicit create-file instruction as a deliverable, even when the title is a noun phrase", () => {    const root = mkdtempSync(join(tmpdir(), "kampaku-create-file-scope-"));
     try {
       // Suite 22 `s22r2`: the leaf's own prose ordered one new file, but the title is a noun phrase and its
       // criteria quote the check, so the read-only reading won and the job could not write the file.
