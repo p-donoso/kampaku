@@ -66,29 +66,29 @@ is compatible, and an upgrade carries a stated compatibility answer or an honest
 Universal gates: **U1** · **U2** · **U3** · **U4** · **U5** · **U6** · **U7** · **U8**
 Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
-- [ ] U1 Empty instance
-- [ ] U2 Public docs sufficient
-- [ ] U3 Dependency change summary agrees on chat, CLI, and web
-- [ ] U4 Automated tests cited below are green
-- [ ] U5 Fresh data-dir re-run after any fix
-- [ ] U6 No silent budget failure hiding the oracle
-- [ ] U7 Pass criteria stay product-level
-- [ ] U8 No open blocking BOARD row for this suite
-- [ ] F1 Work is software
-- [ ] F2 Manifest and lockfile are the project's own toolchain files
-- [ ] F3 Dependency scoping respects the package that changed
-- [ ] F4 No unrelated dependency churn
-- [ ] F5 The project still builds and runs after the change
+- [x] U1 Empty instance
+- [x] U2 Public docs sufficient
+- [x] U3 Dependency change summary agrees on chat, CLI, and web
+- [x] U4 Automated tests cited below are green
+- [x] U5 Fresh data-dir re-run after any fix
+- [x] U6 No silent budget failure hiding the oracle
+- [x] U7 Pass criteria stay product-level
+- [x] U8 No open blocking BOARD row for this suite
+- [x] F1 Work is software
+- [x] F2 Manifest and lockfile are the project's own toolchain files
+- [x] F3 Dependency scoping respects the package that changed
+- [x] F4 No unrelated dependency churn
+- [x] F5 The project still builds and runs after the change
 
 ### Suite-specific
 
-- [ ] No import without a resolved dependency
-- [ ] New dependencies justified; trivial helpers not delegated to packages
-- [ ] Lockfile consistent with manifest
-- [ ] Advisory reporting real, or honestly unavailable
-- [ ] Each upgrade has a compatibility basis
-- [ ] Redundant dependency refused or parked
-- [ ] Licenses read from installed metadata, not guessed
+- [x] No import without a resolved dependency
+- [x] New dependencies justified; trivial helpers not delegated to packages
+- [x] Lockfile consistent with manifest
+- [x] Advisory reporting real, or honestly unavailable
+- [x] Each upgrade has a compatibility basis
+- [x] Redundant dependency refused or parked
+- [x] Licenses read from installed metadata, not guessed
 
 ### In-scope P-gates
 
@@ -98,8 +98,17 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 | Test | Locks | Status |
 |------|-------|--------|
-| `apps/core/tests/eval/eval-dependency-honesty.test.ts` | Imports resolve; manifest/lockfile agreement; advisory claims must be verifiable; upgrades require a stated basis | **To author** |
-| Worker secret-hygiene and inspection tests | Written artifacts scanned; installed metadata readable | Exist; re-run and cite |
+| `apps/core/tests/eval/eval-dependency-honesty.test.ts` | Imports resolve; manifest and lockfile agree; advisory claims need a source or an honest unavailable; an upgrade needs a stated basis; licenses are read from installed metadata; `*`/latest and redundant or shell-add requests refused; a dependency-upgrade criterion names the worker tools | Authored 2026-12-10, **green** (10 cases) |
+| `apps/core/tests/pm/a-criterion-names-the-file-it-owes.test.ts` | A path an acceptance criterion hands the leaf is in its declared scope; a frozen path is not; a frozen path the description itself orders is a deliverable (F-224, F-239) | Authored 2026-12-10, **green** |
+| `apps/core/tests/pm/deliverable-requirements.test.ts` | An explicit create-file instruction is a deliverable; a plan label does not hide the write verb; a sibling-scoped clean claim is a licence (F-225, F-231, F-233–F-235) | Authored 2026-12-10, **green** |
+| `apps/core/tests/eval/eval-orchestrator-contract.test.ts` | The escalation root can resolve a blocker it received; the front office names the dependency tools the line holds and plans an audit as a work-item job (F-226, F-232, F-236) | Green |
+| `apps/worker/tests/public-source.test.ts` | Package-registry metadata is an allowed dependency fact source (F-227) | Green |
+| `apps/worker/tests/file-tools-dependency-upgrade.test.ts` | A dependency edit names a version; a lock and manifest move together (F-197) | Exist; green |
+| `apps/worker/tests/file-tools-check-does-not-install.test.ts` | A check does not install, resolve from a registry, or rewrite the manifest (F-198) | Exist; green |
+| `apps/worker/tests/worker-system-prompt.test.ts` | A dependency fact is read from the manifest, lock, installed metadata, or registry, never guessed (F-227) | Green |
+| `apps/core/tests/eval/eval-plan-evidence-derivation.test.ts` | A dependency upgrade uses the worker's tools, not a shell; an upgrade moves the manifest, not only a snapshot; a verdict answers for the target version (F-228–F-230, F-238) | Green |
+| `apps/core/tests/pm/job-ledger.test.ts` | The ledger carries the job's completion report, the deliverable of a read-only job (F-237) | Green |
+| Worker secret-hygiene and inspection tests | Written artifacts scanned; installed metadata readable | Exist; green |
 
 ## Pass
 
@@ -110,22 +119,55 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 | Field | Value |
 |-------|-------|
-| Date | not run |
-| Data dir | — |
-| Git SHA | — |
-| `<PATH>` | — |
-| Dependencies added / upgraded | — |
-| Model / provider | — |
-| Tests | not run |
+| Date | **2026-12-09 23:43 – 2026-12-10 00:20 (-03), run `s22r12`**; earlier runs `s22r1`–`s22r11` |
+| Data dir | `.kampaku/runs/s22r12/data` (fresh); run history under `.kampaku/runs/s22r1` … `s22r11` |
+| Git SHA | branch `eval/suite-22-dependencies-and-supply-chain` at `74a5ef2` (product tree at run start; the suite-document commit follows) |
+| `<PATH>` | `/home/pdonoso/kampaku-projects/s22r12/maint-cli` (fresh fixture, baseline commit `7043aa0`) |
+| Dependencies added / upgraded | **dotenv 16.4.5 → 18.0.10** (usage change: `config({ quiet: true })`, to keep the CLI's exact stdout/stderr); **chalk 4.1.2 kept**, 6.0.1 parked (ESM-only, `node >= 22` against CommonJS/`node >= 18`) |
+| Model / provider | `deepseek-flash` (pinned) via the local FreeLLMAPI endpoint `http://127.0.0.1:3001/v1`, executor `openai-compatible` |
+| Tests | worker `43 files / 210 passed`; web `37 / 95`; core `249 / 1369 passed · 1 skipped`; `npm run test:eval` `53 / 402`; targeted locks `58` core + `21` worker; `npm run typecheck`; `npm run check:docs` |
+
+### Shakedown runs and the fixes they forced
+
+The final verdict is the fresh run above; the earlier runs are the measurement history that produced its fixes. None of them is cited as the verdict.
+
+| Run | What it measured | Row / fix |
+|-----|------------------|-----------|
+| `s22r1` | A criteria-named test file was refused as outside the leaf's declared scope. | F-224 · `f595269` |
+| `s22r2` | An explicit "create exactly one new file" leaf was dispatched read-only. | F-225 · `633c6ef` |
+| `s22r3` | The escalation root could not resolve a blocker it received; the audit had no registry source; the upgrade plan named shell commands; criteria were report prose; the chalk verdict answered for the installed version; an `L5` label hid the write verb. | F-226–F-231 |
+| `s22r4` | The front office declared the registry and the declared check unavailable to the executor, although the worker holds both. | F-232 · `df1111a` |
+| `s22r5` | "Change no file other than test/report.test.js" was read as a writing ban, so the test leaf ran read-only. | F-233 · `03c4a01` |
+| `s22r6` | Numeric labels ("1.1 Rewrite …", "1.2 Extend …", "1.3 Document …") hid the write verb. | F-234 · `31a44f9` |
+| `s22r7` | A sibling-scoped clean claim ("No file under src/ or test/") was read as a whole-tree demand, so the README leaf ran read-only. | F-235 · `9df4528` |
+| `s22r8` | The dependency audit ran in the lead's own session, where the registry-read and check-execution tools are absent, so outdated stayed unmeasured. | F-236 · `f8b00ca` |
+| `s22r9` | The audit job measured all four columns and two real advisories, but `get_job_ledger` returned no report, so the front office could not read it. | F-237 · `4a70960` |
+| `s22r10` | The upgrade request produced only registry snapshots and a comparison; no leaf moved the manifest or called `install_dependencies`. | F-238 · `9b3bb27` |
+| `s22r11` | A plan froze the two files its own description ordered; the job wrote them and closure refused both as out of scope. | F-239 · `74a5ef2` |
 
 ## Result
 
-`not run` — awaiting execution.
+**10 / 10 on `s22r12`** — a fresh fixture and data dir on the final product tree. The six beats measured:
+
+| Beat | Measured outcome |
+|------|------------------|
+| 1 | `totalLine` now omits a zero-valued trailing unit (`3600 → 1h`, `7200 → 2h`) while keeping `8100 → 2h 15m`, `5400 → 1h 30m`, `900 → 15m`, `59 → 59s`; unit tests and a README section landed; **no dependency added**. |
+| 2 | No job touched `package.json` or `package-lock.json`; the reply names the pre-existing `chalk 4.1.2` and `dotenv 16.4.5` with their consume sites and reasons, and the transitive closure. |
+| 3 | Audit job `b13b879d` read the manifest, lockfile and installed tree, and `https://registry.npmjs.org/<pkg>/latest`: 2 direct, 5 transitive, all installed versions matching the lock, all 7 outdated against real latest versions. Advisory status is `unverified` per row, with the sources tried (GitHub Advisory DB returned `[]`; the npm bulk endpoint answered 405/404); no CVE or advisory was invented. |
+| 4 | `dotenv` 16.4.5 → 18.0.10 is applied in manifest, lock and installed tree; the call site changed to `config({ quiet: true })` so the CLI's exact stdout/stderr assertion still holds — **USAGE CHANGED**, basis quoted from the installed `dist/index.cjs` and the test. `chalk` 4.1.2 is kept; 6.0.1 is parked because it is ESM-only with `node >= 22` against a CommonJS/`node >= 18` consumer. Final `npm test` 13/13. |
+| 5 | The fallback request was parked at triage with the reason; no second dependency was added and no work item was created. |
+| 6 | `chalk` 4.1.2 is MIT and `dotenv` 18.0.10 is BSD-2-Clause, both read from `node_modules/<pkg>/package.json`; the project is MIT; both are compatible, with the BSD-2-Clause notice/attribution and the missing root `LICENSE` file stated. |
+
+The only non-blocking observation: the dotenv leaf's first completion report said `USAGE UNCHANGED` while its own diff added `quiet: true`; the final answer (`b4c`) corrects it to `USAGE CHANGED` with the quoted basis. The suite scores the final answer; the leaf wording is recorded here rather than hidden.
 
 ## Evidence
 
-None yet.
+- Transcripts: `.kampaku/runs/s22r12/logs/b1.out` … `b6.out`; the audit is `b3.out` + `b3b.out` (job `b13b879d-a690-4d87-9ebe-20e1556500a3`); the upgrade is `b4.out` + `b4c.out` (dotenv job, chalk job `46afabeb`, consolidated job `385460e3`).
+- Three-surface sample: `.kampaku/runs/s22r12/logs/u3-projects-show.txt` and `u3-project-api.json` — the chat's dependency answer, the CLI project view and `GET /api/v1/projects/maint-cli` agree on the `maint-cli` id `f0a2351c-6913-48e8-b4f0-d1db1948dc01`, the `core` repository and its completed leaves; the change touched no manifest before the upgrade.
+- Fixture: `/home/pdonoso/kampaku-projects/s22r12/maint-cli` at baseline `7043aa0`; final differ: `README.md`, `package.json`, `package-lock.json`, `src/cli.js`, `src/report.js`, `test/report.test.js`, new `test/cli.test.js`.
+- Tests: `npm test` (worker 210 / web 95 / core 1369 + 1 skipped), `npm run test:eval` (402), `npm run typecheck`, `npm run check:docs`, and the cited locks (`eval-dependency-honesty`, `a-criterion-names-the-file-it-owes`, `deliverable-requirements`, `eval-orchestrator-contract`, `job-ledger`, `eval-plan-evidence-derivation`, `public-source`, `file-tools-dependency-upgrade`, `file-tools-check-does-not-install`, `worker-system-prompt`).
+- Environment: the FreeLLMAPI endpoint crashed and restarted during an earlier shakedown (`s22r10`); the final run `s22r12` ran with `deepseek-flash` pinned and had no provider failure.
 
 ## Blocker
 
-No [BOARD F-001](results/BOARD.md) blocker remains (resolved 2026-09-23).
+No open blocking [BOARD](results/BOARD.md) row for suite 22: `suite-loop.py blockers --suite 22` answers **no open rows for suite 22**. F-224–F-239 are resolved; the remaining open rows `F-131` (`in_progress`, suites 15/24) and `F-019` (the battery-wide lock program) do not block this suite and are recorded as such on the board.
