@@ -18,6 +18,7 @@ import {
 } from "./evidence-review.js";
 import { identifyAcceptanceCriteria } from "./acceptance-criteria.js";
 import { dependencyHonestyRefusal } from "./dependency-honesty.js";
+import { isIncidentalCheckoutPath } from "./incidental-paths.js";
 import type { JournalStore } from "../../persistence/journal-store.js";
 import type { ClosureBlock } from "./closure-refusal.js";
 
@@ -485,7 +486,7 @@ export function shouldBlockDishonestSuccess(
     ? output.filesChanged.filter((path): path is string => typeof path === "string")
     : [];
   if (evidenceGate.allowedPaths && evidenceGate.allowedPaths.length > 0) {
-    const outOfScopeClaims = filesChanged.filter((path) => !evidenceGate.allowedPaths!.some((allowed) => {
+    const outOfScopeClaims = filesChanged.filter((path) => !isIncidentalCheckoutPath(path) && !evidenceGate.allowedPaths!.some((allowed) => {
       const root = evidenceGate.checkoutPath ? resolve(evidenceGate.checkoutPath) : process.cwd();
       const rel = relative(root, isAbsolute(path) ? resolve(path) : resolve(root, path));
       const target = relative(root, resolve(root, allowed));
@@ -543,7 +544,7 @@ export function shouldBlockDishonestSuccess(
         changedPaths.push(path);
         if (/[RC]/.test(record.slice(0, 2)) && records[index + 1]) changedPaths.push(records[++index]!.slice(3));
       }
-      const outsideBaseline = changedPaths.filter((path) => !alreadyChanged.has(path));
+      const outsideBaseline = changedPaths.filter((path) => !alreadyChanged.has(path) && !isIncidentalCheckoutPath(path));
       const expanded = outsideBaseline.flatMap((path) => {
         const absolute = resolve(evidenceGate.checkoutPath!, path);
         if (!existsSync(absolute)) return [];
