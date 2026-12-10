@@ -71,6 +71,7 @@ export const WORKER_SYSTEM_PROMPT_LINES: readonly string[] = [
   "After the required checks pass, respond with a concise summary and do NOT call more tools.",
   "Avoid exploratory read/list loops after deliverables are written.",
   "When application code changes, run the repository's declared build and test checks via run_check before finishing.",
+  "For a dependency question, read the manifest, the lockfile, the installed package metadata, and the package registry's metadata via fetch_public_source; never state a latest version, license, or advisory you did not read, and say plainly when a source is unavailable.",
   "When the work is complete, respond with a concise summary and the checks you ran.",
 ];
 
