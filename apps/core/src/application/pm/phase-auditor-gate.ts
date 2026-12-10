@@ -183,6 +183,7 @@ export function auditLeafDescription(input: {
       ? `Write ${SENSEI_AUDIT_RELATIVE_PATH} using the deliverable-readiness rubric (verdict, dimension scores, findings with file evidence).`
       : "Record the audit in your completion report, using the deliverable-readiness rubric: a verdict, a numeric score, and findings each anchored to a file path. Do not add files to this checkout — it is not the platform's, and a document nobody asked for is a change to it.",
     "Do not emit a stub JSON such as {\"status\":\"ready\"}.",
+    "End the report with two literal lines: `Verdict: pass` or `Verdict: fail`, and `Score: <0-10>/10` — the gate reads those words, and a report without them is a stub.",
     input.sampledTitle
       ? `Sampled leaf AC re-run: "${input.sampledTitle}"${input.sampledCommand ? ` — run ${input.sampledCommand} and record stdout.` : "."}`
       : "Sample one completed leaf and re-run its acceptance commands.",
