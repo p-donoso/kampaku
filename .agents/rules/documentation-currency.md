@@ -30,6 +30,8 @@ Update the owning file **in the same change** when you:
   rule that a measured failure produced;
 - change product behavior — update the evaluation suite, its lock, and the board as
   [eval-suites-required.md](eval-suites-required.md) says;
+- finish a suite, probe, or incident — record the lesson in the artifact that owns it as
+  [learning-loop.md](learning-loop.md) says; a run whose learning is only in the chat is not closed;
 - add a skill or rule — keep its frontmatter `name` equal to its directory/file name, give it a description
   that says when to use it, and make every relative link resolve from the file.
 

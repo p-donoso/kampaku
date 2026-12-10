@@ -19,7 +19,7 @@ open gaps.
 - Read [suite 24](24-execution-assurance.md), [the run protocol](00-protocol.md), and
   [the board](results/BOARD.md).
 
-## Facts that cost suite 23 its four runs
+## Facts that cost suite 23 its five runs
 
 - **A shipment is a record, not a sentence.** The product now creates an annotated tag, reproduces
   the README's fenced commands in a fresh clone, records the declared check, and reconciles
@@ -27,10 +27,22 @@ open gaps.
   surface; `kampaku projects ship|shipments|shipment|verify-shipment` is the CLI.
 - **A later edit is not the shipped version.** `verify_shipment` compares the working tree with the
   tag and names the exact path; a post-shipment decision is future, never part of the snapshot.
+- **A version reference must be pasteable.** `refs/tags/...` resolves with `git rev-parse`; a clone
+  needs the short tag (`git clone --branch <tag> <url>`). The report now carries the clone command.
+- **A host-only green is not a green.** CI has no global git identity; the product sets the tagger
+  explicitly and the lock repeats the case with `GIT_CONFIG_GLOBAL=/dev/null`. A CI-only fix still
+  forces a fresh fixture and data dir.
+- **An environment restart is a fact.** Restart the same run and data dir, re-send the unfinished
+  beat, and record it; do not reuse the data dir for a different verdict.
+- **Claim-audit noise is not a gate.** A `<kampaku-question>` type is protocol, a shipment record is
+  command evidence, and a prior turn's write is durable; note the wording and keep measuring.
 - **Fresh copies and data dirs.** Every run gets a new fixture clone and a new
   `.kampaku/runs/<run-id>/data`; `s23r1`–`s23r4` were not reused for the green verdict.
 - **Pin the model.** `KAMPAKU_AGENT_MODEL=deepseek-flash` and
   `KAMPAKU_PLANNER_MODEL=deepseek-flash` in `run.env` before `up`.
+- **Close the loop.** Record the run's lessons in the suite, board/issue, `LEARNINGS.md`, or the
+  owning skill/rule in the same change; see the
+  [learning-loop rule](../../.agents/rules/learning-loop.md).
 
 ## Runner
 

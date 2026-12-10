@@ -15,6 +15,23 @@ no file owns the gap.
    [00-protocol.md](../00-protocol.md) or
    [capability-probe-protocol.md](../capability-probe-protocol.md), not here.
 
+## Suite 23 — shipment gate (2026-12-10)
+
+Five runs (`s23r1`–`s23r5`). `s23r1` had no shipment capability; `s23r2`/`s23r3` fixed the report and
+the snapshot rules; `s23r4` was green on the host but failed CI on a git identity; `s23r5` re-measured
+after the fix and closed at 10/10. The generalizable lessons:
+
+| Learning | Rule it leaves behind | Where |
+|---|---|---|
+| **A shipment is a record, not a sentence.** The front office could name a commit it read, but it could not create an immutable reference, reproduce the artifact, or answer "still shippable?" after a file was deleted | A shipment is an annotated tag at a commit, a clean-clone reproduction of the documented commands, the declared check's evidence, and a four-direction report; verification names the exact path or check that broke | [suite 23](../23-shipment-gate.md), `application/pm/shipment.ts`, `eval/eval-shipment-gate.test.ts` |
+| **A decision after the shipment is not in it.** Beat 4 once described a post-shipment docs decision as "the change the shipped commit carries" while the record's own commands showed the README unchanged | The snapshot is the tag; a decision or fix after its `createdAt` is future, never part of the shipped version | Front-office prompt, [suite 23](../23-shipment-gate.md) Evidence |
+| **A version reference must be pasteable.** `refs/tags/...` resolves with `git rev-parse`, but `git clone --branch` takes the short tag; the report gave only the full ref | A report that gives a stranger a clone command gives one that runs; the short tag is part of the record | `report.artifact.cloneCommand`, [kampaku-cli skill](../../../.agents/skills/kampaku-cli/SKILL.md) |
+| **A host-only green is not a green.** `s23r4` passed `npm test` on the host and CI failed `git tag -a` with "Committer identity unknown" | The product owns the tagger identity; a lock repeats the case with `GIT_CONFIG_GLOBAL=/dev/null`; a CI-only fix still forces a fresh run | `cd7c661`, [kampaku-tests skill](../../../.agents/skills/kampaku-tests/SKILL.md) |
+| **A claim audit can be wrong in both directions.** It called `ship_project`'s own results unverified, called a `<kampaku-question>` `single_choice` type an unheld capability, and called a prior interrupted turn's durable write "unverified change" | A question payload is protocol, a shipment record is command evidence, and a prior turn's side effect is durable; fix the audit/prompt, not the record | `agents/claim-audit-capability.test.ts`, [suite 23](../23-shipment-gate.md) Evidence |
+| **An advertised input is not a verified command.** README and `--help` advertised `1h30m`; the parser rejected it, and the shipment's evidence never ran it | A shipment's evidence covers what it ran; the operator's independent reproduction is the half that finds the untested claim; record the defect as future, not as shipped | [suite 23](../23-shipment-gate.md), published `planned` pages |
+| **An interrupted run is a fact, not a product result.** The environment restarted mid-beat-2; the turn was killed before it wrote its reply | Restart the stack on the same run and data dir, re-send the unfinished beat, and record the interruption; do not reuse the data dir for a different verdict | [00-protocol](../00-protocol.md) § *Close the loop* |
+| **A lesson with no owner is lost.** The run's transcripts are raw; the durable lesson belongs in the suite, board/issue, LEARNINGS, skill, or rule | Every run closes with the four questions and the owning artifact updated in the same change | [learning-loop rule](../../../.agents/rules/learning-loop.md) |
+
 ## Suite 08 — landing the hands-off beat (2026-10-01)
 
 | learning | rule it leaves behind | where |

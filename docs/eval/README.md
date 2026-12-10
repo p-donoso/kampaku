@@ -177,6 +177,8 @@ Every suite uses the same sections:
 - **10/10 checklist** — universal gates U1–U8, factory gates F1–F5, suite-specific items, and
   in-scope P-gates
 - **Automated tests** — paths that lock the suite (**required for 10**; empty ⇒ max 9)
+- **Learnings** — what the run taught, and the artifact that now owns it: the suite's Evidence, a
+  board row and issue, `LEARNINGS.md`, a skill, or a rule
 - **Pass** — binary + score (green only at 10 with tests)
 - **Latest status** — concise verdict and score; historical manual records are linked from the suite
 
@@ -223,6 +225,9 @@ baseline pass follows.
     `gh issue create` per row, and — when green — `gh pr ready && gh pr merge --squash --delete-branch` with the 10/10
     table in the PR body. Every wait is bounded, so the branch is pushed and the tracker comments land between
     iterations rather than after the run.
+11. **Close the learning loop.** Update the suite, `BOARD.md`/issue, `LEARNINGS.md`, and the owning
+    skill/rule/doc with what the run taught; write `NEXT-SESSION.md` for the next focus. A run whose
+    only learning is in the chat is not closed. See [the learning-loop rule](../../.agents/rules/learning-loop.md).
 
 ## Scope of this directory
 

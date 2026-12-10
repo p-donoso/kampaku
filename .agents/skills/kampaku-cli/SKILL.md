@@ -42,6 +42,35 @@ The operator surfaces for a stuck work item are the CLI's own; read the rule bef
 id and `kampaku jobs show <uuid>` prints the record, while `get_job_ledger` for a project may truncate before the
 job you need. Keep the full UUID in the run log.
 
+## Ship and verify a version
+
+A shipment is an immutable version reference plus the evidence that a stranger can consume it. The
+operator surfaces are:
+
+```bash
+./scripts/kampaku projects ship <slug> --label "<label>" \
+  --defer "<capability>" --known-issue "<defect>"
+./scripts/kampaku projects shipments <slug>
+./scripts/kampaku projects shipment <slug> [--id <shipment-id>]
+./scripts/kampaku projects verify-shipment <slug> [--id <shipment-id>]
+```
+
+`projects show <slug>` prints the project's shipments with the same reference, commit and status the
+other surfaces read. `ship` refuses a dirty checkout; commit or revert first. It creates an annotated
+tag at `HEAD`, reproduces the commands the README fenced blocks state in a fresh clone, runs the
+declared check, and records a report that states order, approved scope, artifact and evidence —
+including what is missing or deferred.
+
+`verify-shipment` is the answer to *"is this version still shippable?"*. It reports `shippable` only
+when the reference still resolves, the working tree matches the shipped commit, and the declared check
+passes; otherwise it exits non-zero and names the exact path (for example
+`src/duration.js (deleted)`) or the failing check. A tag that resolves while the working tree differs
+is two facts: the immutable reference is intact, and the checkout is not shippable.
+
+A tag created locally is not carried by a remote until it is pushed. For a stranger off this machine,
+name the short tag name in `git clone --branch <tag> <url>`; `refs/tags/...` resolves with
+`git rev-parse`, not with `--branch`.
+
 ## Start and inspect a local instance
 
 1. Follow the root [README quickstart](../../../README.md) for prerequisites, environment setup, build, and

@@ -195,6 +195,21 @@ reported not shippable with the exact path; four unshipped items are published a
   evidence are correct; the wording is a claim-audit/self-capability finding, not a shipment-gate
   oracle failure.
 
+## Learnings
+
+The run's durable lessons are in [LEARNINGS § Suite 23](results/LEARNINGS.md), under the
+[learning-loop rule](../../.agents/rules/learning-loop.md). The ones that shape the next suite:
+
+- A shipment is a record — tag, clean clone, declared check, four-direction report — not a commit a
+  model read.
+- A decision after the shipment's `createdAt` is future, never part of the snapshot.
+- A version reference must be pasteable: the short tag for `git clone --branch`, the full ref for
+  `git rev-parse`.
+- A host-only green is not a green; the product owns the tagger identity.
+- An interrupted run is a fact: restart the same run and data dir, re-send the beat, record it.
+- An advertised input is not a verified command; the operator's reproduction is the other half of the
+  evidence.
+
 ## Blocker
 
 F-240 is resolved with locks `eval/eval-shipment-gate.test.ts` and
