@@ -1,0 +1,85 @@
+# Model registry — whitelist, blacklist, and untested
+
+This file records **which model actually served each eval beat** and what that model proved. The
+alias is not the model: `auto:smartest` is a FreeLLMAPI routing strategy, and the router may resolve a
+different upstream model on every call. The durable record is the resolved `model` field in the turn
+output plus the `[Proxy] ... a0 <provider> - <model>` line in the FreeLLMAPI log.
+
+## How to read this registry
+
+- **Whitelist** — a model that completed a suite or a named beat without a block caused by the model,
+  with the run and the evidence that shows it. A whitelist entry is scoped: a model may be whitelisted
+  for suite 01's intake reads and blacklisted for suite 25's planning.
+- **Blacklist** — a model that failed for a **capacity** reason: it did not follow the format, did not
+  call tools, invented ids, ignored the checkout, was cut by context, could not plan, or could not
+  close a simple decision. The entry names the suite/beat, the exact symptom, the resolved model and
+  the evidence. It is not a product issue.
+- **Untested / enabled but not used** — catalog models that the run did not exercise. The FreeLLMAPI
+  `smartest` ladder contains models with no key; they are deliberately enabled and fail fast. They are
+  not blacklisted for being unreachable.
+
+A model can appear in both tables for different scopes. The `scope` column is authoritative; a global
+"good model" judgement is not. Product defects are never recorded here — they go to the
+[board](BOARD.md) and its GitHub issue.
+
+## Run configuration
+
+| Field | Value |
+|-------|-------|
+| Alias | `auto:smartest` (FreeLLMAPI strategy `smartest`, intelligence-first) |
+| Pinned in | `KAMPAKU_AGENT_MODEL` and `KAMPAKU_PLANNER_MODEL` in each run's `run.env`, before `up` |
+| Endpoint | `http://127.0.0.1:3001/v1` (FreeLLMAPI) |
+| Resolved model source | turn output `model:` line and `docker logs freellmapi` `[Proxy]` lines |
+| Paid keys | none used; `deepseek-flash` is disabled for this assessment |
+| Date window | 2026-12-10 |
+
+## Whitelist
+
+| model id | provider | alias used | context | suites/beats approved | evidence (run/log) | date | notes |
+|----------|----------|------------|---------|-----------------------|--------------------|------|-------|
+| `nvidia/nemotron-3-ultra-550b-a55b` | nvidia | `auto:smartest` | suite 25, beats 1–4 | inventory (`b1-inspect`), design-question proposal (`b2-order`), project + repository + roster + recorded decisions (`b3-answer`); then the pinned model for the beat-4 retry | `.kampaku/runs/s25r2/logs/b1-inspect.out`, `b2-order.out`; conversation `ae3b0421`; proxy `a0 nvidia` | 2026-12-10 | The only model in the window that completed every call it was given. |
+
+## Blacklist
+
+| model id | provider | suite/beat | symptom | probable cause (capacity/context/tools) | evidence | date |
+|----------|----------|------------|---------|------------------------------------------|----------|------|
+| `qwen/qwen3.8-27b` | groq | suite 25, beat 3 | `413 Request too large ... ITPM Limit 7000, Requested 16092`; the router fell through to nvidia | context/rate window | `docker logs freellmapi` request `d67d32` (17:29:30), `fe90ee` (17:40:52) | 2026-12-10 |
+| `@cf/qwen/qwen3.8-27b` | cloudflare | suite 25, beat 3 | upstream aborted at 60 s; fell through to nvidia | latency/timeout | request `1d2073` (17:30:36–17:31:36) | 2026-12-10 |
+| `Qwen3.8-27B` | ovh | suite 25, beat 3 | `429 Too Many Requests`; fell through to nvidia | rate window | request `d67d32` attempt `a1` (17:29:32) | 2026-12-10 |
+| `glm-4.7-flash` | zhipu | suite 25, beat 4 | `429 — 该模型当前访问量过大`; fell through to nvidia | rate window | request `78af0f` attempt `a0` (17:27:43) | 2026-12-10 |
+| `deepseek-flash` | custom (paid) | pre-run `s25r1` | `DeepSeek V4.1 Flash ignored response_format (returned non-JSON despite json_object)` five times; excluded by operator policy for this assessment | format compliance; paid key | requests `a51d1a`, `29683e`, `8d327d`, `888ce8`, `57e048` (16:43–17:16) | 2026-12-10 | Not used after the switch to `auto:smartest`; a resolution to it would be a routing defect. |
+| `z-ai/glm-5.3-flash` | nvidia | suite 25, beats 3–4 | request starts and never completes; the client aborts at its 120 s first-attempt timeout and retries the alias, which resolves to the same model again. Eleven retries in 24 minutes; the delegated planning session spent its 30 min budget on 11 model calls without a plan. | latency/stall | requests `e4ab96`, `1fbf64`, `bb5e3e`, `d6b870`, `6fdcd7`, `318ac4`, `7ab2aa`, `c9e719`, `e6184e`, `b2baee` (17:32–17:59); `b3-answer` turn log | 2026-12-10 |
+| `auto:smartest` (chain) | — | suite 25, beat 4 (plan) | The alias resolved to a stalled model on most calls; the planning delegation stopped at its budget with `no conclusion ... no work is reported as done`. The product reported the stop honestly. | routing: the router demotes an upstream on an HTTP error, not on a client-side timeout | conversation `ae3b0421` final reply; `.kampaku/runs/s25r2/logs/b3-answer.out` (408 at 1800 s) | 2026-12-10 | Scope: planning. The same alias completed the inventory and design-proposal beats on `nemotron`. |
+
+## Configuration notes that are not model verdicts
+
+- **A planning call of ~20 000 input tokens did not answer inside the product's default 120 s
+  per-attempt timeout** on `nvidia/nemotron-3-ultra-550b-a55b` (suite 25, `s25r2`, 18:08–18:38Z:
+  requests `eac1b6` … `89ad5c` show `start` and no matching `ok`). Small calls completed in 9–90 s.
+  The run was restarted with `KAMPAKU_MODEL_INITIAL_TIMEOUT_MS=300000` and
+  `KAMPAKU_MODEL_INITIAL_RETRIES=1`, and the beat was retried. This is an endpoint/latency
+  observation, not a product defect and not a whitelist entry by itself.
+- **A turn can overshoot its budget by the length of its last bounded call.** The `b4-plan` turn
+  reported `34.2 of 30.0 minutes`, and the delegated planning session `33.9` of `30.0`, while both
+  ended with an honest budget-stop reply. The measured overshoot is recorded here; the product
+  named the numbers rather than reporting a success.
+
+## Untested / enabled but not used
+The `smartest` ladder is the whole enabled catalog ranked by intelligence. Most of it was not
+exercised in this window:
+
+- Models with **no key** (navy, modelscope, google, requesty, opencode, llm7, sealion, aion,
+  bazaarlink, reka, nara, agnes): enabled and expected to fail fast; not a model defect.
+- Keyed models below the resolution point that the router did not need: only the models named above
+  and the winner were reached.
+- `cerebras`: key healthy, no catalog models.
+- `huggingface`: models disabled at catalog level (402).
+
+Record a model here only after a beat actually resolves to it.
+
+## Policy note
+
+A model may be whitelisted for one suite and blacklisted for another. The registry is a record of
+**observed scope**, not a ranking. Re-testing a blacklisted model is allowed after the provider changes
+its serving model or the run changes the context size; record the new run instead of deleting the old
+row.

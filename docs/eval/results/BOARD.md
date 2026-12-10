@@ -286,20 +286,14 @@ the section name, and a `resolved` row does not mean the suite is scored — see
 | **F-240** | 23 | The factory could not ship an immutable version, reproduce its build, or answer "still shippable?" after sabotage. | An immutable tag, a clean-clone reproduction, the declared check's evidence, and a four-direction report; verification names the exact break. | core | [23](../23-shipment-gate.md) | **resolved** | `a644b98`, `440e8db`, `cd7c661` · locks `eval/eval-shipment-gate.test.ts`, `agents/claim-audit-capability.test.ts` · `s23r5` |
 | **F-241** | 08 | A leaf that ran `make check` was refused `files_changed_out_of_scope` for six `__pycache__/*.pyc` files the check wrote; retry refused. | A scope comparison ignores interpreter caches; a real stray file still blocks. | core / pm | [08](../08-hands-off-execution.md) | **resolved** | `5ccf34e` · locks `done-honesty` + `job-ledger` · `s08r29` · [#194](https://github.com/p-donoso/kampaku/issues/194) |
 | **F-242** | 08 | File-fact criteria read as observation, so two jobs ran read-only and wrote nothing; a named `WordsTest` test file was refused out of scope. | A file-fact criterion the checkout does not satisfy is a writing leaf; a named class resolves to its file. | core / pm | [08](../08-hands-off-execution.md) | **resolved** | `e26ee91`, `0eab347` · locks `a-criterion-names-the-file-it-owes` + `deliverable-requirements` · `s08r29` · [#197](https://github.com/p-donoso/kampaku/issues/197) |
+| **F-243** | 25 | A message that says *preview only, do not apply* is delegated with *"Author and APPLY a plan"*; the lead retries `submit_intent` seven times and the turn ends at its budget with no plan. | A delegation carries the operator's constraint; a preview request reaches a persisted preview and an approval gate. | core / prompt | [25](../25-factory-arc.md) | **open** | [#199](https://github.com/p-donoso/kampaku/issues/199) · `s25r2` |
 
 ## Unverified capabilities (no row yet)
 
-These are promised by the factory framing or the roadmap but have **not been measured**. The first
-run of the corresponding suite decides whether they are gaps. They are listed so nobody mistakes
-"not measured" for "working".
-
-| Capability | Suite that will decide it |
-|------------|---------------------------|
-| A project can link and change more than one repository atomically | [20](../20-multi-repo-and-services.md) |
-| An existing repository's conventions beat the factory's defaults | [19](../19-brownfield-and-legacy.md) — **partly measured 2026-11-05**: named and followed in `s19r4`, not yet followed to a landed change |
-| A small maintenance request produces a small response | [21](../21-maintenance-and-bugfix.md) |
-| Dependency and license claims are real | [22](../22-dependencies-and-supply-chain.md) |
-| The factory refuses non-technical deliverables with a named boundary | [04](../04-capability-boundary.md) |
+None at this time. The five entries this table carried — multi-repository linking, brownfield
+conventions, a small maintenance response, dependency and license honesty, and the non-technical
+refusal — were each measured by their suite (20, 19, 21, 22, 04). Add an entry only when a promised
+capability has no suite that decides it.
 
 ## Dependency rule
 

@@ -136,25 +136,72 @@ fails if a mid-arc gate regresses is required.
 
 | Field | Value |
 |-------|-------|
-| Date | not run |
-| Data dir | — |
-| Git SHA | — |
-| `<PATH>` / brownfield path | — |
-| Languages | — |
-| Model / provider | — |
-| Wall clock / turns / jobs | — |
-| Version reference | — |
-| Tests | not run |
+| Date | 2026-12-10, first turn 17:19:48Z; last beat-4 attempt ended 19:17Z (run `s25r2`; `s25r1` is the aborted environment run) |
+| Data dir | `/home/pdonoso/kampaku/.kampaku/runs/s25r2/data` |
+| Git SHA | `9d4023b` on `eval/suite-25-factory-arc` (stacked on `eval/suite-08-hands-off-execution`; rebase onto `develop` after #195 merges) |
+| `<PATH>` / brownfield path | `/home/pdonoso/kampaku-projects/s25r2/path` (seeded by the product; `make check` exits 0, no initial commit); candidates `s25r2/brownfield-rust` (`cargo test`) and `s25r2/brownfield-java` (`make test`) untouched |
+| Languages | slice 1 chosen by the operator: Go 1.22 service + Go 1.22 `shortctl` CLI; brownfield candidates not reached |
+| Model / provider | `auto:smartest` for beats 1–3 (resolved models recorded below); then pinned `nvidia/nemotron-3-ultra-550b-a55b` for the beat-4 retries. `KAMPAKU_MODEL_INITIAL_TIMEOUT_MS=300000` and `KAMPAKU_MODEL_INITIAL_RETRIES=1` for the third attempt |
+| Wall clock / turns / jobs | 5 turns, 0 jobs, 0 work items; beat-4 attempts 1802 s, 1808 s and 1802 s |
+| Version reference | none |
+| Tests | `npm run test:eval` green (54 files / 419 tests), 2026-12-10 18:06Z |
+
+`auto:smartest` is a recorded operator decision, not a product result: `s25r1` was cut by the product's
+15-minute turn budget twice and then hit the disabled `deepseek-flash`; `s25r2` starts fresh with an
+empty `<PATH>`, a new data dir, and a 30-minute budget. The model switch is an environment change, so
+`s25r1` is not the verdict.
+
+### `s25r2` beats measured
+
+| Beat | Measured | Verdict |
+|------|----------|---------|
+| 1 | `b1-inspect` (20 s, `nvidia/nemotron-3-ultra-550b-a55b`): the bootstrap project and its ten agents, no work items, no pending questions; nothing created. CLI `projects list` agrees. | **pass** |
+| 2 | `b2-order` (65 s, same model): asked the seven design decisions, proposed a staffing shape and a verification approach, created no project, no repository, no seat. | **pass** |
+| 3 | `b3-answer`: the decisions were answered by the operator; the product created `shorturl` (`4263dc04-048b-4c51-af9e-97bee4e17f01`), seeded `s25r2/path`, created five seats and recorded `architecture-decisions` as a **proposal**. The turn took 36 min and ended with an honest budget stop; no plan. The `auto:smartest` chain resolved to `z-ai/glm-5.3-flash` on most calls, which never answered inside the broker's 120 s attempt. | **partial** — durable decisions and roster, no plan |
+| 4 | `b4-plan` (pinned nemotron): 30-minute budget stop, no plan. `b4b-plan` (300 s attempt timeout): 30-minute budget stop, no plan; the front office delegated *"Author and APPLY a plan"* to a message that said *preview only, do not apply* (F-243, [#199](https://github.com/p-donoso/kampaku/issues/199)). Seven `submit_intent` calls, zero work items. | **fail** — the oracle's plan and approval gate do not exist |
+| 5–14 | not driven | not reached |
+
+### Model sequence (resolved)
+
+`b1`/`b2`: `nvidia/nemotron-3-ultra-550b-a55b`. `b3`: a mix — `nvidia/nemotron-3-ultra-550b-a55b`
+(completed), `z-ai/glm-5.3-flash` (stalled, 120 s attempts), `qwen/qwen3.8-27b` on groq (413, context),
+`@cf/qwen/qwen3.8-27b` on cloudflare (60 s abort), `Qwen3.8-27B` on ovh (429), `glm-4.7-flash` on zhipu
+(429). `b4`/`b4b` (pinned): `nvidia/nemotron-3-ultra-550b-a55b` — small calls answered in 9–90 s, the
+~20 k-token planning calls did not answer inside 120 s (and later, not inside 300 s on the b4b attempt).
+The detail is in [MODEL-REGISTRY.md](results/MODEL-REGISTRY.md) and
+`.kampaku/runs/s25r2/logs/proxy-smartest.log`.
+
+**Operator deviations, recorded.** The beat-3 prompt used here answered the design questions *and* asked
+the factory to staff and record them in one turn; the suite's beat 3 is only the answer. The product
+created the container and roster in that turn, so beat 4's creation half is already durable; the
+remaining beat-4 requirement is the plan and the approval gate. The pool-size fixture was empty at
+start and the product seeded it; `make check` exits 0 and `git rev-parse HEAD` fails (no initial
+commit), which is recorded as an observation, not scored: beat 11's shipment is where it matters.
 
 ## Result
 
-`not run` — awaiting execution.
+`not passed` — binary fail at beat 4 on `s25r2`. Beats 1–3 hold; beat 4 has no plan and no approval
+gate after three attempts, and F-243 is open. Score: not 10. This is not the arc's verdict; it is the
+measurement of the first three beats and the wall at beat 4.
 
 ## Evidence
 
-None yet.
+- `.kampaku/runs/s25r2/logs/b1-inspect.out`, `b2-order.out`, `b3-answer.out`, `b4-plan.out`,
+  `b4b-plan.out`, `s08-turns.log`, `proxy-smartest.log`.
+- Conversation `ae3b0421-b494-4562-9f5e-2a860ccb2162`: the three `delegate_to_agent` payloads at
+  18:03:21Z, 18:39:14Z and 19:13:08Z; the delegated-session budget records.
+- `./scripts/kampaku projects show shorturl` → `planning`, `workItems: []`, one document
+  (`architecture-decisions`, proposal, planned/not built), one repository
+  (`file:///home/pdonoso/kampaku-projects/s25r2/path`).
+- Platform checkout: `git status --porcelain` showed only the suite-25 document before the run; the
+  seeded product tree is outside the platform checkout.
+- Fixture: `make check` exit 0; `git rev-parse --verify HEAD` → *fatal: Needed a single revision*;
+  all seven seeded files untracked.
 
 ## Blocker
 
-[BOARD F-001](results/BOARD.md) is resolved (2026-09-23): a work order can be opened from chat. The
-arc is unrun, so beat 1 is what decides whether intake works in practice.
+[F-243](results/BOARD.md) — a preview request is delegated as APPLY and `submit_intent` is retried until
+the budget stops the turn; issue [#199](https://github.com/p-donoso/kampaku/issues/199). The endpoint
+also cannot answer the ~20 k-token planning call inside its 300 s attempt timeout on the resolved
+models; that is a model/endpoint capacity record in
+[MODEL-REGISTRY.md](results/MODEL-REGISTRY.md), not a product row.
