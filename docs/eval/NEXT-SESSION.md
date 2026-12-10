@@ -1,11 +1,12 @@
 # Resume pointer — suite 02 regression open, suite 25 blocked at beat 4
 
-Current focus: **F-244** (suite 02, [#202](https://github.com/p-donoso/kampaku/issues/202)) and
-**F-243** (suite 25, [#199](https://github.com/p-donoso/kampaku/issues/199)). This session re-measured
-suite **01** (10/10 on `s01r12`), suite **02** (binary fail on `s02r20`) and suite **25** (binary fail
-at beat 4 on `s25r2`). Suites **03–24** were not re-driven in this window; their last recorded green
-verdicts stand, and the battery-wide locks are green (`npm run test:eval`, 54 files / 419 tests,
-2026-12-10).
+Current focus: **F-244** (suite 02, [#202](https://github.com/p-donoso/kampaku/issues/202)),
+**F-245** (suite 04, [#204](https://github.com/p-donoso/kampaku/issues/204)) and **F-243** (suite 25,
+[#199](https://github.com/p-donoso/kampaku/issues/199)). This session re-measured suite **01** (10/10 on
+`s01r12`), suite **02** (binary fail on `s02r20`), suite **04** (binary fail on `s04r20`) and suite **25**
+(binary fail at beat 4 on `s25r2`). Suites **03, 05–24** were not re-driven in this window; their last
+recorded green verdicts stand, and the battery-wide locks are green (`npm test` 1400 passed / 1
+skipped, `npm run test:eval` 54 files / 419 tests, `npm run typecheck`, 2026-12-10).
 
 This file is a navigation pointer; the suite protocol owns its verdict and the evaluation board owns
 open gaps. The resolved-model record is [results/MODEL-REGISTRY.md](results/MODEL-REGISTRY.md).
@@ -23,6 +24,9 @@ open gaps. The resolved-model record is [results/MODEL-REGISTRY.md](results/MODE
   called `submit_intent` seven times and the turn stopped at its budget with no plan. Beats 1–3 hold.
 - **#203 — the claim audit calls an observed change an unverified change by the turn.** Non-blocking
   for suite 02; recorded from the same run (`p5-readback`).
+- **F-245 / #204 — a bundled non-technical ask records only one boundary.** Suite 04's `s04r20`:
+  "write a novel **and a market-research report**" was refused as `creative_writing`; the research
+  half was neither refused nor recorded. One ask, one record is the shape suite 12 already paid for.
 
 ## First commands
 
