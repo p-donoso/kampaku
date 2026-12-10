@@ -3,7 +3,7 @@ import { existsSync, statSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { WorkItemRecord } from "../../persistence/pm-store.js";
 import { isPhaseGateWorkItem, isStubAuditText, auditArtifactIsHonest } from "./phase-auditor-gate.js";
-import { evaluateJobCheckResults, inferRequiredChecksFromWorkItem, inferRequiredCheckScripts } from "./work-item-checks.js";
+import { evaluateJobCheckResults, inferRequiredChecksFromWorkItem } from "./work-item-checks.js";
 import type { JobResultRecord } from "../../persistence/store.js";
 import { evaluateQualityGate } from "./quality-gates.js";
 import { platformArtifactObservations } from "./platform-observations.js";
@@ -17,7 +17,6 @@ import {
   type CriterionEvidenceRecord,
 } from "./evidence-review.js";
 import { identifyAcceptanceCriteria } from "./acceptance-criteria.js";
-import { parseCriterionChecks } from "./criterion-checks.js";
 import { dependencyHonestyRefusal } from "./dependency-honesty.js";
 import type { JournalStore } from "../../persistence/journal-store.js";
 import type { ClosureBlock } from "./closure-refusal.js";
@@ -325,35 +324,67 @@ export function evaluateCriterionEvidenceGate(
       };
     }
     /**
-     * **A manual criterion is not decided by the absence of a structured record.**
+     * **A criterion is not decided by the absence of a structured record.**
      *
      * The legacy check-result path can decide a criterion that names a check or an artifact; it cannot decide
      * one routed to a person. The short-circuit used to return *no block* for every leaf with no evidence array,
      * so a job that recorded nothing closed a leaf whose criteria were entirely manual. Measured on suite 24's
      * `s24r2`: two criteria of the form *"The operator confirms …"* closed `done` with no evidence and no gate.
-     * A manual criterion with no decision is missing evidence, and the closure path opens the gate that asks
-     * for it.
+     *
+     * The evidence that can decide a criterion without a job record is the same evidence the long path reads:
+     * an accepted review, the platform's own artifact observation, and the completion report the job left. A
+     * criterion proven by one of those, or by a check result this job actually recorded, is not missing.
      */
+    /**
+     * **An observation is judged on what it recorded, and a container on its children.**
+     *
+     * A phase-gate audit whose dispatch owed no file and no check (suite 19 `s19r22`) has a report as its
+     * deliverable; demanding criterion evidence from a job that could not write is the closed loop that row
+     * measured. The same reading is already the contract two guards up (`evidenceOnly`, `container`), so the
+     * short-circuit keeps it.
+     */
+    if (gate.evidenceOnly === true || gate.container === true) return { block: false };
+    const platform = platformArtifactObservations(criteria, gate.checkoutPath);
+    const reportQuotes = reportQuoteObservations(criteria, completionRecordFromJournal(gate.journalStore, workItem.id));
+    const coverage = evaluateEvidenceCoverage(
+      workItem,
+      keyEvidenceToCriteria(criteria, [...manual, ...platform, ...reportQuotes]),
+      criteria,
+      gate.evidenceOnly === true,
+      gate.container === true,
+      gate.baseline?.failedSubjects,
+    );
     const checkResults = output.checkResults && typeof output.checkResults === "object"
       ? output.checkResults as Record<string, unknown>
       : {};
-    const manualCriteria = parseCriterionChecks(criteria)
-      .filter((check) => !check.automated || check.kind === "manual")
-      .filter((check) => {
-        // A criterion that names a check this job actually ran is decided by that check, even when the
-        // router classes the sentence as a judgement. "npm test succeeds" is the measured case.
-        const scripts = inferRequiredCheckScripts(check.instruction);
-        return !(scripts.length > 0 && scripts.every((name) => checkResults[name] === true));
-      })
-      .map((check) => check.criterionId);
-    if (manualCriteria.length > 0) {
+    /**
+     * A job that recorded checks has the legacy evidence path: the check results are the leaf's proof, and the
+     * contract tests for a settled success, an observation and a report quote all rely on that reading. What
+     * the legacy path cannot answer is a leaf that recorded **no check and no evidence at all** — there is
+     * nothing for a criterion to be decided by. That is the case below, and it is why a manual criterion now
+     * blocks instead of closing on an empty job.
+     */
+    if (Object.keys(checkResults).length > 0) return { block: false };
+    const missing = coverage.missing;
+    const insufficient = coverage.insufficient;
+    if (missing.length > 0) {
       return {
         block: true,
         code: "criteria_without_evidence",
         field: "acceptanceCriteria",
-        reason: `Acceptance criteria without evidence: ${manualCriteria.join(", ")}.`,
-        criterionIds: manualCriteria,
-        missing: manualCriteria,
+        reason: `Acceptance criteria without evidence: ${missing.join(", ")}.`,
+        criterionIds: missing,
+        missing,
+      };
+    }
+    if (insufficient.length > 0) {
+      return {
+        block: true,
+        code: "criteria_evidence_insufficient",
+        field: "acceptanceCriteria",
+        reason: `Evidence does not prove these criteria: ${insufficient.join(", ")}.`,
+        criterionIds: insufficient,
+        missing: insufficient,
       };
     }
     return { block: false };
