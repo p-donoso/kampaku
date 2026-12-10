@@ -414,7 +414,14 @@ export function createShipment(
       "GIT",
     );
   }
+  // The tag's tagger is the product's, not the host's: a runner with no global git identity must
+  // still be able to create the immutable reference. Measured in CI on PR #189: `git tag -a` failed
+  // with "Committer identity unknown" on a host that had no `user.name`/`user.email`.
   const created = runGit(path, [
+    "-c",
+    "user.name=Kampaku",
+    "-c",
+    "user.email=kampaku@localhost",
     "tag",
     "-a",
     tagName,

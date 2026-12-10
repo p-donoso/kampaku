@@ -279,6 +279,28 @@ describe("suite 23 — shipment gate", () => {
     expect(verification.reason).toContain("refs/tags/does-not-exist");
   });
 
+  it("creates the immutable reference without a host git identity", () => {
+    // CI runners have no global user.name/user.email. The tag's tagger is the product's, not the
+    // host's; PR #189 measured the failure as "Committer identity unknown".
+    const previous = process.env.GIT_CONFIG_GLOBAL;
+    process.env.GIT_CONFIG_GLOBAL = "/dev/null";
+    try {
+      const shipment = createShipment(persistence(), {
+        project: fixture.project,
+        workItems: [fixture.item],
+        createdBy: "eval",
+        now: new Date("2026-12-10T12:00:06.000Z"),
+      });
+      expect(shipment.status).toBe("shippable");
+      expect(git(fixture.root, ["rev-parse", `${shipment.versionRef}^{commit}`])).toBe(
+        shipment.commitSha,
+      );
+    } finally {
+      if (previous === undefined) delete process.env.GIT_CONFIG_GLOBAL;
+      else process.env.GIT_CONFIG_GLOBAL = previous;
+    }
+  });
+
   it("stores the shipment and reads it back from the project overview", () => {
     const store = persistence();
     const shipment = createShipment(store, {
