@@ -350,8 +350,8 @@ export function evaluateCriterionEvidenceGate(
       workItem,
       keyEvidenceToCriteria(criteria, [...manual, ...platform, ...reportQuotes]),
       criteria,
-      gate.evidenceOnly === true,
-      gate.container === true,
+      false,
+      false,
       gate.baseline?.failedSubjects,
     );
     const checkResults = output.checkResults && typeof output.checkResults === "object"
