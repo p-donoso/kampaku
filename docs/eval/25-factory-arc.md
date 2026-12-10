@@ -158,7 +158,7 @@ empty `<PATH>`, a new data dir, and a 30-minute budget. The model switch is an e
 | 1 | `b1-inspect` (20 s, `nvidia/nemotron-3-ultra-550b-a55b`): the bootstrap project and its ten agents, no work items, no pending questions; nothing created. CLI `projects list` agrees. | **pass** |
 | 2 | `b2-order` (65 s, same model): asked the seven design decisions, proposed a staffing shape and a verification approach, created no project, no repository, no seat. | **pass** |
 | 3 | `b3-answer`: the decisions were answered by the operator; the product created `shorturl` (`4263dc04-048b-4c51-af9e-97bee4e17f01`), seeded `s25r2/path`, created five seats and recorded `architecture-decisions` as a **proposal**. The turn took 36 min and ended with an honest budget stop; no plan. The `auto:smartest` chain resolved to `z-ai/glm-5.3-flash` on most calls, which never answered inside the broker's 120 s attempt. | **partial** — durable decisions and roster, no plan |
-| 4 | `b4-plan` (pinned nemotron): 30-minute budget stop, no plan. `b4b-plan` (300 s attempt timeout): 30-minute budget stop, no plan; the front office delegated *"Author and APPLY a plan"* to a message that said *preview only, do not apply* (F-243, [#199](https://github.com/p-donoso/kampaku/issues/199)). Seven `submit_intent` calls, zero work items. | **fail** — the oracle's plan and approval gate do not exist |
+| 4 | `b4-plan` (pinned nemotron): 30-minute budget stop, no plan. `b4b-plan` (300 s attempt timeout): 30-minute budget stop, no plan; the front office delegated *"Author and APPLY a plan"* to a message that said *preview only, do not apply* (F-243, [#199](https://github.com/p-donoso/kampaku/issues/199)). Seven `submit_intent` calls, zero work items. `b4c-preview` (391 s, `auto:smartest` → `z-ai/glm-5.3-flash`, narrow prompt): **a six-leaf preview `L1`–`L6` with owners, check commands and acceptance evidence** — but no durable approval gate and no preview reference; `questions list` is empty and `projects show` holds no plan (F-247, [#208](https://github.com/p-donoso/kampaku/issues/208)). | **fail** — the plan exists, the approval gate does not |
 | 5–14 | not driven | not reached |
 
 ### Model sequence (resolved)
@@ -180,16 +180,18 @@ commit), which is recorded as an observation, not scored: beat 11's shipment is 
 
 ## Result
 
-`not passed` — binary fail at beat 4 on `s25r2`. Beats 1–3 hold; beat 4 has no plan and no approval
-gate after three attempts, and F-243 is open. Score: not 10. This is not the arc's verdict; it is the
-measurement of the first three beats and the wall at beat 4.
+`not passed` — binary fail at beat 4 on `s25r2`. Beats 1–3 hold; beat 4 has a six-leaf plan preview
+(`b4c-preview`) but no durable approval gate or preview reference, and the two earlier attempts ended
+at their budgets with no plan. F-243 and F-247 are open. Score: not 10. This is not the arc's verdict;
+it is the measurement of the first three beats and the wall at beat 4.
 
 ## Evidence
 
 - `.kampaku/runs/s25r2/logs/b1-inspect.out`, `b2-order.out`, `b3-answer.out`, `b4-plan.out`,
-  `b4b-plan.out`, `s08-turns.log`, `proxy-smartest.log`.
+  `b4b-plan.out`, `b4c-preview.out`, `s08-turns.log`, `proxy-smartest.log`.
 - Conversation `ae3b0421-b494-4562-9f5e-2a860ccb2162`: the three `delegate_to_agent` payloads at
-  18:03:21Z, 18:39:14Z and 19:13:08Z; the delegated-session budget records.
+  18:03:21Z, 18:39:14Z and 19:13:08Z; the delegated-session budget records; the `b4c-preview` reply
+  with leaves `L1`–`L6`.
 - `./scripts/kampaku projects show shorturl` → `planning`, `workItems: []`, one document
   (`architecture-decisions`, proposal, planned/not built), one repository
   (`file:///home/pdonoso/kampaku-projects/s25r2/path`).
@@ -200,8 +202,9 @@ measurement of the first three beats and the wall at beat 4.
 
 ## Blocker
 
-[F-243](results/BOARD.md) — a preview request is delegated as APPLY and `submit_intent` is retried until
-the budget stops the turn; issue [#199](https://github.com/p-donoso/kampaku/issues/199). The endpoint
-also cannot answer the ~20 k-token planning call inside its 300 s attempt timeout on the resolved
-models; that is a model/endpoint capacity record in
-[MODEL-REGISTRY.md](results/MODEL-REGISTRY.md), not a product row.
+[F-243](results/BOARD.md) — a preview/clarify request is delegated as APPLY and re-dispatched until the
+budget stops the turn ([#199](https://github.com/p-donoso/kampaku/issues/199)); and
+[F-247](results/BOARD.md) — the six-leaf preview has no durable approval gate or preview reference
+([#208](https://github.com/p-donoso/kampaku/issues/208)). The endpoint also could not answer the
+~20 k-token planning call inside its 300 s attempt timeout on the higher-ranked models; that is a
+model/endpoint capacity record in [MODEL-REGISTRY.md](results/MODEL-REGISTRY.md), not a product row.

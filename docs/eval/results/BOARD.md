@@ -290,6 +290,7 @@ the section name, and a `resolved` row does not mean the suite is scored — see
 | **F-244** | 02 | A chat turn after a CLI description update reads the previous value; the next turn catches up. | A fresh chat turn reads what the CLI wrote. | core | [02](../02-three-surfaces.md) | **open** | [#202](https://github.com/p-donoso/kampaku/issues/202) |
 | **F-245** | 04 | A bundled novel + market-research request records only `creative_writing`; the research half is neither refused nor recorded. | Each non-technical deliverable in a bundled ask carries its own boundary and record. | core | [04](../04-capability-boundary.md) | **open** | [#204](https://github.com/p-donoso/kampaku/issues/204) |
 | **F-246** | 03 | Staffing a seeded project puts its specialists under the front office, and the Python QA seat holds only the 13 defaults. | A seeded project's seats nest under its lead and each holds an aspect capability. | core | [03](../03-stations-and-staffing.md) | **open** | [#205](https://github.com/p-donoso/kampaku/issues/205), [#206](https://github.com/p-donoso/kampaku/issues/206) |
+| **F-247** | 25 | A six-leaf plan preview is chat prose: no preview reference, no approval gate, and `projects show` holds no plan. | A preview is a durable record the operator can approve from CLI/web; work items become `todo` after that decision. | core | [25](../25-factory-arc.md) | **open** | [#208](https://github.com/p-donoso/kampaku/issues/208) |
 
 ## Unverified capabilities (no row yet)
 
