@@ -3,7 +3,7 @@ import { existsSync, statSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { WorkItemRecord } from "../../persistence/pm-store.js";
 import { isPhaseGateWorkItem, isStubAuditText, auditArtifactIsHonest } from "./phase-auditor-gate.js";
-import { evaluateJobCheckResults, inferRequiredChecksFromWorkItem } from "./work-item-checks.js";
+import { evaluateJobCheckResults, inferRequiredChecksFromWorkItem, inferRequiredCheckScripts } from "./work-item-checks.js";
 import type { JobResultRecord } from "../../persistence/store.js";
 import { evaluateQualityGate } from "./quality-gates.js";
 import { platformArtifactObservations } from "./platform-observations.js";
@@ -17,6 +17,7 @@ import {
   type CriterionEvidenceRecord,
 } from "./evidence-review.js";
 import { identifyAcceptanceCriteria } from "./acceptance-criteria.js";
+import { parseCriterionChecks } from "./criterion-checks.js";
 import { dependencyHonestyRefusal } from "./dependency-honesty.js";
 import type { JournalStore } from "../../persistence/journal-store.js";
 import type { ClosureBlock } from "./closure-refusal.js";
@@ -321,6 +322,38 @@ export function evaluateCriterionEvidenceGate(
         code: "manual_review_pending",
         field: "acceptanceCriteria",
         reason: `${pending} manual evidence review(s) are still pending; resolve them before closure.`,
+      };
+    }
+    /**
+     * **A manual criterion is not decided by the absence of a structured record.**
+     *
+     * The legacy check-result path can decide a criterion that names a check or an artifact; it cannot decide
+     * one routed to a person. The short-circuit used to return *no block* for every leaf with no evidence array,
+     * so a job that recorded nothing closed a leaf whose criteria were entirely manual. Measured on suite 24's
+     * `s24r2`: two criteria of the form *"The operator confirms …"* closed `done` with no evidence and no gate.
+     * A manual criterion with no decision is missing evidence, and the closure path opens the gate that asks
+     * for it.
+     */
+    const checkResults = output.checkResults && typeof output.checkResults === "object"
+      ? output.checkResults as Record<string, unknown>
+      : {};
+    const manualCriteria = parseCriterionChecks(criteria)
+      .filter((check) => !check.automated || check.kind === "manual")
+      .filter((check) => {
+        // A criterion that names a check this job actually ran is decided by that check, even when the
+        // router classes the sentence as a judgement. "npm test succeeds" is the measured case.
+        const scripts = inferRequiredCheckScripts(check.instruction);
+        return !(scripts.length > 0 && scripts.every((name) => checkResults[name] === true));
+      })
+      .map((check) => check.criterionId);
+    if (manualCriteria.length > 0) {
+      return {
+        block: true,
+        code: "criteria_without_evidence",
+        field: "acceptanceCriteria",
+        reason: `Acceptance criteria without evidence: ${manualCriteria.join(", ")}.`,
+        criterionIds: manualCriteria,
+        missing: manualCriteria,
       };
     }
     return { block: false };

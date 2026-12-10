@@ -159,9 +159,12 @@ describe("manual evidence gate", () => {
 
   it("keeps the leaf blocked until the decision is taken, then lets it close", () => {
     const { ctx, workItem } = seed([DECIDABLE, JUDGEMENT]);
-    expect(evaluateCriterionEvidenceGate(workItem, { evidence: [] }, { journalStore: ctx.journalStore })).toEqual({
-      block: false,
-    });
+    // A judgement criterion with no decision and no evidence is missing evidence; the closure path opens the
+    // gate that asks for it. Before this rule the gate answered `block: false`, so a leaf whose criteria were
+    // all manual could close on a job that recorded nothing (suite 24, `s24r2`).
+    const before = evaluateCriterionEvidenceGate(workItem, { evidence: [] }, { journalStore: ctx.journalStore });
+    expect(before.block).toBe(true);
+    if (before.block) expect(before.reason).toMatch(/ac-2/);
 
     openManualEvidenceGates({
       workItem,
