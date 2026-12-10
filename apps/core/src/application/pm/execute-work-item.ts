@@ -23,6 +23,7 @@ import { runPhaseCompletionHooks } from "./phase-completion-hook.js";
 import { ensurePhaseAuditorAfterLeafDone, phaseGateOwesNoFiles } from "./phase-auditor-gate.js";
 import { formatAcceptanceCriteriaForWorker } from "./acceptance-criteria.js";
 import { jobConcluded, shouldBlockDishonestSuccess } from "./done-honesty.js";
+import { resolveNamedSymbolFiles } from "./named-symbol-paths.js";
 import { foreignCheckoutPaths } from "./plan-repositories.js";
 import {
   buildClosureRefusal,
@@ -957,20 +958,31 @@ export function closureRequiredChecksFor(
  * item declares frozen. A frozen path named in a criterion (`package.json` in *"still declares no dependency"*)
  * is not a licence to write it.
  */
-export function declaredScopePaths(workItem: WorkItemRecord): string[] {
+export function declaredScopePaths(workItem: WorkItemRecord, checkoutPath?: string): string[] {
   const planned = extractImpliedFilePaths([workItem.title, workItem.description ?? ""].join("\n"));
   const fromCriteria = (workItem.acceptanceCriteria ?? []).flatMap((criterion) =>
     extractImpliedFilePaths(String(criterion)),
   );
+  // A plan can also order a file by naming the symbol it lives in: *"new methods in existing `WordsTest`
+  // class"* is a change to the file that declares `WordsTest`. Measured 2026-12-10 on suite 08's `s08r27`:
+  // the title named only `src/textstats/words.py`, the job wrote `tests/test_words.py` as the description
+  // ordered, its check passed, and closure refused the test file as out of scope. The resolver reads the
+  // checkout, so a name it cannot find adds nothing.
+  const fromSymbols = checkoutPath
+    ? resolveNamedSymbolFiles(
+        [workItem.title, workItem.description ?? "", ...(workItem.acceptanceCriteria ?? [])].join("\n"),
+        checkoutPath,
+      )
+    : [];
   // A plan that freezes a file its own description orders is contradictory, and the deliverable is the half the
   // leaf measures (BOARD F-192). A frozen path that appears only in a criterion — *"package.json still declares…"* —
   // is a fact about the freeze, not a licence. Measured 2026-12-09 on suite 22's `s22r11`: the plan put
   // `src/report.js` and `test/report.test.js` in frozenPaths while the description asked the leaf to edit exactly
   // those two; the job wrote them and closure refused both as out of scope (F-239).
-  const plannedSet = new Set(planned);
+  const ordered = new Set([...planned, ...fromSymbols]);
   const frozen = workItem.frozenPaths ?? [];
-  return [...new Set([...planned, ...fromCriteria])].filter(
-    (path) => plannedSet.has(path) || !frozen.some((entry) => freezeCoversPath(entry, path)),
+  return [...new Set([...planned, ...fromCriteria, ...fromSymbols])].filter(
+    (path) => ordered.has(path) || !frozen.some((entry) => freezeCoversPath(entry, path)),
   );
 }
 
@@ -1064,7 +1076,7 @@ function decideClosureAgainstJob(
       container: pmStore.listWorkItemsByProject(workItem.projectId).some((item) => item.parentId === workItem.id),
       // The checkout, so Core can answer a criterion about a path it is already holding (BOARD F-145).
       ...(checkoutPath ? { checkoutPath } : {}),
-      allowedPaths: declaredScopePaths(workItem),
+      allowedPaths: declaredScopePaths(workItem, checkoutPath),
       baselineChangedPaths,
       // And a red that was already red when this job started is not this job's doing.
       ...(baseline ? { baseline } : {}),

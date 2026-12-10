@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -58,6 +58,34 @@ describe("done honesty", () => {
         field: "filesChanged",
         missing: ["missing.ts"],
       });
+    } finally {
+      rmSync(checkoutPath, { recursive: true, force: true });
+    }
+  });
+
+  it("does not count interpreter caches written by the declared check as out-of-scope files", () => {
+    const checkoutPath = mkdtempSync(join(tmpdir(), "kampaku-cache-out-of-scope-"));
+    try {
+      execFileSync("git", ["init", "-q", checkoutPath]);
+      execFileSync("git", ["-C", checkoutPath, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--allow-empty", "-qm", "baseline"]);
+      mkdirSync(join(checkoutPath, "src", "__pycache__"), { recursive: true });
+      writeFileSync(join(checkoutPath, "wanted.py"), "print('hi')\n");
+      writeFileSync(join(checkoutPath, "src", "__pycache__", "wanted.cpython-314.pyc"), "cache");
+      const result = shouldBlockDishonestSuccess(
+        item({ acceptanceCriteria: ["make check exits 0"] }),
+        {
+          jobId: "j-cache",
+          leaseId: "l-cache",
+          status: "succeeded",
+          output: { summary: "done", checkResults: { test: true }, filesChanged: ["wanted.py"] },
+          finishedAt: "",
+        },
+        [],
+        undefined,
+        { requiredChecks: ["test"], checkoutPath, allowedPaths: ["wanted.py"] },
+      );
+
+      expect(result).toMatchObject({ block: false });
     } finally {
       rmSync(checkoutPath, { recursive: true, force: true });
     }

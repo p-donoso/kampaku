@@ -36,6 +36,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { JobRecord } from "../../../persistence/store.js";
+import { isIncidentalCheckoutPath } from "../../../application/pm/incidental-paths.js";
 import type { KampakuToolContext } from "./index.js";
 
 export interface GetJobLedgerArgs {
@@ -164,7 +165,8 @@ export function changedPathsInCheckout(root: string): ChangedPaths {
       const raw = (arrow >= 0 ? body.slice(arrow + 4) : body).trim();
       return raw.startsWith('"') && raw.endsWith('"') ? raw.slice(1, -1) : raw;
     })
-    .filter((path) => path.length > 0);
+    .filter((path) => path.length > 0)
+    .filter((path) => !isIncidentalCheckoutPath(path));
   return { paths };
 }
 

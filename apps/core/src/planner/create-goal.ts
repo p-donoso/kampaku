@@ -122,7 +122,7 @@ export function resolveJobWritingPolicy(input: {
   const foreign = input.foreignCheckouts ?? [];
   return {
     readOnly: inferReadOnlyJob(input.prose, input.criteria, foreign, input.checkoutPath),
-    requiresDeliverables: inferRequiresDeliverables(input.prose, input.criteria, foreign),
+    requiresDeliverables: inferRequiresDeliverables(input.prose, input.criteria, foreign, input.checkoutPath),
   };
 }
 
