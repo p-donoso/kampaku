@@ -497,9 +497,17 @@ red/green Core lock, and the verified post-cleanup state. After these documentat
 
 ## Result
 
-`not scored` — runs 5 and 6 measured the repairs, package checks, scope boundary, and parked expansion.
-The result remains incomplete because the second classifier refinement has no clean fresh-data-dir
-no-write run, the M phase-audit gate is still pending, and F-137/F-093 remain open.
+**10 / 10 on `s19r33`** — both scenarios on one fresh data dir. Scenario L's baseline is
+`./run-tests.sh` exit 1 with both checks `FAILED` and an empty `git status`; its repaired tree exits 0 with
+a three-insertion/one-deletion diff across `src/ledger/parse.py` and `src/ledger/totals.py`, the twelve
+baseline paths intact, and the public signatures unchanged. Scenario M plans the chosen `refunded`
+transition as two phases, every leaf and both audits close, and `npm run test` exits 0 with
+`@mono/orders` 9/9, `@mono/contract` 3/3 and `@mono/cli` 1/1; the contract source is untouched, prompt 4
+is parked as `f7b4f4ec` and refused, and prompts 2 and 5 are answered from the project's own record with
+their limits stated. The detailed checklist and evidence are in § `s19r33` and § Pass above.
+
+The `not scored` text that stood here described runs 5 and 6, before `s19r33`; it is retained in the run
+sections below.
 
 ## Evidence
 
@@ -512,24 +520,12 @@ no-write run, the M phase-audit gate is still pending, and F-137/F-093 remain op
 
 ## Blocker
 
-Open rows and live measurements:
-
-- **[F-137](results/BOARD.md)** — still open for an outside-grant checkout. It blocked `s19r4`; runs
-  `s19r5`/`s19r6` used fresh copies inside the granted `~/kampaku-projects` folder, which
-  bypassed the finding without changing the grant boundary.
-- **[F-103](results/BOARD.md)** — a plan whose `parent_ref` names no node kills `submit_intent` with
-  `Maximum call stack size exceeded`; measured twice inside `s19r3`'s lead session, and it is why the
-  re-plan that would have unblocked the fix leaves never produced a preview.
-- **[F-132](results/BOARD.md)** was measured in `s19r3`; it was not reproduced by the acyclic `s19r5`
-  plan. **[F-093](results/BOARD.md)** remains open for a write-required no-op re-dispatch displacing a
-  successful job. Related suite 19 evidence: the evidence-only audit failed with
-  `WORKER_NO_DELIVERABLES`, zero mutations, and a passed `test` check in both `s19r5` and the first
-  `s19r6` attempt. The classifier now recognizes explicit no-write language, but the `s19r6` retry
-  wrote an audit file and therefore did not prove that path end to end.
-
-Next: rerun the evidence-only task on a fresh data dir after the final classifier change, close or
-account for the generated M phase-audit item, then score the suite against its open rows. F-103 and
-F-132 remain separate board findings and were not reproduced in the latest plans.
+No open row blocks suite 19 as of 2026-12-10. The rows this paragraph used to list are resolved:
+[F-137](results/BOARD.md) (`s19r5`/`s19r6` used checkouts inside the granted folder and the boundary is
+now checked at link time), [F-103](results/BOARD.md) (the dangling `parent_ref` is a named validation
+finding), [F-132](results/BOARD.md) (the persisted graph is acyclic and closed), and
+[F-093](results/BOARD.md) (a no-op job no longer displaces a settled success). The current verdict is
+§ `s19r33` and § Pass above; the older run notes below are retained as history.
 
 ## The seventh re-run — `s19r17`, a repair carried to green after a frozen start
 
