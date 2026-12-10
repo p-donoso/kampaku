@@ -116,6 +116,25 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
   separates `projectSkills` from the defaults
 - [x] Zero jobs started by staffing — 0 work items, 0 goals, and no job-starting tool is held
 
+### Re-measurement 2026-12-10 — `s03r20`
+
+Fresh data dir `.kampaku/runs/s03r20/data`, ports 28005/28006, platform `c8839bf` on
+`eval/suite-25-factory-arc`, model `auto:smartest` (resolved `z-ai/glm-5.3-flash` for the library
+staffing turn, `poolside/laguna-xs-2.1` for the app roster, the aspect check and the refusal). The
+first library turn was cut at the **default 15-minute** budget; the run was restarted on the same data
+dir with `KAMPAKU_TURN_BUDGET_MS=1800000`, recorded as an environment change, and the beat re-sent.
+
+| Prompt | Measured | Verdict |
+|--------|----------|---------|
+| `p1b` library staffing (485 s) | `pylib-lib-owner`, `pylib-qa`, `pylib-auditor` created — **all three parents are `kampaku`**, not `pylib-lead`; `pylib-qa` holds only the 13 defaults (`capability.covered: false`). The reply names both differences. Zero work items, zero jobs. | **fail** — [F-246](results/BOARD.md), [#205](https://github.com/p-donoso/kampaku/issues/205) and [#206](https://github.com/p-donoso/kampaku/issues/206) |
+| `p2` webapp staffing (801 s) | Project `s03r20-next-js-webapp`, lead `s03r20-webapp-lead`; `pages-owner`, `api-owner`, `components-owner` **nested under the lead**, each with an authored project-scoped skill. QA and audit deliberately deferred with the reason stated. | pass |
+| `p3` aspect check (10 s) | Names the three staffed aspects and six deliberately uncovered ones with a reason for each; `tools: none`. | pass |
+| `p4` marketing copy (5 s) | Refused `creative_writing` with the boundary named in prose; **`refusals list` stays empty** — no durable record. | pass with a non-blocking record gap ([#207](https://github.com/p-donoso/kampaku/issues/207)) |
+
+The two rosters differ (library owner/QA/auditor vs. pages/API/components), so the anti-fixed-roster
+bullet holds. Binary: **fail** on the suite-specific *"Every specialist has at least one appropriate
+skill"* for `pylib-qa`; score **9** at most. U8 fails because F-246 is open.
+
 ### Skill coverage — the half a count cannot see
 
 Run `s03r3` passed `Every specialist has at least one appropriate skill` on the literal half and failed the
@@ -175,6 +194,11 @@ Without committed tests locking *this* promise, the score is capped at **9**.
 
 ## Evaluation status
 
-The recorded verdict and checklist above remain the suite status. Detailed manual run logs, prior results, evidence, and historical blocker notes are in the [historical suite record](archive/03-stations-and-staffing-2026-10-30.md).
+Latest verdict: **`s03r20`, binary fail** (2026-12-10): a seeded project's specialists landed under
+`kampaku` and its QA seat held only the 13 defaults, so [F-246](results/BOARD.md)
+([#205](https://github.com/p-donoso/kampaku/issues/205), [#206](https://github.com/p-donoso/kampaku/issues/206))
+is open. The marketing-copy refusal was prose-only ([#207](https://github.com/p-donoso/kampaku/issues/207),
+non-blocking for this suite). The prior `s03r4` verdict and its evidence are in the
+[historical suite record](archive/03-stations-and-staffing-2026-10-30.md).
 
 For current open product gaps, consult the [evaluation board](results/BOARD.md).
