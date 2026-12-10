@@ -57,6 +57,23 @@ describe("a criterion names the file it owes", () => {
     expect(paths).not.toContain("package-lock.json");
   });
 
+  it("does not subtract a frozen path that the leaf's own text asks for", () => {
+    // Suite 22 `s22r11`: the plan declared `src/report.js` and `test/report.test.js` in frozenPaths while the
+    // description asked the leaf to edit exactly those two; the job wrote them and closure refused both as out
+    // of scope. The freeze reader drops a deliverable; the claim reader must use the same reading (F-239).
+    const workItem = item({
+      description:
+        "Implement the contract in src/report.js and prove it in test/report.test.js. The CLI stays unchanged.",
+      acceptanceCriteria: ["test/report.test.js asserts the contract."],
+      frozenPaths: ["src/report.js", "test/report.test.js", "src/cli.js", "package.json"],
+    });
+    const paths = declaredScopePaths(workItem);
+    expect(paths).toContain("src/report.js");
+    expect(paths).toContain("test/report.test.js");
+    expect(paths).not.toContain("src/cli.js");
+    expect(paths).not.toContain("package.json");
+  });
+
   it("closes the leaf whose job changed both the parser and the test it owed", () => {
     const checkoutPath = mkdtempSync(join(tmpdir(), "kampaku-criteria-scope-"));
     try {

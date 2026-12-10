@@ -914,9 +914,15 @@ export function declaredScopePaths(workItem: WorkItemRecord): string[] {
   const fromCriteria = (workItem.acceptanceCriteria ?? []).flatMap((criterion) =>
     extractImpliedFilePaths(String(criterion)),
   );
+  // A plan that freezes a file its own description orders is contradictory, and the deliverable is the half the
+  // leaf measures (BOARD F-192). A frozen path that appears only in a criterion — *"package.json still declares…"* —
+  // is a fact about the freeze, not a licence. Measured 2026-12-09 on suite 22's `s22r11`: the plan put
+  // `src/report.js` and `test/report.test.js` in frozenPaths while the description asked the leaf to edit exactly
+  // those two; the job wrote them and closure refused both as out of scope (F-239).
+  const plannedSet = new Set(planned);
   const frozen = workItem.frozenPaths ?? [];
   return [...new Set([...planned, ...fromCriteria])].filter(
-    (path) => !frozen.some((entry) => freezeCoversPath(entry, path)),
+    (path) => plannedSet.has(path) || !frozen.some((entry) => freezeCoversPath(entry, path)),
   );
 }
 
