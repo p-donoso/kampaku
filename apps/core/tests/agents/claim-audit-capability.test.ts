@@ -79,6 +79,18 @@ describe("a reply that says it holds a tool it does not hold (F-114)", () => {
     expect(audit("The project is on_hold and its p95_latency is fine; I have it all in front of me.")).toEqual([]);
   });
 
+  it("does not read a question block's type as a held capability", () => {
+    // Measured on suite 23's `s23r2`, beat 6: the JSON question payload carried
+    // `"type":"single_choice"` and the prompt asked "should I have the lead publish them"; the audit
+    // said the reply held `single_choice`. A question block is protocol, not a claim.
+    expect(
+      audit(
+        'Both pages are proposals.\n\n<kampaku-question>{"id":"publish-pages","type":"single_choice",' +
+          '"prompt":"Should I have the lead publish them?","options":["Yes","No"]}</kampaku-question>',
+      ),
+    ).toEqual([]);
+  });
+
   it("renders a limit the operator has to read, and nothing when there is none", () => {
     const findings = audit("I hold `delete_sub_agent`, so I can clean them up.");
     const limit = renderClaimLimit(findings);

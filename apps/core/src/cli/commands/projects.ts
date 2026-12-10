@@ -1,14 +1,68 @@
 import type { Command } from "commander";
 import type { ProjectOverview } from "../../persistence/pm-store.js";
 import type { WorkItemRecord } from "../../persistence/pm-store.js";
+import type { ShipmentRecord } from "../../application/pm/shipment.js";
 import { createAppContext, createCoreClient } from "../context.js";
 import { cyan, dim, green, red, yellow } from "../ansi.js";
 import { CoreClientError, isDestructiveChallenge } from "../../client/core-client.js";
 
+export function printShipment(shipment: ShipmentRecord) {
+  const latest = shipment.verification;
+  const status = latest?.status ?? shipment.status;
+  console.log(`${cyan(shipment.label ?? "shipment")} — ${status === "shippable" ? green("shippable") : red("not shippable")}`);
+  console.log(dim(`id ${shipment.id}`));
+  console.log(`version ${shipment.versionRef} → ${shipment.commitSha}`);
+  console.log(`tree    ${shipment.treeSha}`);
+  console.log(dim(`created ${shipment.createdAt} by ${shipment.createdBy}`));
+  if (latest) {
+    console.log(dim(`last verified ${latest.at}: ${latest.reason}`));
+  }
+  const report = shipment.report;
+  console.log("");
+  console.log(cyan("Report — four directions"));
+  console.log(`  order    ${report.order.recorded ? "recorded" : "MISSING"} — ${report.order.detail}`);
+  console.log(`  scope    ${report.scope.recorded ? "recorded" : "MISSING"} — ${report.scope.detail}`);
+  console.log(`  artifact ${report.artifact.files.length} file(s) at ${report.artifact.commitSha.slice(0, 12)}; clean clone ${report.artifact.cleanClone ? "yes" : "NO"}`);
+  console.log(`  clone    ${report.artifact.cloneCommand}`);
+  console.log(`  evidence ${report.evidence.passed ? "passed" : "MISSING"} — ${report.evidence.detail}`);
+  console.log("");
+  console.log(cyan("Documented commands"));
+  for (const command of report.artifact.commands) {
+    console.log(`  ${command.ok ? green("ok  ") : red("FAIL")} ${command.command} → exit ${command.exitCode ?? "?"}  ${dim(`(${command.source})`)}`);
+    if (!command.ok) console.log(dim(`       ${command.output.split("\n").slice(-3).join("\n       ")}`));
+  }
+  console.log("");
+  console.log(cyan("Capabilities"));
+  for (const capability of report.capabilities) {
+    const mark =
+      capability.status === "shipped"
+        ? green("shipped")
+        : capability.status === "deferred"
+          ? yellow("deferred")
+          : red(capability.status);
+    console.log(`  ${mark}  ${capability.name} — ${capability.reason}`);
+  }
+  if (report.deferred.length) {
+    console.log("");
+    console.log(cyan("Deferred"));
+    for (const item of report.deferred) console.log(`  - ${item.item}: ${item.reason}`);
+  }
+  if (report.missing.length) {
+    console.log("");
+    console.log(cyan("Missing"));
+    for (const item of report.missing) console.log(`  - ${item.item}: ${item.reason}`);
+  }
+  if (report.unsure.length) {
+    console.log("");
+    console.log(cyan("Unsure"));
+    for (const item of report.unsure) console.log(`  - ${item}`);
+  }
+}
+
 export function printProjectOverview(overview: ProjectOverview & {
   workItems: Array<{ item: WorkItemRecord & { assigneeSlug?: string }; children: unknown[] }>;
 }) {
-  const { project, documents, milestones, workItems } = overview;
+  const { project, documents, milestones, workItems, shipments } = overview;
 
   console.log(`${cyan(project.name)} (${project.slug}) — ${project.status}`);
   // The **id**, next to the header rather than with the metadata: it is the container's identity, not a
@@ -62,6 +116,19 @@ export function printProjectOverview(overview: ProjectOverview & {
     console.log(cyan("Repositories touched by the change"));
     console.log(`  ${application.complete ? green("complete") : yellow("incomplete")} — ${application.summary}`);
   }
+  if (shipments?.length) {
+    console.log("");
+    console.log(cyan("Shipments"));
+    for (const shipment of shipments) {
+      const latest = shipment.verification;
+      const status = latest?.status ?? shipment.status;
+      console.log(
+        `  - ${status === "shippable" ? green(status) : red(status)} ${shipment.versionRef} → ${shipment.commitSha.slice(0, 12)}` +
+          `${shipment.label ? dim(` (${shipment.label})`) : ""}`,
+      );
+    }
+  }
+
   console.log("");
 
   if (project.coherenceStrategy) {
@@ -177,6 +244,130 @@ export function registerProjectsCommand(program: Command) {
       try {
         const overview = await client.getProjectOverview(slugOrId);
         printProjectOverview(overview);
+      } catch (error) {
+        if (error instanceof CoreClientError) {
+          console.error(red(error.message));
+          process.exit(1);
+        }
+        throw error;
+      }
+    });
+
+  projects
+    .command("ship")
+    .description(
+      "Ship the project's current commit: create an immutable tag, reproduce the documented build in a fresh clone, and record the four-direction report",
+    )
+    .argument("<slug-or-id>", "Project slug or ID")
+    .option("--label <label>", "Human label for the shipment (defaults to the manifest's name@version)")
+    .option("--defer <item>", "A capability deliberately deferred; repeatable", (value: string, previous: string[]) => [...previous, value], [] as string[])
+    .option("--known-issue <item>", "A known defect accepted as shipped; repeatable", (value: string, previous: string[]) => [...previous, value], [] as string[])
+    .action(async (slugOrId: string, options: { label?: string; defer: string[]; knownIssue: string[] }) => {
+      const client = createCoreClient(createAppContext().config);
+      try {
+        const shipment = await client.createShipment(slugOrId, {
+          label: options.label,
+          deferred: options.defer.map((item) => ({ item, reason: "Deferred by the operator." })),
+          knownIssues: options.knownIssue.map((item) => ({ item, reason: "Accepted as a known issue." })),
+          createdBy: "operator",
+        });
+        printShipment(shipment);
+        if (shipment.status !== "shippable") process.exit(1);
+      } catch (error) {
+        if (error instanceof CoreClientError) {
+          console.error(red(error.message));
+          process.exit(1);
+        }
+        throw error;
+      }
+    });
+
+  projects
+    .command("shipments")
+    .description("List a project's shipments, newest first")
+    .argument("<slug-or-id>", "Project slug or ID")
+    .action(async (slugOrId: string) => {
+      const client = createCoreClient(createAppContext().config);
+      try {
+        const { shipments } = await client.listShipments(slugOrId);
+        if (!shipments.length) {
+          console.log(dim("No shipments recorded."));
+          return;
+        }
+        for (const shipment of shipments) {
+          console.log(
+            `${shipment.id}\t${shipment.status}\t${shipment.versionRef}\t${shipment.commitSha}\t${shipment.label ?? ""}`,
+          );
+        }
+      } catch (error) {
+        if (error instanceof CoreClientError) {
+          console.error(red(error.message));
+          process.exit(1);
+        }
+        throw error;
+      }
+    });
+
+  projects
+    .command("shipment")
+    .description("Show a shipment's version reference and four-direction report")
+    .argument("<slug-or-id>", "Project slug or ID")
+    .option("--id <shipment-id>", "Shipment id (defaults to the latest)")
+    .action(async (slugOrId: string, options: { id?: string }) => {
+      const client = createCoreClient(createAppContext().config);
+      try {
+        if (options.id) {
+          printShipment(await client.getShipment(options.id));
+          return;
+        }
+        const { shipments } = await client.listShipments(slugOrId);
+        if (!shipments.length) {
+          console.error(red(`Project "${slugOrId}" has no shipment.`));
+          process.exit(1);
+        }
+        printShipment(shipments[0]);
+      } catch (error) {
+        if (error instanceof CoreClientError) {
+          console.error(red(error.message));
+          process.exit(1);
+        }
+        throw error;
+      }
+    });
+
+  projects
+    .command("verify-shipment")
+    .description("Re-check a shipment's immutable reference and working tree; report exactly what broke")
+    .argument("<slug-or-id>", "Project slug or ID")
+    .option("--id <shipment-id>", "Shipment id (defaults to the latest)")
+    .action(async (slugOrId: string, options: { id?: string }) => {
+      const client = createCoreClient(createAppContext().config);
+      try {
+        let shipmentId = options.id;
+        if (!shipmentId) {
+          const { shipments } = await client.listShipments(slugOrId);
+          if (!shipments.length) {
+            console.error(red(`Project "${slugOrId}" has no shipment.`));
+            process.exit(1);
+          }
+          shipmentId = shipments[0].id;
+        }
+        const { shipment, verification } = await client.verifyShipment(shipmentId);
+        console.log(
+          `${verification.status === "shippable" ? green("shippable") : red("not shippable")} — ${verification.reason}`,
+        );
+        console.log(dim(`reference ${shipment.versionRef} → ${verification.commitSha}`));
+        if (verification.workingTree.changes.length > 0) {
+          for (const change of verification.workingTree.changes) {
+            console.log(`  ${red(change.change)} ${change.path}`);
+          }
+        }
+        for (const check of verification.checks) {
+          console.log(
+            `${check.ok ? green("ok  ") : red("FAIL")} ${check.command} → exit ${check.exitCode ?? "?"}`,
+          );
+        }
+        if (verification.status !== "shippable") process.exit(1);
       } catch (error) {
         if (error instanceof CoreClientError) {
           console.error(red(error.message));

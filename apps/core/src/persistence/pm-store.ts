@@ -8,10 +8,12 @@ import {
   delegationEvents,
   projectDocuments,
   roadmapMilestones,
+  shipments,
   wikiPageComments,
   workItems,
 } from "./schema.js";
 import type { ProjectRecord } from "./store.js";
+import type { ShipmentRecord, ShipmentVerification } from "../application/pm/shipment.js";
 
 export type WorkItemStatus =
   | "backlog"
@@ -129,6 +131,8 @@ export interface ProjectOverview {
   documents: ProjectDocumentRecord[];
   milestones: RoadmapMilestoneRecord[];
   workItems: WorkItemTreeNode[];
+  /** The project's shipments, newest first. A version and its report are facts every surface reads. */
+  shipments: ShipmentRecord[];
 }
 
 export class PmStore extends BaseStore {
@@ -528,6 +532,77 @@ export class PmStore extends BaseStore {
       documents: this.listDocumentsByProject(project.id),
       milestones: this.listMilestonesByProject(project.id),
       workItems: this.buildWorkItemTree(items),
+      shipments: this.listShipmentsByProject(project.id),
+    };
+  }
+
+  createShipment(record: ShipmentRecord): ShipmentRecord {
+    this.db.insert(shipments).values({
+      id: record.id,
+      projectId: record.projectId,
+      versionRef: record.versionRef,
+      commitSha: record.commitSha,
+      treeSha: record.treeSha,
+      label: record.label ?? null,
+      repositoryUrl: record.repositoryUrl,
+      status: record.status,
+      reportJson: JSON.stringify(record.report),
+      verificationJson: record.verification ? JSON.stringify(record.verification) : null,
+      verifiedAt: record.verifiedAt ?? null,
+      createdBy: record.createdBy,
+      createdAt: record.createdAt,
+    }).run();
+    return this.getShipment(record.id) ?? record;
+  }
+
+  listShipmentsByProject(projectId: string): ShipmentRecord[] {
+    return this.db
+      .select()
+      .from(shipments)
+      .where(eq(shipments.projectId, projectId))
+      .all()
+      .map((row) => this.mapShipment(row))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  getShipment(id: string): ShipmentRecord | undefined {
+    const row = this.db.select().from(shipments).where(eq(shipments.id, id)).get();
+    return row ? this.mapShipment(row) : undefined;
+  }
+
+  updateShipmentVerification(
+    id: string,
+    verification: ShipmentVerification,
+  ): ShipmentRecord | undefined {
+    this.db
+      .update(shipments)
+      .set({
+        status: verification.status,
+        verificationJson: JSON.stringify(verification),
+        verifiedAt: verification.at,
+      })
+      .where(eq(shipments.id, id))
+      .run();
+    return this.getShipment(id);
+  }
+
+  private mapShipment(row: typeof shipments.$inferSelect): ShipmentRecord {
+    return {
+      id: row.id,
+      projectId: row.projectId,
+      versionRef: row.versionRef,
+      commitSha: row.commitSha,
+      treeSha: row.treeSha,
+      label: row.label ?? undefined,
+      repositoryUrl: row.repositoryUrl,
+      status: row.status as ShipmentRecord["status"],
+      report: JSON.parse(row.reportJson) as ShipmentRecord["report"],
+      verification: row.verificationJson
+        ? (JSON.parse(row.verificationJson) as ShipmentVerification)
+        : undefined,
+      verifiedAt: row.verifiedAt ?? undefined,
+      createdBy: row.createdBy,
+      createdAt: row.createdAt,
     };
   }
 
