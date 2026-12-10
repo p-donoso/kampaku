@@ -49,6 +49,7 @@ describe("blocker triage workflow", () => {
     const memoryStore = new MemoryStore(db);
     questionStore.setBlockageStore(blockageStore);
     blockageStore.setQuestionStore(questionStore);
+    blockageStore.setJobStore(store);
       seedSkillsFromCatalog(skillStore, join(process.cwd(), "..", "..", "packages/contracts"));
     return {
       store,
@@ -225,5 +226,123 @@ describe("blocker triage workflow", () => {
     expect(ctx.pmStore.getWorkItem(triage!.id)?.status).toBe("blocked");
     expect(ctx.pmStore.getWorkItem(blockedId)?.status).toBe("blocked");
     expect(ctx.pmStore.getWorkItem(blockedId)?.jobId).toBeUndefined();
+  });
+
+  it("refuses to resolve a blocker while another job is active for the same item", async () => {
+    const ctx = createContext();
+    const project = createProject(ctx.store, { slug: "active-lab", name: "Active Lab", status: "planning" });
+    const lead = ctx.agentStore.createSubAgent({
+      slug: "active-lead",
+      name: "Lead",
+      parentId: KAMPAKU_AGENT_ID,
+      responsibilities: "Lead",
+      systemPrompt: "Lead",
+    });
+    ctx.skillStore.syncDefaultSkillsForAgent(lead.id);
+    const dev = ctx.agentStore.createSubAgent({
+      slug: "active-dev",
+      name: "Dev",
+      parentId: lead.id,
+      responsibilities: "Dev",
+      systemPrompt: "Dev",
+    });
+    ctx.skillStore.syncDefaultSkillsForAgent(dev.id);
+
+    const now = new Date().toISOString();
+    const blockedId = uuidv4();
+    ctx.pmStore.createWorkItem({
+      id: blockedId,
+      projectId: project.id,
+      title: "Blocked leaf with a retry in flight",
+      status: "blocked",
+      priority: 0,
+      sortOrder: 0,
+      assigneeAgentId: dev.id,
+      acceptanceCriteria: [],
+      dependsOn: [],
+      createdAt: now,
+      updatedAt: now,
+    });
+    const blocker = ctx.blockageStore.report({
+      reportedByAgentId: dev.id,
+      description: "The runner is red.",
+      projectId: project.id,
+      workItemId: blockedId,
+    });
+    const activeJobId = uuidv4();
+    ctx.store.createJob({
+      id: activeJobId,
+      taskId: uuidv4(),
+      status: "running",
+      capabilities: ["code.agent"],
+      input: { context: { workItemId: blockedId } },
+    });
+
+    let thrown: unknown;
+    try {
+      ctx.blockageStore.resolve(blocker.id, "Retry is safe.", lead.id);
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(Error);
+    expect((thrown as Error).message).toContain("still has active job");
+    expect((thrown as Error).message).toContain(activeJobId);
+    expect(ctx.blockageStore.listPending()).toEqual([expect.objectContaining({ id: blocker.id })]);
+    expect(ctx.pmStore.getWorkItem(blockedId)?.status).toBe("blocked");
+  });
+
+  it("leaves a blocker escalated to the emperor pending, without a triage task no one can execute", async () => {
+    const ctx = createContext();
+    const project = createProject(ctx.store, { slug: "escalate-lab", name: "Escalate Lab", status: "planning" });
+    const lead = ctx.agentStore.createSubAgent({
+      slug: "escalate-lead",
+      name: "Lead",
+      parentId: KAMPAKU_AGENT_ID,
+      responsibilities: "Lead",
+      systemPrompt: "Lead",
+    });
+    ctx.skillStore.syncDefaultSkillsForAgent(lead.id);
+    const dev = ctx.agentStore.createSubAgent({
+      slug: "escalate-dev",
+      name: "Dev",
+      parentId: lead.id,
+      responsibilities: "Dev",
+      systemPrompt: "Dev",
+    });
+    ctx.skillStore.syncDefaultSkillsForAgent(dev.id);
+
+    const now = new Date().toISOString();
+    const blockedId = uuidv4();
+    ctx.pmStore.createWorkItem({
+      id: blockedId,
+      projectId: project.id,
+      title: "Needs a decision only the emperor can take",
+      status: "blocked",
+      priority: 0,
+      sortOrder: 0,
+      assigneeAgentId: dev.id,
+      acceptanceCriteria: [],
+      dependsOn: [],
+      createdAt: now,
+      updatedAt: now,
+    });
+    const blocker = ctx.blockageStore.report({
+      reportedByAgentId: dev.id,
+      description: "The requested behavior contradicts the published contract; the emperor must decide.",
+      projectId: project.id,
+      workItemId: blockedId,
+    });
+    expect(findTriageWorkItemForBlocker(ctx.pmStore, project.id, blocker.id)).toBeDefined();
+
+    const escalated = ctx.blockageStore.escalate(blocker.id, lead.id);
+    expect(escalated.recipientAgentId).toBe(KAMPAKU_AGENT_ID);
+
+    // The triage item existed for the lead; escalation must not leave it assigned to a seat that cannot act.
+    const triage = findTriageWorkItemForBlocker(ctx.pmStore, project.id, blocker.id);
+    expect(triage?.status === "todo").toBe(false);
+    expect(ctx.blockageStore.listPending()).toEqual([expect.objectContaining({ id: blocker.id })]);
+    expect(ctx.pmStore.getWorkItem(blockedId)?.status).toBe("blocked");
+    // A blocker with no executable triage is answered by the emperor, not silently resolved.
+    expect(ctx.pmStore.listWorkItemsByProject(project.id).filter((item) => item.status === "todo")).toHaveLength(0);
   });
 });

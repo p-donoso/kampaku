@@ -120,9 +120,7 @@ Suite 22's twelve shakedowns (see its § *Shakedown runs*) produced rules that a
   durable leaf report is not silently rewritten by the operator; the suite's Evidence states what the final
   answer corrected.
 
-Suite 23's five runs (`s23r1`–`s23r5`) added the shipment and closeout lessons:
-
-- **A shipment is a record, not a sentence.** It needs an immutable tag at a commit, a clean-clone
+Suite 23's five runs (`s23r1`–`s23r5`) added the shipment and closeout lessons:- **A shipment is a record, not a sentence.** It needs an immutable tag at a commit, a clean-clone
   reproduction of the documented commands, the declared check's evidence, and a report that reconciles
   order/scope/artifact/evidence. A manifest version string is a label; a commit someone read is not a
   shipment.
@@ -144,6 +142,19 @@ Suite 23's five runs (`s23r1`–`s23r5`) added the shipment and closeout lessons
 - **An advertised input is not a verified command.** The `1h30m` form was documented and untested; the
   clean reproduction found it. A shipment's evidence covers what it ran; the operator's independent
   reproduction is the other half.
+
+Suite 24's five runs (`s24r1`–`s24r5`) added the record-read and requeue lessons:
+
+- **A job result is not a record until its public read returns it.** `GET /api/v1/jobs/:jobId/evidence`
+  answered `[]` for current records because it filtered a legacy `kind` field while the worker wrote
+  `subjectType`. Measure a capability comparison through the public read, not the stored result object.
+- **An empty job is not a proof.** The legacy check-result path is valid when a job recorded a check; it
+  closed all-manual criteria on a job that recorded nothing. A manual criterion needs a decision.
+- **A suite's three states may not fit one ordered project.** A blocked item gates every later item, so
+  create the blocked state through the public blocker route on an item created `blocked`, or isolate the
+  cuts in their own projects; do not reorder a measurement to dodge the gate.
+- **A requeue is a state change with a precondition.** Resolve and retry refuse while a job holds the
+  item and name it; a retry the gate refuses restores `blocked`.
 
 ## Keep suite and probe work distinct
 

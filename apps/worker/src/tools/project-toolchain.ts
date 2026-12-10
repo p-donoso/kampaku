@@ -209,7 +209,23 @@ const PROFILES: Profile[] = [
         if (await exists(join(root, marker))) found.push(marker);
       }
       const testsDirectory = (await exists(join(root, "tests"))) || (await exists(join(root, "test")));
-      if (found.length === 0 && !testsDirectory) return null;
+      // A directory named `tests` is not a language declaration. A Rust crate keeps its integration tests
+      // there, and the python profile used to claim the `test` check before the rust profile could offer
+      // `cargo test` — measured on suite 24's `s24r1`, where `polyglot/engine` reported `python -m pytest -q`
+      // for a Cargo crate. A foreign manifest is the repository saying which language it is; it outranks a
+      // directory name.
+      const foreignManifests = [
+        "package.json", "Cargo.toml", "go.mod", "pom.xml", "build.gradle", "build.gradle.kts",
+        "Gemfile", "composer.json", "pubspec.yaml", "CMakeLists.txt", "build.zig", "mix.exs",
+      ];
+      let foreignManifest = false;
+      for (const marker of foreignManifests) {
+        if (await exists(join(root, marker))) {
+          foreignManifest = true;
+          break;
+        }
+      }
+      if (found.length === 0 && (!testsDirectory || foreignManifest)) return null;
       const evidence = found.length > 0 ? found : ["tests/"];
       const commands: ToolchainCommand[] = [
         { name: "test", command: "python", args: ["-m", "pytest", "-q"], evidence },

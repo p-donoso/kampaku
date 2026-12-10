@@ -20,7 +20,13 @@ Worker evidence uses one strict format:
 Evidence is persisted as job events and exposed through `GET /api/v1/jobs/:jobId/evidence`.
 
 **Every evidence record references the criterion it covers.** A record with no criterion reference is
-rejected, and an observation must name the tool or reviewer that produced it.
+rejected, and an observation must name the tool or reviewer that produced it. The refusal names the record
+and the missing reference (`invalid evidence record: "<subject>" references no acceptance criterion`), not
+a generic `invalid evidence record`.
+
+The read accepts the current `subjectType` shape and the legacy `kind` spelling. A job whose evidence was
+written by the worker must be readable from the public route; filtering only the legacy field made every
+current record invisible while the job result carried it (suite 24, `s24r1`).
 
 ## What counts as verification
 
@@ -63,6 +69,20 @@ work-item references, and the kinds of evidence that will demonstrate it. Slice 
 derived from the project's own toolchain — see
 [invariants §1](../concepts/agnosticism-invariants.md) and
 [execution assurance](#quality-policy).
+
+A plan is also where a requirement can disappear. `POST /api/v1/plans/validate` reads the objective's
+requirement records and the plan: a requirement no `vertical_slices[].requirement_ids` covers and no
+`scope_decisions` entry leaves out is refused by id before approval; a deferral or rejection needs a
+non-empty reason. The same reading is available from `kampaku plans validate --plan <file>`. The plan
+schema carries `scope_decisions` (`requirement_id`, `decision`, `reason`) for exactly this record.
+
+## Blocker recovery
+
+A blocker's resolution requeues the work item it froze, so it is refused while another job for that item
+is still active: the refusal names the job and its status. A retry follows the same rule, and a retry the
+execution gate refuses restores the item's `blocked` status rather than leaving it `todo`. A blocker
+escalated to the emperor is not turned into a triage task no seat can execute: the triage item is
+cancelled and the blocker stays pending for the emperor's answer.
 
 ## Quality gates
 

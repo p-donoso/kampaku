@@ -155,12 +155,20 @@ function collectDeclaredChecks(root: string, claim: Claim, override: Claim): voi
   const pythonMarkers = ["requirements.txt", "setup.py", "setup.cfg", "pytest.ini", "tox.ini", "pyproject.toml"]
     .filter((marker) => existsSync(join(root, marker)));
   const pythonTests = existsSync(join(root, "tests")) || existsSync(join(root, "test"));
+  // A directory named `tests` is not a language declaration. A Rust crate keeps its integration tests there,
+  // and this table used to claim `python -m pytest -q` for a Cargo crate before the rust branch could claim
+  // `cargo test` — measured on suite 24's `s24r1`, where `polyglot/engine` reported pytest. A foreign manifest
+  // is the repository saying which language it is.
+  const foreignManifest = ["package.json", "Cargo.toml", "go.mod", "pom.xml", "build.gradle", "build.gradle.kts",
+    "Gemfile", "composer.json", "pubspec.yaml", "CMakeLists.txt", "build.zig", "mix.exs"]
+    .some((marker) => existsSync(join(root, marker)));
   if (pyproject !== null && /\[tool\.poetry\]/.test(pyproject)) {
     claim("test", "poetry run pytest", "pyproject.toml [tool.poetry]");
     if (/\[tool\.ruff\]/.test(pyproject)) claim("lint", "poetry run ruff check .", "pyproject.toml [tool.ruff]");
   } else if (pythonMarkers.length > 0 || pythonTests) {
     const evidence = pythonMarkers[0] ?? "tests/";
-    if (pythonMarkers.some((marker) => marker !== "pyproject.toml") || pythonTests) {
+    const claimsTests = pythonMarkers.some((marker) => marker !== "pyproject.toml") || (pythonTests && !foreignManifest);
+    if (claimsTests) {
       claim("test", "python -m pytest -q", evidence);
     }
     if (pyproject !== null && /\[tool\.ruff\]/.test(pyproject)) {

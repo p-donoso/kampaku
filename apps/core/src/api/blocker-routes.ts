@@ -33,6 +33,41 @@ export function registerBlockerRoutes(
     return c.json({ blockers });
   });
 
+  /**
+   * **A blocker can be filed on the public surface, not only by an agent tool.**
+   *
+   * `report_blocker` is the line's route; the operator's surfaces could list and resolve a blocker but not open
+   * one. Suite 24's cut 6 needs the state a real blocker creates *while another job is still active*, and that
+   * state is only reachable if filing is a public act. The store already enforces the reporter, the recipient,
+   * and the subtree freeze; this route adds nothing but the door.
+   */
+  app.post("/api/v1/blockers", async (c) => {
+    try {
+      const body = await c.req.json<{
+        reported_by_agent_id?: string;
+        description?: string;
+        context?: string;
+        project_id?: string;
+        work_item_id?: string;
+      }>();
+      const reporter = body.reported_by_agent_id
+        ? agentStore.getAgentBySlugOrId(body.reported_by_agent_id)?.id ?? body.reported_by_agent_id
+        : undefined;
+      if (!body.description?.trim()) return c.json({ error: "description is required" }, 400);
+      const blocker = blockageStore.report({
+        reportedByAgentId: reporter ?? "",
+        description: body.description,
+        context: body.context,
+        projectId: body.project_id,
+        workItemId: body.work_item_id,
+      });
+      const slugById = new Map(agentStore.listAllAgents().map((agent) => [agent.id, agent.slug]));
+      return c.json(enrichBlockers([blocker], slugById)[0], 201);
+    } catch (error) {
+      return c.json({ error: error instanceof Error ? error.message : String(error) }, 400);
+    }
+  });
+
   app.post("/api/v1/blockers/:id/resolve", async (c) => {
     try {
       const body = await c.req.json<{ resolution?: string; resolved_by_agent_id?: string }>();

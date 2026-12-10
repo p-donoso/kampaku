@@ -109,6 +109,7 @@ export function createTestContext(
   questionStore.setJournalStore(journalStore);
   blockageStore.setQuestionStore(questionStore);
   blockageStore.setJournalStore(journalStore);
+  blockageStore.setJobStore(store);
 
   const toolContext: KampakuToolContext = {
     store,

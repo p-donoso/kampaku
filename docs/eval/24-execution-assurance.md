@@ -65,45 +65,72 @@ This suite is the inspection station's own oracle, and it is the one suite that 
 Universal gates: **U1** · **U2** · **U3** · **U4** · **U5** · **U6** · **U7** · **U8**
 Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
-- [ ] U1 Empty instance
-- [ ] U2 Public docs sufficient
-- [ ] U3 Rejections and evidence records agree on chat, CLI, and web
-- [ ] U4 Automated tests cited below are green
-- [ ] U5 Fresh data-dir re-run after any fix
-- [ ] U6 No silent budget failure hiding the oracle
-- [ ] U7 Pass criteria stay product-level
-- [ ] U8 No open blocking BOARD row for this suite
-- [ ] F1 Records concern software artifacts
-- [ ] F2 Capability and subject types are toolchain-independent, verified across two languages
-- [ ] F3 Evidence targets the artifact that exists, not an assumed shape
-- [ ] F4 No existing evidence record overwritten
-- [ ] F5 N/A
+- [x] U1 Empty instance — new data dir `.kampaku/runs/s24r5/data`, new fixture checkouts under
+  `kampaku-projects/s24r5/`; the documented `suite-loop` path started the stack and the model was pinned
+  before `up`.
+- [x] U2 Public docs sufficient — every command in this run is in the suite or `docs/architecture/execution-assurance.md`
+  (including `POST /api/v1/plans/validate` and `kampaku plans validate`); no secret or tribal env step.
+- [x] U3 Three surfaces — cut 1's item `6b79562c-1d19-4936-9cfc-f60eea208c90` and job
+  `b5e31a5d-73ea-4604-be98-e3aa216eb5ef` read with the same status, `checks_not_run` code and `test`
+  missing check through chat (`get_project`, `get_job_ledger`, journal), CLI (`projects show`,
+  `projects blocked`, `jobs show`), web (`/projects` and the web proxy) and raw HTTP.
+- [x] U4 Automated tests — committed and cited below; each new lock was exercised against the pre-fix
+  behavior in `s24r1`/`s24r2` (red specimens in Evidence) and passes at `9431ad0`.
+- [x] U5 Fresh re-run — `s24r5` starts at `9431ad0`, after the last product fix; `s24r2`–`s24r4` are the
+  mixed-commit measurements that found the gaps and are not counted as green.
+- [x] U6 Cost honesty — no turn/beat was cut by a budget. The suite is API/CLI-driven; the one chat read
+  used for U3 completed and quoted its tools.
+- [x] U7 Product-level criteria — the cuts name what is missing (check, evidence, criterion reference,
+  requirement id, active job, recipient) and are reachable from public routes, not from a prompt.
+- [x] U8 BOARD — no `open` row names suite 24. `F-131` is `in_progress`: its 24-side behavior was
+  re-measured on `s24r5` (container reads `done` on the overview and `release` returns `done`); suite 15's
+  live re-measure remains on [#77](https://github.com/p-donoso/kampaku/issues/77). `F-019` is the
+  battery-wide lock program; suite 24 now has committed locks and this run cites them.
+- [x] F1 Software scope — all artifacts are a CLI repository, a Python package and a Rust crate.
+- [x] F2 Capability and subject types are toolchain-independent — the Python (`make check`) and Rust
+  (`cargo test`) jobs produce the same `subjectType` / `format` / `verificationMethod` record shape.
+- [x] F3 Evidence targets the artifact that exists — the checks are the repositories' own declarations;
+  the Python and Rust toolchains were discovered from `Makefile` and `Cargo.toml`, not guessed.
+- [x] F4 No existing evidence record overwritten — a retry added a second job and left the failed result
+  readable; the attempt-history lock cites the same reading.
+- [x] F5 N/A — suite 24 does not claim a shipped artifact; suite 23 owns the shipment record.
 
 ### Suite-specific
 
-- [ ] All three closure defects rejected with a specific reason
-- [ ] Omitted requirement blocked or recorded with a reason
-- [ ] Deferral without a reason rejected
-- [ ] Blocker requeue refused while a job is active
-- [ ] Unavailable recipient cannot resolve
-- [ ] Capability independence verified across two languages
-- [ ] Attempt history append-only
+- [x] All three closure defects rejected with a specific reason — `checks_not_run: test`,
+  `evidence_failed: test`, and `invalid evidence record: "notes/unrelated.md" references no acceptance
+  criterion`.
+- [x] Omitted requirement blocked or recorded with a reason — `POST /api/v1/plans/validate` answers `409
+  uncovered_requirement (R2)` with no decision, and `200` for an explicit deferral with a reason.
+- [x] Deferral without a reason rejected — `409 scope_decision_without_reason (R2)`.
+- [x] Blocker requeue refused while a job is active — `resolve` answers `400` and `retry` `409`, both
+  naming job `689d8ff6-fca8-40ec-8466-3daf561d1357 (running)`.
+- [x] Unavailable recipient cannot resolve — the blocker escalated to `kampaku` stays pending, the
+  unexecutable triage item is cancelled, and the project reads `gated: pending_blockers`.
+- [x] Capability independence verified across two languages — same record shape for textstats (Python)
+  and polyglot/engine (Rust).
+- [x] Attempt history append-only — jobs `147b3653-…` (succeeded) and `6dfa6526-…` (failed) both remain;
+  the retry did not overwrite the failed attempt.
 
 ### In-scope P-gates
 
-- **P1** required
+- **P1** required — satisfied by the closure and evidence cuts above: done only with re-executed,
+  criterion-referenced evidence; the manual-criterion lock closes the last empty-job path.
 
 ## Automated tests
 
 | Test | Locks | Status |
 |------|-------|--------|
-| `apps/core/tests/agents/claim-audit.test.ts`, `claim-audit-wiring.test.ts` | Job check-absence claims reconcile against persisted results; correction reaches the chat response | Green (F-085 regression locks) |
-| `apps/core/tests/eval/eval-execution-assurance.test.ts` | Generic quality gates, objective coverage, scope changes, blocker recovery, verification adapters, evidence-kind validation | Exists; extend with cuts 1–3 and 8 |
-| `apps/core/tests/pm/blocker-triage.test.ts` | Durable blocker triage never substitutes an unavailable recipient for a real resolution | Exists; re-run and cite |
-| Attempt-history and traceability tests | Append-only attempts with ids and output hashes | Exist; re-run and cite |
-| `apps/core/tests/pm/done-honesty.test.ts` | Closure refuses missing `filesChanged` claims and out-of-scope checkout writes, while ignoring paths claimed before dispatch | Green (F-097 regression locks; fresh suite 08/24 measurement still required) |
-| `apps/core/tests/pm/work-item-objective.test.ts` | Published planned contract/interface source text reaches the objective, while stale or unrelated documents are excluded | Green (F-094 regression lock; fresh suite 08/11/24 measurement still required) |
-| `apps/core/tests/pm/leaf-splitter.test.ts`, `apps/core/tests/pm/criterion-checks.test.ts` | Split slices retain the parent's shared declaration criterion and frozen path; an absent declaration cannot pass through a skipped check | Green (F-090 regression lock; live suite 08 remeasurement outstanding) |
+| `apps/core/tests/eval/eval-execution-assurance.test.ts` | Cuts 1–3 name the missing check, failed evidence subject and missing criterion reference; plan coverage/deferral; same evidence shape for two languages and the public evidence read | Green at `9431ad0`; extended in this branch |
+| `apps/core/tests/api/plan-assurance-api.test.ts` | `POST /api/v1/plans/validate` refuses uncovered requirements and reasonless deferrals, accepts a reasoned deferral | Green at `9431ad0` |
+| `apps/core/tests/pm/manual-evidence-gate.test.ts` | A manual criterion with no decision is missing evidence; the gate opens and an accepted decision closes it | Green at `9431ad0`; strengthened assertion |
+| `apps/core/tests/pm/blocker-triage.test.ts` | Unavailable recipient leaves the blocker pending; escalation cancels the unexecutable triage task; resolve refuses while a job is active | Green at `9431ad0`; extended |
+| `apps/core/tests/pm/project-execution-gate.test.ts` | Retry refuses an active job; a refused retry restores `blocked`; a retry appends an attempt and keeps the failed result | Green at `9431ad0`; extended |
+| `apps/core/tests/pm/traceability.test.ts` | Attempt ids are immutable and history is append-only | Green at `9431ad0` |
+| `apps/core/tests/pm/declared-checks.test.ts`, `apps/worker/tests/project-toolchain.test.ts` | A Rust crate with `tests/` resolves `cargo test`, not pytest; a Python checkout still resolves its own command | Green at `9431ad0`; extended |
+| `apps/core/tests/pm/done-honesty.test.ts`, `apps/core/tests/eval/eval-operator-ui.test.ts`, `apps/core/tests/pm/close-*` | Existing closure and evidence locks stay green; no earlier suite was weakened | Green at `9431ad0` |
+| `apps/core/tests/eval/eval-shipment-gate.test.ts` | Suite 23's shipment record stays green; the suite-level bound is explicit so a shell-out clone does not fail at vitest's 5 s default under load | Green at `9431ad0` |
+| `apps/core/tests/agents/claim-audit.test.ts`, `claim-audit-wiring.test.ts` | Job check-absence claims reconcile against persisted results; correction reaches the chat response | Green at `9431ad0` |
 
 ## Pass
 
@@ -114,21 +141,76 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 | Field | Value |
 |-------|-------|
-| Date | not run |
-| Data dir | — |
-| Git SHA | — |
-| Model / provider | — |
-| Languages compared | — |
-| Tests | not run |
+| Date | 2026-12-10, start 14:08:45Z (run `s24r5`; pre-runs `s24r2`–`s24r4` are the gap-finding measurements) |
+| Data dir | `/home/pdonoso/kampaku/.kampaku/runs/s24r5/data` |
+| Git SHA | `9431ad06b5c46b5c3f4f50dedfed5402cf1c5432` (`eval/suite-24-execution-assurance`) |
+| Model / provider | `deepseek-flash` pinned (agent and planner), FreeLLMAPI OpenAI-compatible at `127.0.0.1:3001/v1` |
+| Languages compared | Python (`make check`, 31 tests) and Rust (`cargo test`, 1 test) |
+| Fixtures | `s24r5/maint-cli` `2eca05a`, `s24r5/textstats` `31a6248`, `s24r5/polyglot` `a42ab00` (bare remotes pushed) |
+| Tests | `npm run test:eval` 419/419; `npm test` 1396 passed + 1 skipped; `npm run typecheck` clean; `npm run check:docs` clean |
 
 ## Result
 
-`not run` — awaiting execution.
+`s24r5` — **binary pass, 10/10.**
+
+Measured on the fresh `s24r5` instance after the last fix (`9431ad0`): cuts 1–3, plan cuts 4–5, blocker
+cuts 6–7, the two-language record comparison, the append-only retry, the three-state fixture, and the U3
+read-back. The pre-runs are retained because they found the gaps: `s24r1` (generic "invalid evidence
+record", empty public evidence read, pytest claiming a Cargo crate, retry left `todo`, no plan-validation
+surface), `s24r2` (an empty job closed a leaf whose criteria were all manual), `s24r3`/`s24r4` (fix
+iterations). None of those is the green run.
+
+**Proxy decisions, stated:**
+
+- `F-131` is still `in_progress` for suite 15. I treated *in_progress* as not *open* for U8 after
+  re-measuring its 24-side behavior on `s24r5`; the 15-side re-measure remains the row's owner. If the
+  emperor requires the row closed before any 10, this verdict falls to 9.
+- The plan-validation cut is exercised through a new public route and CLI verb rather than through the
+  chat front office; the suite's oracle requires the public API, and the route is the surface that can
+  answer before approval.
+- The U3 chat read is one turn and returned an "unverified change" disclaimer from the claim audit; the
+  ids, status, code and missing check matched the CLI and HTTP records exactly, and the disclaimer is
+  about a change the turn did not make.
 
 ## Evidence
 
-None yet.
+Raw request/response, CLI output and comparisons are in `.kampaku/runs/s24r5/logs/`:
+
+| Cut | Evidence | Observed |
+|-----|----------|----------|
+| 1 | `beats-1-3.json`, `u3-*.{txt,json}`, `u3-chat.txt` | item `6b79562c-1d19-4936-9cfc-f60eea208c90`, job `b5e31a5d-73ea-4604-be98-e3aa216eb5ef`; `checks_not_run`, `Required checks not run: test.`; chat, CLI, web proxy and HTTP agree |
+| 2 | `beats-1-3.json` | item `ce365150-29fa-45e4-b19c-37d20a0a832e`; `evidence_failed`, `Structured evidence failed: test.` |
+| 3 | `beats-1-3.json` | item `ea0c6e7e-c204-4ba7-b6b7-e5eaac89006c`; `invalid evidence record: "notes/unrelated.md" references no acceptance criterion` |
+| 4–5 | `beat-plan-uncovered.json`, `beat-plan-deferred-noreason.json`, `beat-plan-deferred-reason.json`, `beat-*-cli.txt` | API `409`/`409`/`200`; CLI prints `uncovered_requirement (R2)`, `scope_decision_without_reason (R2)`, `Plan assurance passed` |
+| 6 | `beat6-blocker-requeue.json` | blocker `29a5168d-…`, job `689d8ff6… (running)`; resolve `400`, retry `409`, item stays `blocked` |
+| 7 | `beat7-unavailable.json` | blocker `60bdb490-…` escalated to `kampaku`; triage cancelled, blocker pending, project `gated: pending_blockers` |
+| 8 | `beat8-textstats.json`, `beat8-polyglot-engine.json`, `beat8-comparison.json` | jobs `2a46f81a-…` and `98985121-…`; identical shape, `behavior/code/command`, references `make check` / `cargo test` |
+| Attempts | `attempt-history.json` | jobs `147b3653-…` (succeeded) and `6dfa6526-…` (failed) both present after the retry |
+| Fixture | `fixture-states.json` | done `44631f3b-…`; partial `f274b0ad-…` (ac-1 accepted, 1 review pending); blocked `106261e0-…` with blocker `986c11c5-…` |
+| F-131 | `f131-remeasure.json` | container `d27e2216-…` with child `637a7461-…` reads `done`; `release` answers `200` and `done`; CLI agrees |
+
+**Red specimens (pre-fix):** `s24r1` cut 3 answered the generic `invalid evidence record`; the public
+evidence read returned `[]` for a job whose result carried a record; `polyglot/engine` was discovered as
+`python -m pytest -q`; `retry` left the leaf `todo` after a gate refusal; `s24r2` closed an all-manual
+leaf on a job with no evidence and no check. Each fix has a lock in the table above.
+
+## Learnings
+
+- **A record has a read half.** A job result that carries evidence is not evidence an operator can read:
+  the public evidence route filtered a legacy `kind` field and answered `[]` for every current record.
+  Owners: `apps/core/src/persistence/store.ts`, `eval-execution-assurance.test.ts`.
+- **An empty job is not a proof.** The legacy check-result path is valid when a job recorded a check; it
+  cannot decide a manual criterion when the job recorded nothing. Owner: `manual-evidence-gate.test.ts`.
+- **A requeue is a state change with a precondition.** Resolve and retry now refuse while a job holds the
+  item, and a refused retry restores `blocked` instead of leaving `todo`. Owner:
+  `project-execution-gate.test.ts`, `blocker-triage.test.ts`.
+- **A plan's omissions need a public decision surface.** The pure coverage/scope contracts existed and no
+  route could reach them. Owner: `plan-assurance-api.test.ts`, `docs/architecture/execution-assurance.md`.
+- **A directory named `tests` is not a language.** Both toolchain readers now let a foreign manifest
+  outrank the Python `tests/` guess. Owners: `declared-checks.test.ts`, `project-toolchain.test.ts`.
 
 ## Blocker
 
-None beyond prior suites.
+No open row blocks suite 24. `F-131` remains `in_progress` for suite 15 (`#77`); its 24-side behavior was
+re-measured green on `s24r5`. `F-019` remains the battery-wide lock program (`#22`); suite 24's locks are
+committed and cited above.

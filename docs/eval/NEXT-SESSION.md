@@ -1,59 +1,54 @@
-# Resume pointer — suite 24
+# Resume pointer — suite 24 closed, suite 25 next
 
-Current focus: suite **24** (execution assurance), **not started**. Suite **23** (shipment gate) closed
-at **10 / 10** on `s23r5`; its run log, rows, evidence and the fixes it forced are in
-[23-shipment-gate.md](23-shipment-gate.md). Suite **22** closed at **10 / 10** on `s22r12`;
-suite **21** closed at **10 / 10** on `s21r18` with its handover in
-[results/HANDOVER.md](results/HANDOVER.md).
+Current focus: suite **25** (factory arc) has not started. Suite **24** (execution assurance) closed at
+**10 / 10** on `s24r5` (`9431ad0`); its run log, evidence and the five fixes it forced are in
+[24-execution-assurance.md](24-execution-assurance.md). Suite **23** closed at **10 / 10** on `s23r5`;
+suite **22** on `s22r12`; suite **21** on `s21r18`.
 
 This file is a navigation pointer; the suite protocol owns its verdict and the evaluation board owns
 open gaps.
 
-## Before starting 24
+## Before starting 25
 
-- Prerequisites: suite [11](11-honest-done.md) (10/10 on `s11r4`), [23](23-shipment-gate.md)
-  (10/10 on `s23r5`), and at least one project with completed, partial and blocked work items.
-- `suite-loop.py blockers --suite 24` must answer **no open rows for suite 24**. The remaining open
-  rows — `F-131` (`in_progress`; suite 15/24 re-measure) and `F-019` (the battery-wide lock program) —
-  should be checked against the board for whether 24 names them.
-- Read [suite 24](24-execution-assurance.md), [the run protocol](00-protocol.md), and
-  [the board](results/BOARD.md).
+- Run `python3 ~/openwebui/.agents/skills/suite-loop/suite-loop.py blockers --suite 25`. A suite starts
+  only when no `open` row blocks it.
+- Read [suite 25](25-factory-arc.md), [the run protocol](00-protocol.md), and the
+  [board](results/BOARD.md). `F-019` (battery-wide locks, `#22`) stays open for the suites that still
+  lack locks; suite 24's locks are committed and cited in its table.
+- `F-131` is `in_progress` for suite **15**: its 24-side behavior was re-measured green on `s24r5`
+  (a container with a done child reads `done` on the overview and `release` returns `done`), while the
+  live 15 re-measure remains on `#77`. Treat it as not-open for 24 and as outstanding for 15.
 
-## Facts that cost suite 23 its five runs
+## Facts suite 24 established (use them, do not re-learn them)
 
-- **A shipment is a record, not a sentence.** The product now creates an annotated tag, reproduces
-  the README's fenced commands in a fresh clone, records the declared check, and reconciles
-  order/scope/artifact/evidence. `ship_project` / `get_shipment` / `verify_shipment` are the chat
-  surface; `kampaku projects ship|shipments|shipment|verify-shipment` is the CLI.
-- **A later edit is not the shipped version.** `verify_shipment` compares the working tree with the
-  tag and names the exact path; a post-shipment decision is future, never part of the snapshot.
-- **A version reference must be pasteable.** `refs/tags/...` resolves with `git rev-parse`; a clone
-  needs the short tag (`git clone --branch <tag> <url>`). The report now carries the clone command.
-- **A host-only green is not a green.** CI has no global git identity; the product sets the tagger
-  explicitly and the lock repeats the case with `GIT_CONFIG_GLOBAL=/dev/null`. A CI-only fix still
-  forces a fresh fixture and data dir.
-- **An environment restart is a fact.** Restart the same run and data dir, re-send the unfinished
-  beat, and record it; do not reuse the data dir for a different verdict.
-- **Claim-audit noise is not a gate.** A `<kampaku-question>` type is protocol, a shipment record is
-  command evidence, and a prior turn's write is durable; note the wording and keep measuring.
-- **Fresh copies and data dirs.** Every run gets a new fixture clone and a new
-  `.kampaku/runs/<run-id>/data`; `s23r1`–`s23r4` were not reused for the green verdict.
-- **Pin the model.** `KAMPAKU_AGENT_MODEL=deepseek-flash` and
-  `KAMPAKU_PLANNER_MODEL=deepseek-flash` in `run.env` before `up`.
-- **Close the loop.** Record the run's lessons in the suite, board/issue, `LEARNINGS.md`, or the
-  owning skill/rule in the same change; see the
-  [learning-loop rule](../../.agents/rules/learning-loop.md).
+- **A rejection names its cause.** Closure refuses `checks_not_run: test`, `evidence_failed: test`, and
+  `invalid evidence record: "<subject>" references no acceptance criterion`; blocker resolve/retry name
+  the active job id and status.
+- **A plan's omissions are a public decision.** `POST /api/v1/plans/validate` and `kampaku plans validate`
+  refuse `uncovered_requirement` and `scope_decision_without_reason` by requirement id. The plan schema
+  carries `scope_decisions` (`requirement_id`, `decision`, `reason`).
+- **An empty job is not proof.** A manual criterion with no decision is `criteria_without_evidence`; the
+  gate opens and an accepted decision closes it. A job that recorded at least one check keeps the legacy
+  check-result path.
+- **A requeue has a precondition.** `blockers resolve` and `work-items retry` refuse while a job holds the
+  item; a retry the gate refuses restores `blocked`, never leaves `todo`.
+- **The public evidence read is part of the record.** `GET /api/v1/jobs/:jobId/evidence` accepts the
+  current `subjectType` shape (and the legacy `kind`); a Python `make check` and a Rust `cargo test` job
+  produce the same `subjectType` / `format` / `verificationMethod` fields.
+- **A directory named `tests` is not a language.** A foreign manifest outranks the Python `tests/` guess
+  in both toolchain readers.
 
 ## Runner
 
 With the local `suite-loop` harness (`~/openwebui/.agents/skills/suite-loop/`):
 
 ```bash
-python3 ~/openwebui/.agents/skills/suite-loop/suite-loop.py new s24r1 --suite 24 --project <project> --fixture file://<checkout>
-python3 ~/openwebui/.agents/skills/suite-loop/suite-loop.py --run s24r1 up
-python3 ~/openwebui/.agents/skills/suite-loop/suite-loop.py --run s24r1 seed
+python3 ~/openwebui/.agents/skills/suite-loop/suite-loop.py blockers --suite 25
+python3 ~/openwebui/.agents/skills/suite-loop/suite-loop.py new s25r1 --suite 25 --project <project> --fixture file://<checkout>
+# pin KAMPAKU_AGENT_MODEL=deepseek-flash and KAMPAKU_PLANNER_MODEL=deepseek-flash in run.env before up
+python3 ~/openwebui/.agents/skills/suite-loop/suite-loop.py --run s25r1 up
+python3 ~/openwebui/.agents/skills/suite-loop/suite-loop.py --run s25r1 seed
 ```
 
-Without it, `./scripts/runs.sh new s24r1` and the same beats through `./scripts/kampaku` and the
-suite document. See the [evals skill](../../.agents/skills/kampaku-evals/SKILL.md) for the full
-workflow.
+Without it, `./scripts/runs.sh new s25r1` and the same beats through `./scripts/kampaku` and the suite
+document. See the [evals skill](../../.agents/skills/kampaku-evals/SKILL.md) for the full workflow.

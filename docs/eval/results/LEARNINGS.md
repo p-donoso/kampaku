@@ -168,3 +168,17 @@ Two smaller readings worth keeping:
 - **An entity the product requires and cannot guess is a decision taken by proxy.** Answering *which project* with
   the run's own slug is what let the turn file anything at all; it is recorded in `logs/gates-answered.md` and
   `logs/scope-decisions.txt`, and the closing report names it.
+
+## From suite 24's green run (2026-12-10)
+
+Suite 24 took five runs (`s24r1`–`s24r5`). The green run is `s24r5` (`9431ad0`); the earlier runs found
+the gaps, and each fix has a lock. Four of the lessons are now product rules, and one is a measurement
+rule for the next suite.
+
+| Learning | Why it matters | Disposition |
+|----------|----------------|-------------|
+| **A record has a read half.** A job result carried evidence and `GET /jobs/:jobId/evidence` answered `[]`, because the read filtered a legacy `kind` field while the worker wrote `subjectType`. The job was readable and the evidence was not | A suite that compares records across projects must read them through the public route; a result object is not a record an operator can inspect. `s24r1` measured the empty read before the fix | [F-245](BOARD.md); `eval-execution-assurance.test.ts` |
+| **An empty job is not a proof.** The legacy check-result path is valid when a job recorded a check; it was closing leaves whose criteria were all manual and whose job recorded nothing. `s24r2` closed two *"operator confirms"* criteria `done` with no evidence and no gate | A criterion routed to a person needs a decision; a job with no check result has nothing to decide it by. The gate now opens and an accepted decision closes it | [F-242](BOARD.md); `pm/manual-evidence-gate.test.ts` |
+| **A requeue is a state change with a precondition.** `blockers resolve` requeued an item under an active job, and `retry` queued a second job for an item whose first was still leased; a retry the gate refused left the leaf `todo`, where retry no longer accepts it. `s24r1` measured the active-job case and the `todo` residue | Resolve and retry refuse while a job holds the item, naming its id and status; a refused retry restores `blocked`. An emperor escalation cancels the unexecutable triage task and leaves the blocker pending | [F-243](BOARD.md), [F-244](BOARD.md); `pm/project-execution-gate.test.ts`, `pm/blocker-triage.test.ts` |
+| **A plan's omissions need a public decision surface.** Coverage and scope-change contracts existed as pure functions; no route could refuse a plan that left a requirement out or deferred one with no reason | The rule existed where no operator could meet it. `POST /api/v1/plans/validate` and `kampaku plans validate` now refuse by requirement id, and a reasoned deferral is recorded | [F-241](BOARD.md); `api/plan-assurance-api.test.ts`, [execution assurance](../../architecture/execution-assurance.md) |
+| **A directory named `tests` is not a language.** Both toolchain readers claimed `python -m pytest -q` for a Cargo crate with `tests/add.rs`, so the Rust job's "test" was a Python command | A foreign manifest is the repository saying which language it is; it outranks a directory name. The record shape did not change with the fix — the command did | [F-245](BOARD.md); `pm/declared-checks.test.ts`, `worker/project-toolchain.test.ts` |

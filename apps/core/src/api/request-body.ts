@@ -185,6 +185,7 @@ export const REQUEST_BODY_FIELDS: Readonly<Record<string, BodyFields>> = {
     "plan_content_hash",
     "expires_at",
   ],
+  "POST /api/v1/plans/validate": ["objective", "requirements", "plan"],
   "POST /api/v1/plans/revoke": [
     "agent_slug",
     "project_slug",
@@ -225,8 +226,8 @@ export const REQUEST_BODY_FIELDS: Readonly<Record<string, BodyFields>> = {
   // --- questions, blockers and risks ------------------------------------------------------------
   "POST /api/v1/questions/:id/answer": ["answer", "answered_by_agent_id"],
   "POST /api/v1/questions/:id/escalate": ["by_agent_id"],
-  "POST /api/v1/blockers/:id/resolve": ["resolution", "resolved_by_agent_id"],
-  "POST /api/v1/blockers/:id/escalate": ["by_agent_id"],
+  "POST /api/v1/blockers": ["reported_by_agent_id", "description", "context", "project_id", "work_item_id"],
+  "POST /api/v1/blockers/:id/resolve": ["resolution", "resolved_by_agent_id"],  "POST /api/v1/blockers/:id/escalate": ["by_agent_id"],
   "POST /api/v1/blockers/:id/convert-to-question": ["by_agent_id"],
   "POST /api/v1/blockers/:id/delegate": [
     "by_agent_id",

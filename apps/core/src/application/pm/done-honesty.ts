@@ -181,21 +181,32 @@ function evaluateStructuredEvidence(
     declared,
   );
 
-  for (let index = 0; index < notObjects; index += 1) failed.push("invalid evidence record");
+  for (let index = 0; index < notObjects; index += 1) failed.push("invalid evidence record: the entry is not an object");
 
-  keyed.forEach((record) => {
+  keyed.forEach((record, index) => {
+    const label = typeof record.subject === "string" && record.subject.trim()
+      ? `"${record.subject}"`
+      : `entry ${index + 1}`;
     const linked = Boolean(record.criterionId?.trim()) || (record.criterionIds ?? []).some((id) => id?.trim());
-    if (
-      !(
-        typeof record.subjectType === "string" &&
-        typeof record.subject === "string" &&
-        typeof record.observedAt === "string" &&
-        typeof record.passed === "boolean"
-      ) ||
-      !linked
-    ) {
-      failed.push("invalid evidence record");
+    const shaped =
+      typeof record.subjectType === "string" &&
+      typeof record.subject === "string" &&
+      typeof record.observedAt === "string" &&
+      typeof record.passed === "boolean";
+    if (!shaped) {
+      // A record whose shape cannot be read cannot be keyed; name the field family rather than a bare
+      // sentence, so the producer knows what to repair.
+      failed.push(
+        `invalid evidence record: ${label} needs subjectType, subject, observedAt and a boolean passed`,
+      );
+    } else if (!linked) {
+      // The suite-24 cut: a record with no criterion reference is refused *by that fact*, not as a generic
+      // invalid record. Measured on `s24r1`: a well-formed `artifact/notes/unrelated.md` record answered
+      // `Structured evidence failed: invalid evidence record.` and named neither the record nor the missing
+      // reference.
+      failed.push(`invalid evidence record: ${label} references no acceptance criterion`);
     } else if (
+      typeof record.subject === "string" &&
       !record.passed &&
       evidenceOnly !== true &&
       !container &&
@@ -310,6 +321,70 @@ export function evaluateCriterionEvidenceGate(
         code: "manual_review_pending",
         field: "acceptanceCriteria",
         reason: `${pending} manual evidence review(s) are still pending; resolve them before closure.`,
+      };
+    }
+    /**
+     * **A criterion is not decided by the absence of a structured record.**
+     *
+     * The legacy check-result path can decide a criterion that names a check or an artifact; it cannot decide
+     * one routed to a person. The short-circuit used to return *no block* for every leaf with no evidence array,
+     * so a job that recorded nothing closed a leaf whose criteria were entirely manual. Measured on suite 24's
+     * `s24r2`: two criteria of the form *"The operator confirms …"* closed `done` with no evidence and no gate.
+     *
+     * The evidence that can decide a criterion without a job record is the same evidence the long path reads:
+     * an accepted review, the platform's own artifact observation, and the completion report the job left. A
+     * criterion proven by one of those, or by a check result this job actually recorded, is not missing.
+     */
+    /**
+     * **An observation is judged on what it recorded, and a container on its children.**
+     *
+     * A phase-gate audit whose dispatch owed no file and no check (suite 19 `s19r22`) has a report as its
+     * deliverable; demanding criterion evidence from a job that could not write is the closed loop that row
+     * measured. The same reading is already the contract two guards up (`evidenceOnly`, `container`), so the
+     * short-circuit keeps it.
+     */
+    if (gate.evidenceOnly === true || gate.container === true) return { block: false };
+    const platform = platformArtifactObservations(criteria, gate.checkoutPath);
+    const reportQuotes = reportQuoteObservations(criteria, completionRecordFromJournal(gate.journalStore, workItem.id));
+    const coverage = evaluateEvidenceCoverage(
+      workItem,
+      keyEvidenceToCriteria(criteria, [...manual, ...platform, ...reportQuotes]),
+      criteria,
+      false,
+      false,
+      gate.baseline?.failedSubjects,
+    );
+    const checkResults = output.checkResults && typeof output.checkResults === "object"
+      ? output.checkResults as Record<string, unknown>
+      : {};
+    /**
+     * A job that recorded checks has the legacy evidence path: the check results are the leaf's proof, and the
+     * contract tests for a settled success, an observation and a report quote all rely on that reading. What
+     * the legacy path cannot answer is a leaf that recorded **no check and no evidence at all** — there is
+     * nothing for a criterion to be decided by. That is the case below, and it is why a manual criterion now
+     * blocks instead of closing on an empty job.
+     */
+    if (Object.keys(checkResults).length > 0) return { block: false };
+    const missing = coverage.missing;
+    const insufficient = coverage.insufficient;
+    if (missing.length > 0) {
+      return {
+        block: true,
+        code: "criteria_without_evidence",
+        field: "acceptanceCriteria",
+        reason: `Acceptance criteria without evidence: ${missing.join(", ")}.`,
+        criterionIds: missing,
+        missing,
+      };
+    }
+    if (insufficient.length > 0) {
+      return {
+        block: true,
+        code: "criteria_evidence_insufficient",
+        field: "acceptanceCriteria",
+        reason: `Evidence does not prove these criteria: ${insufficient.join(", ")}.`,
+        criterionIds: insufficient,
+        missing: insufficient,
       };
     }
     return { block: false };

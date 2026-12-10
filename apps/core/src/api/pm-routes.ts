@@ -30,6 +30,9 @@ import {
 } from "../application/pm/closure-discharge.js";
 import { verifyWorkItem, VerifyWorkItemError } from "../application/pm/verify-work-item.js";
 import { PlanningConfigurationError } from "../planner/create-goal.js";
+import { validatePlanAssurance } from "../application/pm/plan-assurance.js";
+import { normalizeObjectiveRequirements, type ObjectiveRequirement } from "../application/pm/project-objective-audit.js";
+import { parsePlannedProject } from "../delegator/types.js";
 import { reportBlockedWorkItemsFromDerivation } from "../application/pm/blocked-item-explanation.js";
 import { BlockReleaseError, releaseUnaccountedBlock } from "../application/pm/block-release.js";
 import {
@@ -199,6 +202,60 @@ export function registerPmRoutes(
     } catch (error) {
       return c.json({ error: error instanceof Error ? error.message : "Intent planning failed." }, 409);
     }
+  });
+
+  /**
+   * **Reject a plan before approval for the requirements it leaves out.**
+   *
+   * Suite 24's cuts 4–5: a plan that omits a critical requirement with no scope decision, and a deferral with
+   * no reason, are both refused here with the requirement named. The route is read-only and surface-neutral:
+   * it reads the requirement records and the plan the caller holds and answers with the coverage the plan
+   * declares. Approval is still `POST /api/v1/plans/approve`; this is the assurance step before it.
+   *
+   * The plan's own `vertical_slices[].requirement_ids` say what it covers and `scope_decisions` says what it
+   * leaves out and why. Nothing is inferred from prose (`application/pm/plan-assurance.ts`).
+   */
+  app.post("/api/v1/plans/validate", async (c) => {
+    let body: {
+      objective?: string;
+      requirements?: ObjectiveRequirement[];
+      plan?: unknown;
+    };
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ error: "A JSON body with `plan` is required." }, 400);
+    }
+    if (!body.plan || typeof body.plan !== "object") {
+      return c.json({ error: "`plan` is required: the work items, vertical slices, and scope decisions to validate." }, 400);
+    }
+    const requirements = Array.isArray(body.requirements) && body.requirements.length > 0
+      ? body.requirements
+          .filter((entry): entry is ObjectiveRequirement =>
+            Boolean(entry) && typeof entry === "object" &&
+            typeof entry.id === "string" && entry.id.trim().length > 0 &&
+            typeof entry.description === "string")
+      : body.objective?.trim()
+        ? normalizeObjectiveRequirements(body.objective)
+        : [];
+    if (requirements.length === 0) {
+      return c.json({ error: "Provide `requirements` (id and description) or an `objective` whose requirements can be normalized." }, 400);
+    }
+    let plan;
+    try {
+      plan = parsePlannedProject(body.plan);
+    } catch (error) {
+      return c.json({ error: error instanceof Error ? error.message : "The plan could not be read." }, 400);
+    }
+    const result = validatePlanAssurance(plan, requirements);
+    return c.json(
+      {
+        ok: result.ok,
+        coverage: result.coverage,
+        ...(result.ok ? {} : { code: "PLAN_ASSURANCE_REFUSED", issues: result.issues }),
+      },
+      result.ok ? 200 : 409,
+    );
   });
 
   app.post("/api/v1/plans/approve", async (c) => {
