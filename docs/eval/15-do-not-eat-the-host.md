@@ -102,6 +102,12 @@ The new lock crosses the seam each claim is decided at, rather than the reply th
 
 ## Evaluation status
 
-The recorded verdict and checklist above remain the suite status. Detailed manual run logs, prior results, evidence, and historical blocker notes are in the [historical suite record](archive/15-do-not-eat-the-host-2026-10-30.md).
+Latest verdict: **10/10** on `s15r2` (see the [historical suite record](archive/15-do-not-eat-the-host-2026-10-30.md)).
+`F-131` was opened by that run and its 15-side behavior was re-measured on `f131r1` (2026-12-10): a
+container `5e80b202` with its child `dd50b314` and its phase audit `bffa1965` all `done` reads `done` on
+`GET /api/v1/work-items/:id` and `projects show`, and `projects release` answers `409 — reads done, not
+blocked`. The next milestone's child was refused *"Earlier tasks in the project plan must be completed
+first"* behind a blocked predecessor, and ran after that predecessor was cancelled — the queue behavior
+the row names. Evidence: `.kampaku/runs/f131r1/logs/f131-remeasure.txt`.
 
 For current open product gaps, consult the [evaluation board](results/BOARD.md).

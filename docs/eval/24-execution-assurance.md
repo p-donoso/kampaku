@@ -82,10 +82,10 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
   used for U3 completed and quoted its tools.
 - [x] U7 Product-level criteria — the cuts name what is missing (check, evidence, criterion reference,
   requirement id, active job, recipient) and are reachable from public routes, not from a prompt.
-- [x] U8 BOARD — no `open` row names suite 24. `F-131` is `in_progress`: its 24-side behavior was
-  re-measured on `s24r5` (container reads `done` on the overview and `release` returns `done`); suite 15's
-  live re-measure remains on [#77](https://github.com/p-donoso/kampaku/issues/77). `F-019` is the
-  battery-wide lock program; suite 24 now has committed locks and this run cites them.
+- [x] U8 BOARD — no `open` row names suite 24. `F-131` is **resolved**: its 24-side behavior was
+  re-measured on `s24r5` and its 15-side on `f131r1` (container `5e80b202` reads `done`; `release` answers
+  `409 — reads done, not blocked`), with the evidence in [#77](https://github.com/p-donoso/kampaku/issues/77).
+  `F-019` is the battery-wide lock program; suite 24 now has committed locks and this run cites them.
 - [x] F1 Software scope — all artifacts are a CLI repository, a Python package and a Rust crate.
 - [x] F2 Capability and subject types are toolchain-independent — the Python (`make check`) and Rust
   (`cargo test`) jobs produce the same `subjectType` / `format` / `verificationMethod` record shape.
