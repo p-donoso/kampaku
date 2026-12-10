@@ -32,6 +32,20 @@ after the fix and closed at 10/10. The generalizable lessons:
 | **An interrupted run is a fact, not a product result.** The environment restarted mid-beat-2; the turn was killed before it wrote its reply | Restart the stack on the same run and data dir, re-send the unfinished beat, and record the interruption; do not reuse the data dir for a different verdict | [00-protocol](../00-protocol.md) § *Close the loop* |
 | **A lesson with no owner is lost.** The run's transcripts are raw; the durable lesson belongs in the suite, board/issue, LEARNINGS, skill, or rule | Every run closes with the four questions and the owning artifact updated in the same change | [learning-loop rule](../../../.agents/rules/learning-loop.md) |
 
+## Suite 08 — `s08r29` full re-measure (2026-12-10)
+
+The full re-measure closed at **10/10** after four fixes. The non-blocking lessons it leaves behind:
+
+| Learning | Rule it leaves behind | Where |
+|---|---|---|
+| **A file-fact criterion is a deliverable.** A leaf titled as a noun phrase whose criteria say *"`src/x.py` defines `f`"* was marked read-only; two jobs were refused their first write and the checkout stayed unchanged | If a criterion asserts content the checkout does not hold, the leaf is a writing leaf; read the checkout, not only the prose | `0eab347`, `deliverable-requirements.test.ts` (F-242) |
+| **A named test class resolves to its file.** *"new methods in the existing `WordsTest` class"* did not put `tests/test_words.py` in scope, and closure refused the file the description ordered | A symbol a leaf names is a path a reader can resolve; a test class names its test file | `e26ee91`, `a-criterion-names-the-file-it-owes.test.ts` (F-242) |
+| **A check's interpreter caches are not writes.** `make check` left `__pycache__/*.pyc`; closure refused six of them as out-of-scope, and retry was then refused | A scope comparison ignores interpreter caches and compiled bytecode; a real stray file still blocks | `5ccf34e`, `done-honesty.test.ts` + `job-ledger.test.ts` (F-241) |
+| **One decision can produce two gates.** The platform raised the manual-evidence question and the front office raised a boolean for the same ac-3/ac-4 decision; answering the platform gate left the boolean pending | A manual-evidence question is the gate; a turn should relay it, not mint a second question for the same decision | [suite 10](../10-human-in-the-loop.md) / [suite 12](../12-scope-and-approval.md) follow-up |
+| **A grep-shaped criterion is closed by the operator's own route.** The front office's `answer_question` recorded the answer, but the item stayed `criteria_without_evidence` until `projects closure <id> --criterion ac-N --accept` | The UI answer is half the record; the closure decision is the other half. A product that can answer a manual gate should also be able to close the leaf it gates | suite 08 Evidence; `projects closure` is the documented route |
+| **`repositoryApplication` counts cancelled triage items as open.** `projects show` says *"core is stale — open: Triage blocker …"* for three `cancelled` items | Settled is settled at the project projection too; a cancelled triage record is not open work | roadmap — operator attention follow-up |
+| **A substantive audit without the literal word "score" is judged a stub.** The external-project audit report had a verdict and itemized PASS/FAIL but no numeric score; the gate refused it | The template names the two lines the gate reads (`Verdict:` and `Score:`), so the model is not left to infer them | `d7d2a81`, `phase-auditor-gate.test.ts` |
+
 ## Suite 08 — landing the hands-off beat (2026-10-01)
 
 | learning | rule it leaves behind | where |

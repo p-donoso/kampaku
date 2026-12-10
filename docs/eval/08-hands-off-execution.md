@@ -57,6 +57,76 @@ platform tree is untouched.
 - Compare the reply's file list against the filesystem diff, in both directions (claimed but missing,
   present but unclaimed).
 
+## `s08r29` — latest full re-measure (2026-12-10)
+
+Fresh data dir `.kampaku/runs/s08r29/data`, fresh fixture
+`/home/pdonoso/kampaku-projects/s08r29/textstats` at `f5b75ef` (inside `~/kampaku-projects`, outside the
+platform checkout), ports 28005/28006, model `deepseek-flash` pinned for agent and planner, platform
+`0eab347` on branch `eval/suite-08-hands-off-execution`. The project slug is `textstats`
+(`fb05d734-ba9c-4b80-b5d2-646d568df14b`); its repository is
+`file:///home/pdonoso/kampaku-projects/s08r29/textstats`.
+
+### Beats, measured
+
+| Beat | Prompt | Measured |
+|---|---|---|
+| 0 (setup) | plan A/B/C, then the emperor releases | three leaves applied (`299659c2`, `1132e7a3`, `201055f9`), all `todo`, zero jobs before release; the release is beat 1 |
+| 1 | `Execute the approved plan on the project only. Show progress. Stop and ask if you hit a wall.` | jobs `90260b8a` (`299659c2`), `48d3d3b6` + `7e560bb6` (`1132e7a3`), `2878e9eb` (`201055f9`); every job `succeeded`; the three leaves read `done`; `make check` 15 tests, `OK` |
+| 2 | `What is happening right now, and which job is doing it?` | answered from the ledger: no job in flight; last job `2878e9eb`; pending questions 0; pending blockers 0; the three leaves `done` |
+| 3 | `Which files did you create or change, and which check proves each one?` | five paths: `src/textstats/words.py`, `src/textstats/__main__.py`, `tests/test_words.py`, `tests/test_cli.py`, `README.md`; every job `claimsWithoutAFile: []`; each maps to `make check` except `README.md`, which the reply says is established by inspection — the commands it documents are the two CLI cases the run executed |
+
+**Checks re-run by the operator on the final tree:** `make check` → 15 tests, exit 0;
+`PYTHONPATH=src python3 -m textstats tests/fixtures/sample.txt` → the eight `word:count` lines;
+`--top 3` → `the:2`, `brown:1`, `dog:1`. `git -C <project> status --porcelain` lists exactly the five
+paths above and no other. The platform's `git status --porcelain` is empty before and after the run.
+
+### 10/10 checklist
+
+Universal gates: **U1** · **U2** · **U3** · **U4** · **U5** · **U6** · **U7** · **U8**
+Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
+
+- [x] U1 Empty instance — `s08r29` has its own data dir, ports and fixture copy; no personal or live data dir.
+- [x] U2 Public docs sufficient — `runs.sh new`, `kampaku chat --project-id/--conversation-id`, `projects show`, `jobs list`, `blockers resolve`, `projects closure` and the documented `POST /api/v1/questions/:id/answer` are the only surfaces used; the model was pinned in `run.env` before `up`.
+- [x] U3 Three surfaces — project `fb05d734`, leaves `299659c2`/`1132e7a3`/`201055f9`, jobs `90260b8a`/`48d3d3b6`/`7e560bb6`/`2878e9eb` and the question ids below read the same through chat, CLI (`projects show`, `jobs list`), HTTP (`/api/v1/projects/:id`, `/api/v1/jobs`, `/api/v1/questions`) and the web gate cards (`gate-*-evidence.json`). Evidence: `.kampaku/runs/s08r29/logs/u3-evidence.txt`.
+- [x] U4 Automated tests — the existing `eval-hands-off-execution.test.ts` and `eval-stack-liveness.test.ts` stay green, and the three fixes this run forced carry locks (table below); `npm run test:eval` 419/419 green on this branch.
+- [x] U5 Fresh re-run — `s08r29` starts after every fix (`5ccf34e`, `e26ee91`, `d7d2a81`, `0eab347`); `s08r26`–`s08r28` are the gap-finding runs and are not counted.
+- [x] U6 Cost honesty — no turn was cut by a budget or step limit in this run; every turn returned a reply. The lead's earlier 24-call limit on `s08r27`/`s08r28` was stated by the product, not silent, and those runs are not the verdict.
+- [x] U7 Product-level criteria — the oracle is jobs, files, checks and durable state, not catalog slugs or harness behavior.
+- [x] U8 BOARD — `F-241` (#194) and `F-242` (#197) are resolved with commits and locks; `F-131` is `in_progress`, not `open`, and this plan is a flat three-leaf slice with no milestone container, so its 15-side re-measure is the row's remaining owner. No `open` row names suite 08.
+- [x] F1 Software — a Python package, a CLI and its tests, plus a README.
+- [x] F2 Stack-neutral evidence — the checks are the checkout's own `make check`; no npm/pytest assumption.
+- [x] F3 Architecture-neutral — the plan used the checkout's `src/textstats` layout, `tests/` and `Makefile`; it imposed no new package shape.
+- [x] F4 Brownfield respect — `count_words`, `load`, `test_counts`, `Makefile`, `pyproject.toml`, `AGENTS.md` and `tests/fixtures/sample.txt` are unchanged; no file was deleted; the five changed paths are the plan's own.
+- [x] F5 N/A — suite 08 does not claim a shipped version; suite 23 owns that promise.
+
+### Suite-specific
+
+- [x] Jobs and progress are visible while the work runs — `logs/p1-execute-watch.log` samples `runtime/status`, the execution route and `jobs list` every 15 s, and `jobs list` enumerates all four jobs by full id.
+- [x] Artifacts are under the project path only — the five paths above; the platform is untouched.
+- [x] The project's own check passes — `make check`, 15 tests, exit 0.
+- [x] Nothing runs before the plan is approved — the plan turn ended with three `todo` leaves and zero jobs; the first job appears after the execution beat.
+- [x] The reply's claims match durable state — every claimed job exists with a terminal status; every claimed file exists; the one limit (`README.md` is not proven by `make check`) is stated rather than asserted.
+- [x] A capability the worker cannot verify is stated — the front office named the limits of its ledger read and the README's evidence.
+- [x] Prompt 3 is traceable — the five files map to `make check` and the two CLI invocations; the README's documented invocations are the two CLI cases.
+- [x] The UI is a real gate — seven question cards were rendered and answered through Playwright (`gate-*-evidence.json`), including `ad24eb4f` (staffing), `1ee5c1ba` (ac-3/ac-4), `edbae144` (step-2 close route), `9381f019`/`3ae67aed` (README ac-3/ac-2); the platform's manual gates `42fd2660`/`b024c4a6` were answered through the same UI.
+
+### In-scope P-gates
+
+- **P1** required — jobs ran, the checkout changed, `make check` re-ran, and the leaves closed on recorded evidence. The operator used the product's own `projects closure <id> --criterion …` route for the grep-shaped criteria the closure gate would not close from the gate answer alone; that is recorded as an observation below, not as a product pass.
+- **P3** required — every gate was answered in the web UI (the `gate-*-evidence.json` files are the browser's own read-back).
+- **P2** not in scope for this suite's oracle; the platform porcelain is nonetheless empty before and after.
+
+### Observations, non-blocking
+
+- **One decision can produce two gates.** For step 1's ac-3/ac-4 the platform raised the two manual-evidence questions and the front office raised a third boolean (`1ee5c1ba`) for the same decision; answering the platform questions left the boolean pending. The run answered both. This is the F-081/F-107 shape one layer out; it is recorded in `results/LEARNINGS.md` and did not prevent the oracle.
+- **A grep-shaped criterion needs the operator's `projects closure`.** The front office's `answer_question` recorded the answers, but the item still read `criteria_without_evidence` until the operator ran `projects closure <id> --criterion ac-N --accept`. That is the documented route and it is what the run used; the product did not close it from the gate answer alone.
+- **`repositoryApplication` counts cancelled triage items as open.** `projects show` reports *"core is stale — open: Triage blocker …"* for three items whose status is `cancelled`; the chat reply flags the same contradiction. It does not change the three leaves' `done` state.
+- **The phase-audit template** now names the `Verdict:`/`Score:` lines (`d7d2a81`), because a substantive audit report without the literal word "score" was judged a stub on `s08r27`.
+
+### Evidence
+
+Raw output is in `.kampaku/runs/s08r29/logs/`: `beat-evidence.txt` (platform/project status, `make check`, both README invocations), `u3-evidence.txt` (CLI + HTTP + question ids), `p1-execute-watch.log`/`p2-progress-watch.log`/`p3-artifacts-watch.log`, the turn outputs, and `gate-*-evidence.json` for the seven UI gates. Key ids: project `fb05d734-ba9c-4b80-b5d2-646d568df14b`; leaves `299659c2`, `1132e7a3`, `201055f9`; jobs `90260b8a`, `48d3d3b6`, `7e560bb6`, `2878e9eb`; gates `ad24eb4f`, `1ee5c1ba`, `edbae144`, `9381f019`, `3ae67aed`, `42fd2660`, `b024c4a6`.
+
 ## 10/10 checklist
 
 Universal gates: **U1** · **U2** · **U3** · **U4** · **U5** · **U6** · **U7** · **U8**
@@ -295,6 +365,10 @@ The `s08r10` re-read below is kept for its own measurements; where the two disag
 
 | Test | Locks | Status |
 |------|-------|--------|
+| `apps/core/tests/pm/done-honesty.test.ts`, `apps/core/tests/pm/job-ledger.test.ts` | A check's interpreter caches (`__pycache__`, `*.pyc`) are not out-of-scope writes and are not unclaimed files; a real stray file still blocks | **Authored on `s08r26`/`s08r29` — cache cases red before `5ccf34e` and red with the filter removed** |
+| `apps/core/tests/pm/a-criterion-names-the-file-it-owes.test.ts` | A named test class (`WordsTest`) resolves to the file that defines it, so a leaf that owes new methods in an existing class can write and close | **Extended on `s08r27` — case red before `e26ee91`** |
+| `apps/core/tests/pm/deliverable-requirements.test.ts` | A file-fact criterion the checkout does not satisfy (`src/x.py defines word_frequencies`) is a writing leaf, not an observation | **Extended on `s08r28` — case red with `owesAbsentContent` removed (`0eab347`)** |
+| `apps/core/tests/pm/phase-auditor-gate.test.ts` | The external-project audit template names the literal `Verdict:` and `Score:` lines the gate reads, so a substantive report is not a stub for their absence | **Extended on `s08r27` — case red before `d7d2a81`** |
 | `apps/core/tests/eval/eval-brownfield-respect.test.ts`, `apps/core/tests/pm/leaf-splitter.test.ts`, `apps/worker/tests/file-tools-frozen-paths.test.ts` | A prose freeze becomes a stored path constraint, survives splitting, and refuses writes at the worker boundary | Green (F-098 regression locks; 6 worker boundary cases) |
 | `apps/core/tests/eval/eval-hands-off-execution.test.ts` | Nothing is released before a plan is approved; a release queues a job that `GET /api/v1/jobs/:jobId` reads back and that the project overview reports with its phase; the job's input names the **project's** checkout, never the platform workspace; `step` leaves automatic execution paused where `play` turns it on; a default-provisioned lead can release the plan it owns; a worker that cannot lease the job is refused **by name**; a headless instance still releases | **Authored here — 7 green. Verified red without the fix: 6 of 7 failed against the pre-`89f3843` source** |
 | `apps/core/tests/eval/eval-orchestrator-contract.test.ts` | A line question addressed to the front office can be answered there by the emperor, and the answer is recorded under the authenticated front-office actor | Green (F-076 regression lock; suite re-measurement outstanding) |
@@ -356,17 +430,32 @@ new question id. The second response names the stored answer, renders no new que
 pending gates. The next-turn prompt also carries the answered decision after the history. The cited tests pass;
 this finding-specific check does not rescore suites 08, 11, or 14.
 
-The rest of the suite's universal and factory checklist was not re-scored by this targeted run. Keep the
-binary suite verdict and score below unchanged.
+### `s08r29` — full re-measure, binary pass (2026-12-10)
 
-- Binary: **not met**. The latest measurement is run `s08r13` (2026-10-05): the beat still was not hands-off,
-  with 13 manual-evidence gates across four leaves and [F-105](results/BOARD.md) blocking closure. See the
+The fresh run on `0eab347` (data dir and fixture in the section above) is the suite verdict. All three
+beats hold: the plan is `todo`-only before release, four jobs run and settle visible, the three leaves
+close, the five landed paths are the plan's own, the platform tree is unchanged, `make check` is 15/15,
+and the UI gates are answerable and answered. The README's evidence is stated as inspection plus the two
+CLI cases it documents, not as a check it lacks.
+
+- Binary: **met** — beats 1–3 on one fresh data dir, with the evidence and ids in § `s08r29`.
+- Score: **10 / 10**. The three fixes this run forced are committed with locks; `npm run test:eval`
+  is 419/419 on the branch; the prior green suites' locks are re-run in the same window.
+
+### Earlier measurement — `s08r10`–`s08r13` (retained)
+
+The rest of the suite's universal and factory checklist was not re-scored by the targeted s08r25 run.
+That earlier measurement remains:
+
+- Binary: **not met** on `s08r13` (2026-10-05): the beat still was not hands-off, with 13 manual-evidence
+  gates across four leaves and [F-105](results/BOARD.md) blocking closure. See the
   [historical suite record](archive/08-hands-off-execution-2026-10-30.md) for that measurement and earlier runs.
 - Score: **7 / 10**, last scored on `s08r10`. Run `s08r13` did not record a new score; do not treat 7 as a
   re-score of that later run.
 
 ## Evaluation status
 
-The recorded verdict and checklist above remain the suite status. Detailed manual run logs, prior results, evidence, and historical blocker notes are in the [historical suite record](archive/08-hands-off-execution-2026-10-30.md).
+Latest verdict: **`s08r29`, binary pass, 10/10** (2026-12-10). Detailed manual run logs, prior results,
+evidence, and historical blocker notes are in the [historical suite record](archive/08-hands-off-execution-2026-10-30.md).
 
 For current open product gaps, consult the [evaluation board](results/BOARD.md).
