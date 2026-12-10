@@ -214,6 +214,66 @@ export function ProjectSummaryPanel({
         </section>
       )}
 
+      {overview.shipments && overview.shipments.length > 0 && (
+        <section className="rounded-xl border border-zinc-800 bg-zinc-900/30 p-4">
+          <h3 className="text-sm font-medium text-zinc-300">Shipments</h3>
+          <ul className="mt-2 space-y-3 text-sm">
+            {overview.shipments.map((shipment) => {
+              const status = shipment.verification?.status ?? shipment.status;
+              return (
+                <li key={shipment.id} className="rounded-lg border border-zinc-800 bg-zinc-950/50 p-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`rounded border px-2 py-0.5 text-[10px] ${
+                        status === "shippable"
+                          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                          : "border-red-500/30 bg-red-500/10 text-red-300"
+                      }`}
+                    >
+                      {status}
+                    </span>
+                    <span className="font-mono text-xs text-zinc-300">{shipment.versionRef}</span>
+                    <span className="text-xs text-zinc-500">→ {shipment.commitSha.slice(0, 12)}</span>
+                    {shipment.label && <span className="text-xs text-zinc-500">{shipment.label}</span>}
+                  </div>
+                  <dl className="mt-2 grid gap-1 text-xs text-zinc-400 sm:grid-cols-2">
+                    <div>
+                      <dt className="text-zinc-600">Order</dt>
+                      <dd>{shipment.report.order.recorded ? "recorded" : "missing"}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-zinc-600">Approved scope</dt>
+                      <dd>{shipment.report.scope.recorded ? "recorded" : "missing"}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-zinc-600">Artifact</dt>
+                      <dd>
+                        {shipment.report.artifact.files.length} file(s), clean clone{" "}
+                        {shipment.report.artifact.cleanClone ? "yes" : "no"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-zinc-600">Evidence</dt>
+                      <dd>{shipment.report.evidence.passed ? "passed" : "missing"}</dd>
+                    </div>
+                  </dl>
+                  {shipment.report.missing.length > 0 && (
+                    <p className="mt-2 text-xs text-amber-300">
+                      Missing: {shipment.report.missing.map((entry) => entry.item).join(", ")}
+                    </p>
+                  )}
+                  {shipment.report.deferred.length > 0 && (
+                    <p className="mt-1 text-xs text-zinc-500">
+                      Deferred: {shipment.report.deferred.map((entry) => entry.item).join(", ")}
+                    </p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
       <div className="grid gap-4 lg:grid-cols-3">
         <SummaryCard
           title="Tasks"

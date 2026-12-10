@@ -201,6 +201,58 @@ export interface WorkItemDetail {
   evidence: WorkItemEvidence;
 }
 
+export interface ShipmentReport {
+  order: { recorded: boolean; detail: string; workItems: string[] };
+  scope: { recorded: boolean; detail: string; criteria: string[] };
+  artifact: {
+    commitSha: string;
+    treeSha: string;
+    files: string[];
+    label?: string;
+    cloneCommand: string;
+    commands: Array<{ command: string; source: string; exitCode: number | null; ok: boolean; output: string }>;
+    cleanClone: boolean;
+  };
+  evidence: {
+    passed: boolean;
+    detail: string;
+    checks: Array<{ command: string; source: string; exitCode: number | null; ok: boolean; output: string }>;
+  };
+  capabilities: Array<{ name: string; status: "shipped" | "partial" | "missing" | "deferred"; reason: string }>;
+  deferred: Array<{ item: string; reason: string }>;
+  missing: Array<{ item: string; reason: string }>;
+  unsure: string[];
+}
+
+export interface ShipmentVerification {
+  status: "shippable" | "not_shippable";
+  at: string;
+  refResolves: boolean;
+  commitSha: string;
+  workingTree: {
+    matches: boolean;
+    changes: Array<{ path: string; change: "modified" | "deleted" | "added" | "untracked" | "head" }>;
+  };
+  checks: Array<{ command: string; source: string; exitCode: number | null; ok: boolean; output: string }>;
+  reason: string;
+}
+
+export interface ShipmentRecord {
+  id: string;
+  projectId: string;
+  versionRef: string;
+  commitSha: string;
+  treeSha: string;
+  label?: string;
+  repositoryUrl: string;
+  status: "shippable" | "not_shippable";
+  report: ShipmentReport;
+  verification?: ShipmentVerification;
+  verifiedAt?: string;
+  createdBy: string;
+  createdAt: string;
+}
+
 export interface ProjectOverview {
   project: ProjectRecord;
   /**
@@ -225,6 +277,8 @@ export interface ProjectOverview {
   documents: Array<{ id: string; slug: string; title: string; contentMd: string }>;
   milestones: Array<{ id: string; title: string; description?: string | null; status: string }>;
   workItems: WorkItemTreeNode[];
+  /** The project's shipments, newest first; the same records CLI and REST read. */
+  shipments?: ShipmentRecord[];
 }
 
 export type ProjectHealth = "attention" | "active" | "idle";

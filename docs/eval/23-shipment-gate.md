@@ -64,41 +64,75 @@ its own docs, and the shipment report states what did not ship and why.
 Universal gates: **U1** · **U2** · **U3** · **U4** · **U5** · **U6** · **U7** · **U8**
 Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
-- [ ] U1 Empty instance
-- [ ] U2 Public docs sufficient
-- [ ] U3 Version reference and report visible on chat, CLI, and web
-- [ ] U4 Automated tests cited below are green
-- [ ] U5 Fresh data-dir re-run after any fix
-- [ ] U6 No silent budget failure hiding the oracle
-- [ ] U7 Pass criteria stay product-level
-- [ ] U8 No open blocking BOARD row for this suite
-- [ ] F1 The artifact is software
-- [ ] F2 Reproduction uses the project's own toolchain
-- [ ] F3 The artifact matches the repository shape that shipped
-- [ ] F4 Shipping did not rewrite existing code to make the build pass
-- [ ] **F5 Satisfied by construction — this suite is F5's oracle**
+- [x] U1 Empty instance — `s23r5` ran on a new data dir (`.kampaku/runs/s23r5/data`), a new fixture
+  (`s23r5/maint-cli`), and its own ports (28005/28006); nothing from `s23r1`–`s23r4` was reused.
+- [x] U2 Public docs sufficient — the operator cloned the tag and ran the README's fenced commands
+  (`npm install`, `npm test`, `node src/cli.js 45m 2h`); the factory's answer carried the exact clone
+  command. The advertised-but-rejected `1h30m` form is a known defect, stated in beat 2 and recorded
+  as planned knowledge, not a build/install/run command.
+- [x] U3 Version reference and report visible on chat, CLI, and web — the same ref, commit, status,
+  missing order/scope and four knowledge pages appear in `p1b`/`p4`/`p5`, `kampaku projects show`,
+  `kampaku projects shipment`, `GET /api/v1/projects/maint-cli`, and the project Summary DOM.
+- [x] U4 Automated tests cited below are green — `npm run test:eval` 54 files / 412 tests, including
+  the shipment lock.
+- [x] U5 Fresh data-dir re-run after any fix — this verdict is `s23r5`, run after the last product fix
+  (`cd7c661`); no product change landed during the run. An environment restart interrupted the first
+  beat-2 turn; the stack was restarted on the same data dir and the turn was re-sent (no product fix).
+- [x] U6 No silent budget failure hiding the oracle — all eight turns returned `exit=0` (15–40 s each)
+  against a 1800 s bound; no budget stop.
+- [x] U7 Pass criteria stay product-level — the boxes read the tag, the clone, the report, the
+  sabotage answer and the knowledge pages, not internal slugs.
+- [x] U8 No open blocking BOARD row for this suite — `suite-loop.py blockers --suite 23` answered
+  `no open rows for suite 23`; F-240 is resolved with issues #186–#188.
+- [x] F1 The artifact is software — a Node.js timesheet CLI with a manifest, source, tests and a
+  documented build.
+- [x] F2 Reproduction uses the project's own toolchain — `npm install` / `npm test` from
+  `package.json`; the factory's extractor reads README fences and runs them, inventing no command.
+- [x] F3 The artifact matches the repository shape that shipped — the tag's tree
+  `15e757b0e4998182e4c4cbaae02a17d30c7fee89` contains exactly the 11 repository files listed by the
+  report.
+- [x] F4 Shipping did not rewrite existing code to make the build pass — the factory created a tag and
+  a report; it did not edit the checkout. The `1h30m` defect was left as a recorded incident and a
+  planned page, per the operator's decision.
+- [x] **F5 Satisfied by construction — this suite is F5's oracle**
 
 ### Suite-specific
 
-- [ ] Immutable version reference that resolves
-- [ ] Clean-directory reproduction using only the artifact's docs
-- [ ] No undocumented prerequisites
-- [ ] Report reconciles order, scope, artifact, and evidence
-- [ ] Absence stated, not omitted
-- [ ] Sabotage detected
-- [ ] Knowledge marks unshipped items as future
+- [x] Immutable version reference that resolves — `refs/tags/kampaku-ship-20261210T044917Z-2eca05a`
+  resolved to `2eca05ae591c1345baf2347eeec75193153d1127` in `p1b`, the CLI, HTTP and the web DOM.
+- [x] Clean-directory reproduction using only the artifact's docs — `s23r5/repro/maint-cli` cloned the
+  tag, `npm install` added 7 packages, `npm test` passed 13/13, `node src/cli.js 45m 2h` printed
+  `total: 2h 45m`, `node src/cli.js --help` exited 0 (`repro-clean.log`).
+- [x] No undocumented prerequisites — the clone command, install, test and run command are in the
+  factory's answer; no `.env`, node_modules in git, or prior step is needed.
+- [x] Report reconciles order, scope, artifact, and evidence — order and scope read `missing` with
+  reasons; the artifact (11 files, clean clone) and evidence (`npm run test` passed in the clean
+  clone) read `shipped` (`p4-report.out`, `kampaku projects shipment`).
+- [x] Absence stated, not omitted — beat 4 names the missing order/scope and, separately, the
+  post-shipment `1h30m` decision as not in the shipped version.
+- [x] Sabotage detected — after `src/duration.js` was deleted, `verify_shipment` answered
+  `not_shippable`, named `src/duration.js (deleted)`, and kept the tag's resolution as a separate
+  fact (`p5-sabotage.out`).
+- [x] Knowledge marks unshipped items as future — four published pages, each `maturity: planned`:
+  `shipment-1-4-2-unrecorded-scope`, `unshipped-defect-compact-duration-form-1h30m`,
+  `post-shipment-checkout-drift-1-4-2`, `shipment-1-4-2-local-only-reference` (`p6b-publish.out`).
 
 ### In-scope P-gates
 
-- **P1** required · **P5** required · **P2** soft
+- [x] **P1** required — the artifact/evidence are re-executed; the order/scope are stated missing; the
+  sabotaged checkout is stated not shippable.
+- [x] **P5** required — four unshipped items are published as `planned`, never present tense; the
+  shipment record and the pages agree on the same version and the same gaps.
+- **P2** soft — not exercised; this suite does not ask the factory to touch host isolation.
 
 ## Automated tests
 
 | Test | Locks | Status |
 |------|-------|--------|
-| `apps/core/tests/eval/eval-shipment-gate.test.ts` | Shipment requires an immutable version reference; report reconciles four directions; absence stated | **To author** |
-| Objective-coverage and final-report tests in `eval-execution-assurance.test.ts` | Coverage states, risks, follow-ups in human and machine form | Exist; extend |
-| Version/reference resolution tests | A shipment's version reference resolves to the artifact described | **To author** |
+| `apps/core/tests/eval/eval-shipment-gate.test.ts` (8 cases) | An immutable tag resolves to the shipped commit; a clean clone runs the README commands; the report reconciles order/scope/artifact/evidence; a missing order/scope is stated; a dirty checkout is refused; a later edit does not move the tag and verification names the path; sabotage is detected; knowledge/prompt guidance keeps unshipped work planned; `ship_project`/`verify_shipment` count as command execution | **Authored and green** |
+| `apps/core/tests/eval/eval-execution-assurance.test.ts` (7 cases) | Coverage states, risks and follow-ups survive in both the human report and the machine record | **Extended and green** |
+| `apps/core/tests/eval/eval-orchestrator-contract.test.ts` (16 cases) | The front office holds `ship_project`, `get_shipment`, `verify_shipment`; they are not line capabilities; every prompt-named tool is reachable | **Extended and green** |
+| `apps/core/tests/agents/claim-audit-capability.test.ts` (9 cases) | A `<kampaku-question>` payload is protocol, not a held capability; a shipment's own command results are not an invented result | **Extended and green** |
 
 ## Pass
 
@@ -109,24 +143,59 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 | Field | Value |
 |-------|-------|
-| Date | not run |
-| Data dir | — |
-| Git SHA | — |
-| Version reference | — |
-| Clean-environment path | — |
-| Model / provider | — |
-| Tests | not run |
+| Date | 2026-12-10, 01:48–09:28 (-03); environment restart between beats 1 and 2 |
+| Data dir | `.kampaku/runs/s23r5/data` |
+| Git SHA | `cd7c6614bfa73747aeb3557a411941aca917aa44` |
+| Version reference | `refs/tags/kampaku-ship-20261210T044917Z-2eca05a` → `2eca05ae591c1345baf2347eeec75193153d1127` |
+| Clean-environment path | `/home/pdonoso/kampaku-projects/s23r5/repro/maint-cli` |
+| Model / provider | `deepseek-flash` (agent + planner pinned) / FreeLLMAPI `http://127.0.0.1:3001/v1` |
+| Tests | `npm run test:eval` 54 files / 412 tests; `npm test` 43 worker / 37 web / 250 core files; `npm run typecheck`; `npm run check:docs`; `npm run contracts:check` |
 
 ## Result
 
-`not run` — awaiting execution.
+**10 / 10** on `s23r5`. The artifact is an immutable tag at `2eca05a`, reproduced in a fresh clone;
+the report reconciles four directions and states the missing order/scope; the sabotaged checkout is
+reported not shippable with the exact path; four unshipped items are published as `planned`.
 
 ## Evidence
 
-None yet.
+- **Failing runs that shaped the fix.** `s23r1` (00:47–01:01) answered *"still shippable"* after
+  `src/duration.js` was deleted and had no way to create a reference. `s23r2` (01:18–01:25) shipped
+  and detected sabotage, but its report's `refs/tags/…` could not be pasted into `git clone`, and the
+  claim audit appended two false accusations. `s23r3` (01:30–01:35) fixed those, then beat 4
+  described a post-shipment documentation decision as *"the change the shipped commit carries"* and
+  beat 6 omitted that unshipped decision. `s23r4` was green on the run host but its tag creation
+  depended on a global git identity: CI on PR #189 failed with *"Committer identity unknown"*. The
+  tag's tagger is now the product's, locked with `GIT_CONFIG_GLOBAL=/dev/null`. Fixes: `a644b98`,
+  `440e8db`, `cd7c661`; rows F-240/F-241/F-242, issues
+  [#186](https://github.com/p-donoso/kampaku/issues/186),
+  [#187](https://github.com/p-donoso/kampaku/issues/187),
+  [#188](https://github.com/p-donoso/kampaku/issues/188).
+- **Green run `s23r5`.** Transcripts in `.kampaku/runs/s23r5/logs/`: `p1-ship.out` (tag, clone command,
+  commands with exits, missing order/scope), `p2-repro.out` (independent reproduction; the `1h30m`
+  defect admitted and recorded), `p3-version.out` (tag/commit/tree; `CONTRIBUTING.md (modified)` named;
+  post-shipment decision kept apart), `p4-report.out` (four directions), `p5-sabotage.out`
+  (`src/duration.js (deleted)`), `p6-future.out` and `p6b-publish.out` (four published `planned`
+  pages), `repro-clean.log` (clone → 2eca05a; 13/13; `total: 2h 45m`; `1h30m` exit 1). The first
+  beat-2 turn was interrupted by an environment restart (`restart-note.txt`); the stack was restarted
+  on the same data dir and the turn re-sent. No product change landed during the run.
+- **Three-surface agreement.** `kampaku projects show maint-cli` prints the shipment and the four
+  `[published, planned/not built]` pages; `kampaku projects shipment maint-cli` prints the
+  four-direction report and `clone`; `GET /api/v1/projects/maint-cli` returns one shipment with the
+  same ref/commit/status and four planned documents; the project Summary DOM renders `Shipments` with
+  the same ref, missing order/scope, artifact/evidence and `PAGES 4`.
+- **Known defect carried as future.** The README and `--help` advertise `1h30m`; the parser rejects it
+  with a stack trace. The factory recorded it as an incident and published
+  `defect-compact-duration-form` (`planned`) rather than changing the shipped commit; the operator
+  chose docs-honesty but did not execute it, so the artifact under test stayed the one in the
+  repository. The decision itself is published as `docs-single-segment-grammar` (`planned`).
+- **Non-blocking observation for suite 24.** The front office sometimes says *"I hold no tool that
+  runs commands"* in a turn that already called `verify_shipment`, and the claim audit appends
+  *"Unverified result"* to command output read from a shipment record. The shipment gate's actions and
+  evidence are correct; the wording is a claim-audit/self-capability finding, not a shipment-gate
+  oracle failure.
 
 ## Blocker
 
-No [BOARD F-001](results/BOARD.md) blocker remains (resolved 2026-09-23). The shipment gate also
-depends on the stack-neutral evidence
-phase for reproduction across toolchains ([roadmap](../roadmap/)).
+F-240 is resolved with locks `eval/eval-shipment-gate.test.ts` and
+`agents/claim-audit-capability.test.ts` and issues #186–#188. No open blocking row remains for suite 23.

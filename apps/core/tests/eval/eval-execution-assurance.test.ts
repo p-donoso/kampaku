@@ -6,6 +6,7 @@ import { nextBlockerStatus, canRequeueWorkItem } from "../../src/application/pm/
 import { canExecuteBlockerTriage } from "../../src/application/pm/blocker-triage.js";
 import { createVerificationRequest, createVerificationResult } from "../../src/application/pm/verification-adapters.js";
 import { isEvidenceKind } from "../../src/application/pm/evidence-registry.js";
+import { buildFinalReport } from "../../src/application/pm/final-report.js";
 
 describe("execution assurance eval contract", () => {
   it("rejects completion without verified, referenced evidence", () => {
@@ -42,5 +43,37 @@ describe("execution assurance eval contract", () => {
     expect(result.capability).toBe("browser");
     expect(isEvidenceKind("behavior")).toBe(true);
     expect(isEvidenceKind("software-only-slug")).toBe(false);
+  });
+
+  /**
+   * Suite 23's report is a final report with four directions. The states a reader needs — covered,
+   * missing, deferred — must survive in both the human Markdown and the machine record, or an
+   * operator cannot tell a shipped slice from a report that only lists successes.
+   */
+  it("carries coverage states, risks and follow-ups in human and machine form", () => {
+    const requirements = normalizeObjectiveRequirements(
+      "Ship the completed slice.\nRecord the deferred work.",
+    );
+    const coverage = auditObjectiveCoverage(requirements, [
+      { requirementId: requirements[1].id, passed: true, verified: true, reference: "npm test exit 0" },
+    ]);
+    expect(coverage.verdict).toBe("fail");
+    expect(coverage.requirements.map((row) => row.status)).toContain("missing");
+
+    const report = buildFinalReport({
+      objective: "Ship the completed slice.",
+      planSummary: "One completed slice.",
+      implementationSummary: "The artifact is tagged; a deferred capability remains.",
+      coverage,
+      risks: ["The working tree can diverge from the shipped tag."],
+      followUps: ["Record the deferred capability as planned in shared knowledge."],
+    });
+    expect(report.markdown).toContain("## Risks");
+    expect(report.markdown).toContain("working tree can diverge");
+    expect(report.markdown).toContain("## Follow-ups");
+    expect(report.markdown).toContain("deferred capability");
+    expect(report.markdown).toContain("| missing |");
+    expect(report.machine.coverage.requirements.map((row) => row.status)).toContain("missing");
+    expect(report.machine.followUps).toHaveLength(1);
   });
 });

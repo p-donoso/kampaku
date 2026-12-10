@@ -81,6 +81,16 @@ export function executeGetProject(ctx: KampakuToolContext, args: GetProjectArgs)
     dependsOn: string[];
     children: unknown[];
   }>;
+  /** The version references this project has shipped, newest first. */
+  shipments: Array<{
+    id: string;
+    versionRef: string;
+    commitSha: string;
+    label?: string;
+    status: string;
+    missing: string[];
+    deferred: string[];
+  }>;
 } {
   const overview = getProjectOverview(ctx.store, ctx.pmStore, args.project_slug_or_id);
   if (!overview) {
@@ -172,6 +182,15 @@ export function executeGetProject(ctx: KampakuToolContext, args: GetProjectArgs)
       successCriteria: m.successCriteria,
     })),
     workItems: mapWorkItems(overview.workItems),
+    shipments: overview.shipments.map((shipment) => ({
+      id: shipment.id,
+      versionRef: shipment.versionRef,
+      commitSha: shipment.commitSha,
+      label: shipment.label,
+      status: shipment.verification?.status ?? shipment.status,
+      missing: shipment.report.missing.map((entry) => entry.item),
+      deferred: shipment.report.deferred.map((entry) => entry.item),
+    })),
     repositoryApplication: (() => {
       const leaves = flattenWorkItems(overview.workItems).map((item) => ({
         id: item.id,

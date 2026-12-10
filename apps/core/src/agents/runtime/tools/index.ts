@@ -188,6 +188,17 @@ import { executeGetAgentCapacity, GET_AGENT_CAPACITY_TOOL, type GetAgentCapacity
 import { executeAcceptHandoff, executeRequestHandoff, executeResolveHandoff, ACCEPT_HANDOFF_TOOL, REQUEST_HANDOFF_TOOL, RESOLVE_HANDOFF_TOOL, type AcceptHandoffArgs, type RequestHandoffArgs, type ResolveHandoffArgs } from "./handoff.js";
 import { DELEGATE_TO_AGENT_TOOL, executeDelegateToAgent, type DelegateToAgentArgs } from "./delegate-to-agent.js";
 import { executePauseProject, executePlayProject, executeStepProject, PAUSE_PROJECT_TOOL, PLAY_PROJECT_TOOL, STEP_PROJECT_TOOL, type ProjectExecutionArgs } from "./project-execution.js";
+import {
+  executeGetShipment,
+  executeShipProject,
+  executeVerifyShipment,
+  GET_SHIPMENT_TOOL,
+  SHIP_PROJECT_TOOL,
+  VERIFY_SHIPMENT_TOOL,
+  type GetShipmentArgs,
+  type ShipProjectArgs,
+  type VerifyShipmentArgs,
+} from "./shipment.js";
 import { PostActionReviewStore } from "../../../persistence/post-action-store.js";
 import type { ScopeRequestStore } from "../../../persistence/scope-request-store.js";
 import {
@@ -268,6 +279,9 @@ export const KAMPAKU_TOOLS: OpenAI.Chat.Completions.ChatCompletionTool[] = [
   PLAY_PROJECT_TOOL,
   PAUSE_PROJECT_TOOL,
   STEP_PROJECT_TOOL,
+  SHIP_PROJECT_TOOL,
+  GET_SHIPMENT_TOOL,
+  VERIFY_SHIPMENT_TOOL,
   ASK_SUPERIOR_TOOL,
   REPORT_BLOCKER_TOOL,
   RESOLVE_BLOCKER_TOOL,
@@ -338,6 +352,11 @@ const TOOL_HANDLERS: Record<string, ToolHandler> = {
   play_project: (ctx, args) => executePlayProject(ctx, args as unknown as ProjectExecutionArgs),
   pause_project: (ctx, args) => executePauseProject(ctx, args as unknown as ProjectExecutionArgs),
   step_project: (ctx, args) => executeStepProject(ctx, args as unknown as ProjectExecutionArgs),
+  ship_project: (ctx, args, scope) =>
+    executeShipProject(ctx, args as unknown as ShipProjectArgs, scope),
+  get_shipment: (ctx, args) => executeGetShipment(ctx, args as unknown as GetShipmentArgs),
+  verify_shipment: (ctx, args, scope) =>
+    executeVerifyShipment(ctx, args as unknown as VerifyShipmentArgs, scope),
   triage_intent: (ctx, args, scope) => {
     const result = executeTriageIntent(args as unknown as TriageIntentArgs);
     // A refusal is a decision the factory made on the operator's behalf, so it is recorded rather than

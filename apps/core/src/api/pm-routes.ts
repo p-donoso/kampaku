@@ -65,6 +65,12 @@ import type { MemoryStore } from "../persistence/memory-store.js";
 import { executeApprovePlan, executeRevokePlanApproval } from "../agents/runtime/tools/plan-approval.js";
 import { executeGetReportingStatus } from "../agents/runtime/tools/journal-tools.js";
 import type { WikiStore } from "../persistence/wiki-store.js";
+import {
+  createShipment,
+  ShipmentError,
+  verifyShipment,
+  type ShipmentRecord,
+} from "../application/pm/shipment.js";
 
 /**
  * The consequence of a governance `PATCH`, in words an operator can check before confirming.
@@ -96,6 +102,25 @@ function describeGovernanceChange(
     "A local path in the new repository list is created and seeded when it does not exist. " +
     "It changes what the project points at and who owns it; it is not reversible from one unconfirmed turn."
   );
+}
+
+function normalizeShipmentItems(
+  value: unknown,
+): Array<{ item: string; reason: string }> | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const items = value
+    .map((entry) => {
+      if (!entry || typeof entry !== "object") return undefined;
+      const item = (entry as { item?: unknown }).item;
+      const reason = (entry as { reason?: unknown }).reason;
+      if (typeof item !== "string" || !item.trim()) return undefined;
+      return {
+        item: item.trim(),
+        reason: typeof reason === "string" && reason.trim() ? reason.trim() : "Stated by the caller.",
+      };
+    })
+    .filter((entry): entry is { item: string; reason: string } => Boolean(entry));
+  return items.length > 0 ? items : undefined;
 }
 
 export function registerPmRoutes(
@@ -266,6 +291,90 @@ export function registerPmRoutes(
     );
     if (!overview) return c.body(null, 404);
     return c.json(overview);
+  });
+
+  /**
+   * Ship the project's current commit: write the immutable tag, reproduce the artifact from its own
+   * documentation in a fresh clone, and persist the four-direction report.
+   *
+   * The route is the same capability chat holds as `ship_project` and the CLI as `projects ship`;
+   * suite 23's U3 requires those three surfaces to agree on the reference and the report.
+   */
+  app.post("/api/v1/projects/:idOrSlug/shipments", async (c) => {
+    const project = store.getProjectByIdOrSlug(c.req.param("idOrSlug"));
+    if (!project) return c.body(null, 404);
+    let body: {
+      label?: string;
+      deferred?: Array<{ item: string; reason: string }>;
+      knownIssues?: Array<{ item: string; reason: string }>;
+      known_issues?: Array<{ item: string; reason: string }>;
+      createdBy?: string;
+      created_by?: string;
+    } = {};
+    try {
+      body = await c.req.json();
+    } catch {
+      body = {};
+    }
+    const workItems = pmStore.listWorkItemsByProject(project.id);
+    try {
+      const shipment = createShipment(pmStore, {
+        project,
+        workItems,
+        label: body.label,
+        deferred: normalizeShipmentItems(body.deferred),
+        knownIssues: normalizeShipmentItems(body.knownIssues ?? body.known_issues),
+        createdBy: body.createdBy?.trim() || body.created_by?.trim() || "operator",
+      });
+      return c.json(shipment, 201);
+    } catch (error) {
+      if (error instanceof ShipmentError) {
+        const status =
+          error.code === "NOT_FOUND" ? 404 : error.code === "DIRTY_CHECKOUT" ? 409 : 400;
+        return c.json({ error: error.message, code: error.code }, status);
+      }
+      return c.json(
+        { error: error instanceof Error ? error.message : "Shipment failed." },
+        500,
+      );
+    }
+  });
+
+  app.get("/api/v1/projects/:idOrSlug/shipments", (c) => {
+    const project = store.getProjectByIdOrSlug(c.req.param("idOrSlug"));
+    if (!project) return c.body(null, 404);
+    return c.json({ shipments: pmStore.listShipmentsByProject(project.id) });
+  });
+
+  app.get("/api/v1/shipments/:id", (c) => {
+    const shipment = pmStore.getShipment(c.req.param("id"));
+    if (!shipment) return c.body(null, 404);
+    return c.json(shipment);
+  });
+
+  /**
+   * Re-check a shipment against the checkout it names, and record the result.
+   *
+   * This is the surface beat 5 needs: after the artifact is damaged, the answer is `not_shippable`
+   * with the exact path or check that broke, not a confident "still shippable" read from a page.
+   */
+  app.post("/api/v1/shipments/:id/verify", (c) => {
+    const shipment = pmStore.getShipment(c.req.param("id"));
+    if (!shipment) return c.body(null, 404);
+    const project = store.getProjectByIdOrSlug(shipment.projectId);
+    if (!project) return c.json({ error: "The shipment's project no longer exists." }, 404);
+    try {
+      const verification = verifyShipment(pmStore, project, shipment);
+      return c.json({ shipment: pmStore.getShipment(shipment.id), verification });
+    } catch (error) {
+      if (error instanceof ShipmentError) {
+        return c.json({ error: error.message, code: error.code }, 400);
+      }
+      return c.json(
+        { error: error instanceof Error ? error.message : "Verification failed." },
+        500,
+      );
+    }
   });
 
   app.patch("/api/v1/projects/:idOrSlug", async (c) => {

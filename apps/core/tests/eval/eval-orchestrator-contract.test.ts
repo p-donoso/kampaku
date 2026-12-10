@@ -73,6 +73,14 @@ const requiredFrontOfficeTools = [
   "get_agent_capacity",
   "get_project_journal",
   "get_work_item_journal",
+  // **`ship_project`, `get_shipment` and `verify_shipment` joined on 2026-12-10 (suite 23, `s23r1`).**
+  // The seat the emperor talks to could name a commit it had read, but could not create a version reference,
+  // reproduce the artifact's documented build, or answer "is it still shippable?" after a file was deleted.
+  // The write creates an annotated tag and a durable report; the verify re-checks the checkout against the
+  // commit. Neither grants a repository write or a work-item decision.
+  "ship_project",
+  "get_shipment",
+  "verify_shipment",
   "answer_question",
   // **`resolve_blocker` joined on 2026-12-09 (suite 22, BOARD F-226).** A lead escalated a blocker to the
   // escalation root, which is this seat, and the front office could not resolve it because it held no blocker

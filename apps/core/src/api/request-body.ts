@@ -97,6 +97,15 @@ export const REQUEST_BODY_FIELDS: Readonly<Record<string, BodyFields>> = {
   "POST /api/v1/projects/:idOrSlug/play": [],
   "POST /api/v1/projects/:idOrSlug/pause": [],
   "POST /api/v1/projects/:idOrSlug/step": [],
+  "POST /api/v1/projects/:idOrSlug/shipments": [
+    "label",
+    "deferred",
+    "knownIssues",
+    "known_issues",
+    "createdBy",
+    "created_by",
+  ],
+  "POST /api/v1/shipments/:id/verify": [],
   "POST /api/v1/projects/:projectId/work-items": [
     "title",
     "description",

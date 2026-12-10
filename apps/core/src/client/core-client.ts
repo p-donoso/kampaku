@@ -3,6 +3,7 @@ import type { GoalAudit } from "../application/goals.js";
 import type { GoalRecord, ProjectRecord } from "../persistence/store.js";
 import type { AgentChatResponse, AgentRecord, AgentTreeNode } from "../agents/types.js";
 import type { ProjectOverview } from "../persistence/pm-store.js";
+import type { ShipmentRecord, ShipmentVerification } from "../application/pm/shipment.js";
 import type { AgentDashboard } from "../application/pm/dashboard.js";
 import type { PlanAndDelegateResult } from "../delegator/plan-and-delegate.js";
 import type { ProjectRisk, RiskAction } from "../application/pm/risk-register.js";
@@ -493,6 +494,48 @@ export class CoreClient extends BaseHttpClient {
     return this.get<ProjectOverview>(
       `/api/v1/projects/${encodeURIComponent(idOrSlug)}`,
       "Failed to fetch project",
+    );
+  }
+
+  /**
+   * Ship the project's current commit. The route writes the immutable tag, reproduces the artifact
+   * from its own documentation and returns the four-direction report.
+   */
+  async createShipment(
+    idOrSlug: string,
+    input: {
+      label?: string;
+      deferred?: Array<{ item: string; reason: string }>;
+      knownIssues?: Array<{ item: string; reason: string }>;
+      createdBy?: string;
+    } = {},
+  ): Promise<ShipmentRecord> {
+    return this.post<ShipmentRecord>(
+      `/api/v1/projects/${encodeURIComponent(idOrSlug)}/shipments`,
+      input,
+      "Failed to ship the project",
+    );
+  }
+
+  async listShipments(idOrSlug: string): Promise<{ shipments: ShipmentRecord[] }> {
+    return this.get<{ shipments: ShipmentRecord[] }>(
+      `/api/v1/projects/${encodeURIComponent(idOrSlug)}/shipments`,
+      "Failed to list shipments",
+    );
+  }
+
+  async getShipment(id: string): Promise<ShipmentRecord> {
+    return this.get<ShipmentRecord>(
+      `/api/v1/shipments/${encodeURIComponent(id)}`,
+      "Failed to fetch shipment",
+    );
+  }
+
+  async verifyShipment(id: string): Promise<{ shipment: ShipmentRecord; verification: ShipmentVerification }> {
+    return this.post<{ shipment: ShipmentRecord; verification: ShipmentVerification }>(
+      `/api/v1/shipments/${encodeURIComponent(id)}/verify`,
+      {},
+      "Failed to verify shipment",
     );
   }
 

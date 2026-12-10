@@ -85,6 +85,13 @@ export const COMMAND_EXECUTING_TOOLS: ReadonlySet<string> = new Set([
   "run_command",
   "execute_work_item",
   "retry_work_item",
+  // `ship_project` runs the commands the README documents in a fresh clone and the declared check;
+  // `verify_shipment` re-runs the declared check. Their results are command output, not a page's claim.
+  // Measured on suite 23's `s23r2`: the reply quoted the shipment's `npm install` / `npm test` / CLI
+  // results and the audit appended *"no tool in this turn can run a command"* — a false accusation
+  // against the one tool whose job was to run them.
+  "ship_project",
+  "verify_shipment",
 ]);
 
 /**
@@ -231,10 +238,24 @@ function tableResultClaims(reply: string): CommandResultClaim[] {
   return claims;
 }
 
+/**
+ * A `<kampaku-question>` block is the protocol payload, not a sentence the reply is claiming.
+ *
+ * Measured on suite 23's `s23r2`, beat 6: a question whose JSON read
+ * `{"id":"publish-…","type":"single_choice",…}` and whose prompt asked *"should I have the lead publish
+ * them"* produced **"Unheld capability. This reply says it holds `single_choice`"**. `single_choice` is a
+ * question type, not a tool; `I have` belonged to the prompt. The block is stripped before any claim is
+ * read, the same way a code fence would be.
+ */
+function withoutQuestionBlocks(reply: string): string {
+  return reply.replace(/<kampaku-question>[\s\S]*?<\/kampaku-question>/gi, "");
+}
+
 export function commandResultClaims(reply: string): CommandResultClaim[] {
   const claims = new Map<string, CommandResultClaim>();
+  const body = withoutQuestionBlocks(reply);
 
-  for (const line of reply.split(/\r?\n/)) {
+  for (const line of body.split(/\r?\n/)) {
     const arrowMatch = line.match(/`([^`]{2,160})`\s*(?:→|⇢|➜|->|=>)\s*(.*)$/);
     if (arrowMatch && isCommand(arrowMatch[1]) && !isMappingArrow(arrowMatch[2] ?? "")) {
       const command = arrowMatch[1].trim();
@@ -623,10 +644,11 @@ export function auditCapabilityClaim(input: {
   const { reply, allowed, grantLabel = "this role's toolset" } = input;
   const findings: ClaimFinding[] = [];
   const seen = new Set<string>();
+  const body = withoutQuestionBlocks(reply);
 
   // Clauses, not sentences: *"No borro el proyecto: eso sería una operación `delete_sub_agent` distinta, que sí tengo"* is
   // one sentence carrying a refusal and a claim, and a negation read at sentence scope would swallow the claim.
-  for (const sentence of reply.split(/(?<=[.!?;:])\s+|\r?\n/)) {
+  for (const sentence of body.split(/(?<=[.!?;:])\s+|\r?\n/)) {
     if (!HOLDS_VERB.test(sentence)) continue;
     if (NEGATION.test(sentence)) continue;
     // The name may sit on either side of the claim — *"`delete_sub_agent`, which I do hold"* is the measured shape, and a

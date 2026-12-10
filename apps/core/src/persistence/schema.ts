@@ -108,6 +108,32 @@ export const agents = sqliteTable("agents", {
   createdAt: text("created_at").notNull(),
 });
 
+/**
+ * A shipment: the immutable version reference, the artifact it names, and the report that
+ * reconciles the order, the approved scope, the artifact and the evidence.
+ *
+ * Kept as its own table rather than a wiki page because the version reference and its verification
+ * are structured facts every surface reads (chat, CLI, REST, UI), not prose that a reader has to
+ * interpret. The report is JSON so a check can assert the four directions without parsing a page.
+ * Suite 23 measured its absence on `s23r1`: the front office could name a commit it read, could not
+ * create a reference, and answered *"still shippable"* after the build file had been deleted.
+ */
+export const shipments = sqliteTable("shipments", {
+  id: text("id").primaryKey(),
+  projectId: text("project_id").notNull(),
+  versionRef: text("version_ref").notNull(),
+  commitSha: text("commit_sha").notNull(),
+  treeSha: text("tree_sha").notNull(),
+  label: text("label"),
+  repositoryUrl: text("repository_url").notNull(),
+  status: text("status").notNull(),
+  reportJson: text("report_json").notNull(),
+  verificationJson: text("verification_json"),
+  verifiedAt: text("verified_at"),
+  createdBy: text("created_by").notNull(),
+  createdAt: text("created_at").notNull(),
+});
+
 export const projectDocuments = sqliteTable("project_documents", {
   id: text("id").primaryKey(),
   projectId: text("project_id").notNull(),

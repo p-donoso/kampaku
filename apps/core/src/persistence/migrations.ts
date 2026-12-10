@@ -104,6 +104,28 @@ CREATE TABLE IF NOT EXISTS roadmap_milestones (
   status TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS shipments (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL,
+  version_ref TEXT NOT NULL,
+  commit_sha TEXT NOT NULL,
+  tree_sha TEXT NOT NULL,
+  label TEXT,
+  repository_url TEXT NOT NULL,
+  status TEXT NOT NULL,
+  report_json TEXT NOT NULL,
+  verification_json TEXT,
+  verified_at TEXT,
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_shipments_project
+ON shipments(project_id, created_at DESC);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_shipments_version_ref
+ON shipments(project_id, version_ref);
+
 CREATE TABLE IF NOT EXISTS work_items (
   id TEXT PRIMARY KEY,
   project_id TEXT NOT NULL,
