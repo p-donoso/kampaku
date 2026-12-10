@@ -79,6 +79,16 @@ describe("inferRequiresDeliverables", () => {
     expect(inferReadOnlyJob(reproduction)).toBe(true);
   });
 
+  it("reads numeric plan labels and their write verbs as writing leaves", () => {
+    // Suite 22 `s22r6`: *"1.1 Rewrite totalLine …"*, *"1.2 Extend test/report.test.js …"* and
+    // *"1.3 Document …"* were each read as observation because the first token was a numeric label.
+    expect(inferReadOnlyJob("1.1 Rewrite totalLine in src/report.js to emit non-zero units", [])).toBe(false);
+    expect(inferReadOnlyJob("1.2 Extend test/report.test.js with the boundary matrix", [])).toBe(false);
+    expect(inferReadOnlyJob("1.3 Document the duration contract in README.md", [])).toBe(false);
+    // The control: a labeled observation still writes nothing.
+    expect(inferReadOnlyJob("1.4 Review the registry metadata and report the versions", [])).toBe(true);
+  });
+
   it("reads a plan label in front of the verb as a writing leaf", () => {
     // Suite 22 `s22r3`: *"L5 — Apply or revert the dotenv upgrade"* was dispatched read-only although its
     // description ordered install_dependencies; the first token was the plan's label, not the verb.

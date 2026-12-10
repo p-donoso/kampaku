@@ -403,17 +403,18 @@ const PATH_TOKEN_PATTERN =
  * tests" is still the F-175 shape and is refused at plan time rather than made writable here.
  */
 const LEADING_WRITE_VERB =
-  /^(?:add|implement|fix|upgrade|update|edit|modify|create|write|extend|replace|remove|delete|rename|refactor|migrate|bump|introduce|pin|apply|install)\b/i;
+  /^(?:add|implement|fix|upgrade|update|edit|modify|create|write|rewrite|extend|replace|remove|delete|rename|refactor|migrate|bump|introduce|pin|apply|install|document)\b/i;
 
 /**
- * A plan's own leaf label in front of the action — `L5 —`, `Phase B —`, `Task 2:`, `Step 3 -`.
+ * A plan's own leaf label in front of the action — `L5 —`, `Phase B —`, `Task 2:`, `Step 3 -`, `1.1 `.
  *
- * Measured 2026-12-09 on suite 22's `s22r3`: the leaf *"L5 — Apply or revert the dotenv upgrade"* was
- * dispatched read-only although its description ordered `install_dependencies`, because the first word was the
- * plan's label and not the verb. The label is bookkeeping; the verb after it is the intent.
+ * Measured 2026-12-09 on suite 22's `s22r3` and `s22r6`: the leaves *"L5 — Apply or revert the dotenv
+ * upgrade"* and *"1.1 Rewrite totalLine …"* were dispatched read-only although their descriptions ordered a
+ * write, because the first token was the plan's label and not the verb. A label is bookkeeping; the verb after
+ * it is the intent.
  */
 const LEAF_LABEL_PREFIX =
-  /^\s*(?:[A-Za-z]{1,12}\s*\d+|[A-Za-z]{1,12}\s+[A-Z])\s*[—–:-]\s*/;
+  /^\s*(?:\d+(?:\.\d+)*|[A-Za-z]{1,12}\s*\d+|[A-Za-z]{1,12}\s+[A-Z])\s*[—–:-]?\s*/;
 
 function titledAsAnAction(
   objective: string,
