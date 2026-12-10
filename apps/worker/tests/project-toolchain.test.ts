@@ -66,6 +66,24 @@ describe("project toolchain discovery", () => {
     }
   });
 
+  it("a Rust crate with an integration-tests directory keeps cargo test, not pytest", async () => {
+    const root = checkout();
+    try {
+      writeFileSync(join(root, "Cargo.toml"), '[package]\nname = "engine"\n');
+      mkdirSync(join(root, "tests"), { recursive: true });
+      writeFileSync(join(root, "tests", "add.rs"), "#[test]\nfn adds() { assert_eq!(2 + 2, 4); }\n");
+
+      const toolchain = await discoverProjectToolchain(root);
+
+      // A `tests/` directory is where a crate keeps integration tests; it is not a Python declaration.
+      // Measured on suite 24's `s24r1`: `polyglot/engine` reported `python -m pytest -q` for a Cargo crate.
+      expect(findToolchainCommand(toolchain, "test")).toMatchObject({ command: "cargo", args: ["test"] });
+      expect(toolchain.profiles.map((profile) => profile.id)).not.toContain("python");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("resolves a polyglot repository's root toolchain and reports its nested packages", async () => {
     const root = checkout();
     try {

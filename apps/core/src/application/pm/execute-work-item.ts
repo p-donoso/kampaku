@@ -8,7 +8,7 @@ import { baselineBefore, type BaselineObservation } from "./baseline-checks.js";
 import type { AgentStore } from "../../persistence/agent-store.js";
 import type { PmStore, ProjectDocumentRecord, WorkItemRecord } from "../../persistence/pm-store.js";
 import type { SkillStore } from "../../persistence/skill-store.js";
-import type { Store, JobResultRecord } from "../../persistence/store.js";
+import type { Store, JobRecord, JobResultRecord } from "../../persistence/store.js";
 import type { MemoryStore } from "../../persistence/memory-store.js";
 import type { JournalStore } from "../../persistence/journal-store.js";
 import type { BlockageStore } from "../../persistence/blockage-store.js";
@@ -615,13 +615,61 @@ export async function retryWorkItem(
     throw new ExecuteWorkItemError("Only blocked tasks can be retried.", "VALIDATION");
   }
 
+  /**
+   * **A retry is a new attempt, not a second execution of the one in flight.**
+   *
+   * Measured on suite 24's `s24r1`: a blocked item with a pending blocker could be retried, the retry queued a
+   * second job while the first was still leased, and the queue then held two attempts for one item. A requeue is
+   * only safe once the item has no active job; the refusal names the job and the status so the operator can wait
+   * for it or cancel it.
+   */
+  const active = activeJobForWorkItem(ctx.store, workItem.id);
+  if (active) {
+    throw new ExecuteWorkItemError(
+      `Work item ${workItem.id} still has active job ${active.id} (${active.status}); ` +
+        "wait for it to settle or cancel it before retrying.",
+      "CONFLICT",
+    );
+  }
+
   ctx.pmStore.updateWorkItem(workItemId, {
     status: "todo",
     goalId: undefined,
     jobId: undefined,
   });
 
-  return executeWorkItem(ctx, workItemId);
+  try {
+    return await executeWorkItem(ctx, workItemId);
+  } catch (error) {
+    /**
+     * **A refused retry is not a status change.** The reset above is what lets the dispatcher see a runnable item,
+     * but when the dispatcher refuses (a pending blocker, a closed project gate, an earlier task) the item was
+     * left `todo` with no job — and `retry` only accepts `blocked`, so the operator could not try again. Measured
+     * on suite 24's `s24r1`: a blocked leaf with a pending blocker was retried, the gate refused it, and the leaf
+     * read `todo` with a blocker still pending.
+     */
+    ctx.pmStore.updateWorkItem(workItemId, {
+      status: "blocked",
+      goalId: workItem.goalId,
+      jobId: workItem.jobId,
+    });
+    throw error;
+  }
+}
+
+/**
+ * The job a work item is still running, read from the job's own dispatch context.
+ *
+ * `JobRecord` has no work-item column; the linkage is written at dispatch (`input.context.workItemId`, with
+ * `input.project.workItemId` as the second spelling older rows use). Reading both is why a job queued before a
+ * rename still counts as active for its item.
+ */
+export function activeJobForWorkItem(store: Store, workItemId: string): JobRecord | undefined {
+  return store.listActiveJobs().find((job) => {
+    const context = job.input?.context as { workItemId?: unknown } | undefined;
+    const project = job.input?.project as { workItemId?: unknown } | undefined;
+    return context?.workItemId === workItemId || project?.workItemId === workItemId;
+  });
 }
 
 /**

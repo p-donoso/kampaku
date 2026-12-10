@@ -431,6 +431,14 @@ export class CoreClient extends BaseHttpClient {
     return this.post<Record<string, unknown>>("/api/v1/plans/approve", input, "Failed to approve plan");
   }
 
+  async validatePlan(input: {
+    objective?: string;
+    requirements?: Array<{ id: string; description: string; critical?: boolean }>;
+    plan: unknown;
+  }): Promise<Record<string, unknown>> {
+    return this.post<Record<string, unknown>>("/api/v1/plans/validate", input, "Failed to validate plan");
+  }
+
   async revokePlanApproval(input: {
     agent_slug: string;
     project_slug: string;

@@ -252,6 +252,14 @@ describe("project execution gate", () => {
       createdAt: now,
       updatedAt: now,
     });
+    store.submitJobResult({
+      jobId: oldJobId,
+      leaseId: "old-lease",
+      status: "failed",
+      output: { summary: "The first attempt failed." },
+      error: { code: "WORKER_NO_DELIVERABLES", message: "Nothing landed." },
+      finishedAt: now,
+    });
 
     const result = await retryWorkItem(
       { store, pmStore, agentStore, skillStore, config },
@@ -261,6 +269,9 @@ describe("project execution gate", () => {
     expect(result.workItemId).toBe(taskId);
     expect(result.goalId).not.toBe(oldGoalId);
     expect(result.jobId).not.toBe(oldJobId);
+    // A retry appends an attempt; the failed one stays readable.
+    expect(store.getJobResult(oldJobId)?.status).toBe("failed");
+    expect(store.getJob(result.jobId)?.id).toBe(result.jobId);
     expect(pmStore.getWorkItem(taskId)?.status).toBe("in_progress");
   });
 
@@ -288,5 +299,92 @@ describe("project execution gate", () => {
     await expect(
       retryWorkItem({ store, pmStore, agentStore, skillStore, config }, taskId),
     ).rejects.toThrow("Only blocked tasks can be retried.");
+  });
+
+  it("retryWorkItem refuses a requeue while another attempt is in flight", async () => {
+    const { store, pmStore, agentStore, skillStore, config } = createStores();
+    const project = createProject(store, { slug: "retry-active", name: "Retry Active", status: "planning" });
+    const kampaku = agentStore.getKampakuAgent();
+    const now = new Date().toISOString();
+    const taskId = uuidv4();
+    const activeJobId = uuidv4();
+
+    pmStore.createWorkItem({
+      id: taskId,
+      projectId: project.id,
+      title: "Blocked leaf with an attempt in flight",
+      status: "blocked",
+      priority: 0,
+      sortOrder: 0,
+      assigneeAgentId: kampaku.id,
+      acceptanceCriteria: [],
+      dependsOn: [],
+      createdAt: now,
+      updatedAt: now,
+    });
+    store.createJob({
+      id: activeJobId,
+      taskId: uuidv4(),
+      status: "running",
+      capabilities: ["code.agent"],
+      input: { context: { workItemId: taskId } },
+    });
+
+    await expect(
+      retryWorkItem({ store, pmStore, agentStore, skillStore, config }, taskId),
+    ).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: expect.stringContaining(activeJobId),
+    });
+    expect(pmStore.getWorkItem(taskId)?.status).toBe("blocked");
+  });
+
+  it("a retry the execution gate refuses leaves the leaf blocked, not todo", async () => {
+    const { store, pmStore, agentStore, skillStore, blockageStore, questionStore, config } = createStores();
+    const project = createProject(store, { slug: "retry-gated", name: "Retry Gated", status: "planning" });
+    const lead = agentStore.createSubAgent({
+      slug: "retry-gated-lead",
+      name: "Lead",
+      parentId: agentStore.getKampakuAgent().id,
+      responsibilities: "Lead",
+      systemPrompt: "Lead",
+    });
+    const dev = agentStore.createSubAgent({
+      slug: "retry-gated-dev",
+      name: "Dev",
+      parentId: lead.id,
+      responsibilities: "Dev",
+      systemPrompt: "Dev",
+    });
+    const now = new Date().toISOString();
+    const taskId = uuidv4();
+    pmStore.createWorkItem({
+      id: taskId,
+      projectId: project.id,
+      title: "Blocked leaf with a pending blocker",
+      status: "blocked",
+      priority: 0,
+      sortOrder: 0,
+      assigneeAgentId: dev.id,
+      acceptanceCriteria: [],
+      dependsOn: [],
+      createdAt: now,
+      updatedAt: now,
+    });
+    blockageStore.report({
+      reportedByAgentId: dev.id,
+      description: "The runner is red and the retry is not safe yet.",
+      projectId: project.id,
+      workItemId: taskId,
+    });
+
+    await expect(
+      retryWorkItem(
+        { store, pmStore, agentStore, skillStore, questionStore, blockageStore, config },
+        taskId,
+      ),
+    ).rejects.toThrow();
+    // The refused retry is not a status change: it can be retried once the blocker clears.
+    expect(pmStore.getWorkItem(taskId)?.status).toBe("blocked");
   });
 });

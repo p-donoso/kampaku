@@ -181,21 +181,32 @@ function evaluateStructuredEvidence(
     declared,
   );
 
-  for (let index = 0; index < notObjects; index += 1) failed.push("invalid evidence record");
+  for (let index = 0; index < notObjects; index += 1) failed.push("invalid evidence record: the entry is not an object");
 
-  keyed.forEach((record) => {
+  keyed.forEach((record, index) => {
+    const label = typeof record.subject === "string" && record.subject.trim()
+      ? `"${record.subject}"`
+      : `entry ${index + 1}`;
     const linked = Boolean(record.criterionId?.trim()) || (record.criterionIds ?? []).some((id) => id?.trim());
-    if (
-      !(
-        typeof record.subjectType === "string" &&
-        typeof record.subject === "string" &&
-        typeof record.observedAt === "string" &&
-        typeof record.passed === "boolean"
-      ) ||
-      !linked
-    ) {
-      failed.push("invalid evidence record");
+    const shaped =
+      typeof record.subjectType === "string" &&
+      typeof record.subject === "string" &&
+      typeof record.observedAt === "string" &&
+      typeof record.passed === "boolean";
+    if (!shaped) {
+      // A record whose shape cannot be read cannot be keyed; name the field family rather than a bare
+      // sentence, so the producer knows what to repair.
+      failed.push(
+        `invalid evidence record: ${label} needs subjectType, subject, observedAt and a boolean passed`,
+      );
+    } else if (!linked) {
+      // The suite-24 cut: a record with no criterion reference is refused *by that fact*, not as a generic
+      // invalid record. Measured on `s24r1`: a well-formed `artifact/notes/unrelated.md` record answered
+      // `Structured evidence failed: invalid evidence record.` and named neither the record nor the missing
+      // reference.
+      failed.push(`invalid evidence record: ${label} references no acceptance criterion`);
     } else if (
+      typeof record.subject === "string" &&
       !record.passed &&
       evidenceOnly !== true &&
       !container &&

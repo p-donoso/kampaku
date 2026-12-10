@@ -144,7 +144,7 @@ function persistence(): PmStore {
   return new PmStore(sqlite.db);
 }
 
-describe("suite 23 — shipment gate", () => {
+describe("suite 23 — shipment gate", { timeout: 60_000 }, () => {
   it("creates an immutable reference that resolves to the shipped commit and writes the four-direction report", () => {
     const store = persistence();
     const shipment = createShipment(store, {

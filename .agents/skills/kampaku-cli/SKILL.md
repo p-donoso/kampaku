@@ -42,6 +42,20 @@ The operator surfaces for a stuck work item are the CLI's own; read the rule bef
 id and `kampaku jobs show <uuid>` prints the record, while `get_job_ledger` for a project may truncate before the
 job you need. Keep the full UUID in the run log.
 
+## Validate a plan before approval
+
+A plan's vertical slices say what it covers; `scope_decisions` says what it leaves out and why. Validate
+both against the objective's requirement records before approving:
+
+```bash
+./scripts/kampaku plans validate --plan plan.json --requirements requirements.json
+./scripts/kampaku plans validate --plan plan.json --objective "…"
+```
+
+The command prints the coverage or the refusal's issues (`uncovered_requirement`,
+`scope_decision_without_reason`) with the requirement id. The same reading is
+`POST /api/v1/plans/validate`.
+
 ## Ship and verify a version
 
 A shipment is an immutable version reference plus the evidence that a stranger can consume it. The

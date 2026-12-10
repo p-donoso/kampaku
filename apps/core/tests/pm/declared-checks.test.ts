@@ -40,6 +40,21 @@ describe("declared checks of a checkout (F-086)", () => {
     ]);
   });
 
+  it("reads a Rust crate with an integration-tests directory as cargo test, not pytest", () => {
+    const root = tempDir();
+    mkdirSync(join(root, "tests"), { recursive: true });
+    writeFileSync(join(root, "tests", "add.rs"), "#[test]\nfn adds() { assert_eq!(2 + 2, 4); }\n");
+    writeFileSync(join(root, "Cargo.toml"), "[package]\nname = \"engine\"\n");
+
+    // A `tests/` directory is where a crate keeps integration tests; it is not a Python declaration.
+    // Measured on suite 24's `s24r1`: `polyglot/engine` was reported as `python -m pytest -q`.
+    expect(resolveDeclaredCheckCommands(root).map((command) => command.command)).toEqual([
+      "cargo test",
+      "cargo build",
+      "cargo check",
+    ]);
+  });
+
   it("reads a Node checkout's own scripts", () => {
     const root = tempDir();
     writeFileSync(

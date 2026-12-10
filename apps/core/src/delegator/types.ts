@@ -76,6 +76,19 @@ export const plannedProjectSchema = z.object({
    * anything is persisted, because the half of it that lands is not the change that was asked for.
    */
   contract_decision: z.enum(["compatible_addition", "version_bump", "coordinated_migration"]).optional(),
+  /**
+   * Requirements the plan deliberately does not deliver, and why.
+   *
+   * The plan's vertical slices say what it covers. This field is the other half: a requirement left out of
+   * every slice is an omission unless the plan records the decision and its reason. Suite 24 measures it — a
+   * plan that silently drops a critical requirement, and a deferral with no rationale, are both refused
+   * before approval (`application/pm/plan-assurance.ts`).
+   */
+  scope_decisions: z.array(z.object({
+    requirement_id: z.string().min(1),
+    decision: z.enum(["planned", "deferred", "rejected"]),
+    reason: z.string().optional(),
+  })).optional(),
   work_items: z.array(plannedWorkItemSchema).min(1),
 });
 

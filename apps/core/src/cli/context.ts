@@ -100,6 +100,7 @@ export function createStoreContext(configOverride?: AppConfig) {
   questionStore.setJournalStore(journalStore);
   blockageStore.setQuestionStore(questionStore);
   blockageStore.setJournalStore(journalStore);
+  blockageStore.setJobStore(store);
   const memoryStore = new MemoryStore(db);
   const postActionStore = new PostActionReviewStore(db, pmStore);
   // A refusal is a decision made on the operator's behalf, so it gets a durable store like a

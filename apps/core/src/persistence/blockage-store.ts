@@ -15,6 +15,8 @@ import {
 import type { PmStore, WorkItemRecord, WorkItemStatus } from "./pm-store.js";
 import type { QuestionStore } from "./question-store.js";
 import type { JournalStore } from "./journal-store.js";
+import type { Store } from "./store.js";
+import { activeJobForWorkItem } from "../application/pm/execute-work-item.js";
 import {
   completeBlockerTriageWorkItem,
   ensureBlockerTriageWorkItem,
@@ -55,6 +57,13 @@ export class BlockageStoreError extends Error {}
 export class BlockageStore extends BaseStore implements EscalationSource {
   private questionStore?: QuestionStore;
   private journalStore?: JournalStore;
+  /**
+   * The job ledger, so a resolve can tell a finished attempt from one still running.
+   *
+   * Optional because a store built without a server (an old test) has no job ledger to consult; the route
+   * wiring in `cli/context.ts` sets it, and the rule below only fires when it is present.
+   */
+  private jobStore?: Store;
 
   constructor(
     db: Db,
@@ -70,6 +79,11 @@ export class BlockageStore extends BaseStore implements EscalationSource {
 
   setQuestionStore(questionStore: QuestionStore): void {
     this.questionStore = questionStore;
+  }
+
+  /** The job ledger the resolve rule reads; see `jobStore`. */
+  setJobStore(store: Store): void {
+    this.jobStore = store;
   }
 
   listPending(): AgentBlockageRecord[] {
@@ -196,6 +210,12 @@ export class BlockageStore extends BaseStore implements EscalationSource {
       .run();
     const updated = { ...blocker, recipientAgentId: nextId, escalationPath: path, resolutionKind: "escalated" as const };
     reassignBlockerTriageWorkItem(this.pmStore, blocker.id, nextId);
+    // **A blocker escalated to the emperor is not a task for a seat that cannot act.** Reassigning first and
+    // then ensuring the triage shape lets the same rule that refuses to create a `kampaku` triage cancel the
+    // one that existed: the blocker stays pending (the emperor's to answer) and no unexecutable item holds the
+    // plan's head. Measured on suite 24's `s24r1`, where the escalation left a triage item assigned to
+    // `kampaku` and `play` refused it forever.
+    ensureBlockerTriageWorkItem(this.pmStore, this.agentStore, this, updated);
     recordBlockerEscalatedJournal(this.journalStore, this.pmStore, blocker, updated);
     return updated;
   }
@@ -210,6 +230,23 @@ export class BlockageStore extends BaseStore implements EscalationSource {
     if (!resolution.trim()) throw new BlockageStoreError("Resolution is required.");
     if (blocker.recipientAgentId !== resolvedByAgentId) {
       throw new BlockageStoreError("Only the current recipient can resolve this blocker.");
+    }
+    /**
+     * **Resolving a blocker requeues its item, and a requeue is only safe when nothing is in flight.**
+     *
+     * A blocked item could be retried while its blocker was still pending, the retry queued a second job, and
+     * resolving the blocker then resumed the item under the job already running: one item, two attempts, both
+     * writing. Measured on suite 24's `s24r1`. The refusal names the job and the status; the operator can wait
+     * for it to settle or cancel it.
+     */
+    const active = blocker.workItemId && this.jobStore
+      ? activeJobForWorkItem(this.jobStore, blocker.workItemId)
+      : undefined;
+    if (active) {
+      throw new BlockageStoreError(
+        `Cannot resolve this blocker: work item ${blocker.workItemId} still has active job ${active.id} ` +
+          `(${active.status}); wait for it to settle or cancel it before requeueing the item.`,
+      );
     }
     const resolvedKind = resolutionKind ??
       (blocker.escalationPath.length === 1 && blocker.reportedByAgentId === resolvedByAgentId

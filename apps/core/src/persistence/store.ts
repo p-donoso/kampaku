@@ -128,11 +128,25 @@ export interface JobResultRecord {
 }
 
 export interface EvidenceRecord {
+  /**
+   * The legacy spelling of `subjectType`.
+   *
+   * The worker has produced `subjectType` since BOARD F-077; `GET /jobs/:jobId/evidence` filtered only on
+   * `kind`, so every current record was dropped and the public evidence read answered `[]` for jobs that
+   * carried evidence. Measured on suite 24's `s24r1`: a succeeded job with one `behavior/test` record read
+   * back empty. The read accepts both spellings and reports `kind` as the compatibility view.
+   */
   kind: string;
+  subjectType?: string;
+  format?: string;
+  verificationMethod?: string;
   subject: string;
   passed: boolean;
+  verified?: boolean;
+  reference?: string;
   observedAt: string;
   criterionId?: string;
+  criterionIds?: string[];
   sourceTool?: string;
   jobId: string;
 }
@@ -1028,8 +1042,31 @@ export class Store extends BaseStore {
           const payload = JSON.parse(row.payloadJson) as { evidence?: unknown };
           if (!Array.isArray(payload.evidence)) return [];
           return payload.evidence.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
-            .filter((item) => typeof item.kind === "string" && typeof item.subject === "string" && typeof item.passed === "boolean" && typeof item.observedAt === "string")
-            .map((item) => ({ jobId, kind: item.kind as string, subject: item.subject as string, passed: item.passed as boolean, observedAt: item.observedAt as string, criterionId: typeof item.criterionId === "string" ? item.criterionId : undefined, sourceTool: typeof item.sourceTool === "string" ? item.sourceTool : undefined }));
+            .filter((item) => (typeof item.kind === "string" || typeof item.subjectType === "string")
+              && typeof item.subject === "string"
+              && typeof item.passed === "boolean"
+              && typeof item.observedAt === "string")
+            .map((item) => {
+              const subjectType = typeof item.subjectType === "string" ? item.subjectType : undefined;
+              const criterionIds = Array.isArray(item.criterionIds)
+                ? item.criterionIds.filter((id): id is string => typeof id === "string")
+                : undefined;
+              return {
+                jobId,
+                kind: typeof item.kind === "string" ? item.kind : (subjectType ?? "observation"),
+                ...(subjectType ? { subjectType } : {}),
+                ...(typeof item.format === "string" ? { format: item.format } : {}),
+                ...(typeof item.verificationMethod === "string" ? { verificationMethod: item.verificationMethod } : {}),
+                subject: item.subject as string,
+                passed: item.passed as boolean,
+                ...(typeof item.verified === "boolean" ? { verified: item.verified } : {}),
+                ...(typeof item.reference === "string" ? { reference: item.reference } : {}),
+                observedAt: item.observedAt as string,
+                ...(typeof item.criterionId === "string" ? { criterionId: item.criterionId } : {}),
+                ...(criterionIds && criterionIds.length > 0 ? { criterionIds } : {}),
+                ...(typeof item.sourceTool === "string" ? { sourceTool: item.sourceTool } : {}),
+              };
+            });
         } catch { return []; }
       });
   }
