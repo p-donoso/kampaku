@@ -22,6 +22,26 @@ missing dependencies or build output, follow the root [README](../../../README.m
 [`apps/core/README.md`](../../../apps/core/README.md), and [`scripts/README.md`](../../../scripts/README.md).
 The CLI command table in the Core README is a useful map; the live CLI help is authoritative when they differ.
 
+## Resolve blocked work and read job records
+
+The operator surfaces for a stuck work item are the CLI's own; read the rule before choosing a verb:
+
+```bash
+./scripts/kampaku projects blocked <slug>        # the rule and the command that clears it
+./scripts/kampaku projects closure <item> --criterion ac-N --accept --by <who> --notes "<what was checked>"
+./scripts/kampaku projects closure <item> --peer --accept --by <who> --notes "<why it passes>"
+./scripts/kampaku blockers list
+./scripts/kampaku blockers resolve <blocker> --by <recipient> --resolution "<what was decided>"
+./scripts/kampaku projects release <item> --by <who> --notes "<a ruleless block>"
+./scripts/kampaku projects verify <item>         # re-runs the item's named checks
+./scripts/kampaku projects play|step|pause <slug>
+```
+
+`blockers resolve` is the current recipient's act; a blocker escalated to `kampaku` is resolved with
+`--by kampaku`. A read-only job's only deliverable is its completion report: `kampaku jobs list` prints the full
+id and `kampaku jobs show <uuid>` prints the record, while `get_job_ledger` for a project may truncate before the
+job you need. Keep the full UUID in the run log.
+
 ## Start and inspect a local instance
 
 1. Follow the root [README quickstart](../../../README.md) for prerequisites, environment setup, build, and
@@ -51,6 +71,9 @@ source .kampaku/runs/<run-id>/run.env
 `./scripts/runs.sh list` prints the runs this checkout owns, `env <run-id>` reprints a run's environment, and
 `path <run-id>` prints its directory. The run environment isolates `KAMPAKU_DATA_DIR` and `KAMPAKU_RUN_DIR`.
 Assign free ports from the declared block when the run needs its own server; never share a live instance's port.
+When the run measures model behavior, set `KAMPAKU_AGENT_MODEL` and `KAMPAKU_PLANNER_MODEL` to the model you are
+measuring before starting the stack: the local router's `auto` can select a different planner mid-run, which
+changes the plan the suite measures. Record the pinned label in the run log.
 Keep raw logs and run-specific instrumentation in that ignored run directory. Remove it with
 `./scripts/runs.sh rm <run-id>` when the run closes, after preserving any selected evidence according to the
 archive policy.

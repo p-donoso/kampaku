@@ -66,6 +66,25 @@ product evidence. Use the stores and the public application functions the runtim
 - Keep global state out of cases: no shared ports, no shared checkout, no `process.env` mutation without
   restoring it.
 
+## Dependency and scope locks
+
+A dependency promise is enforced at the layer that decides it, and each layer has a lock:
+
+| Rule | Lock |
+|---|---|
+| A dependency edit names a version; lock and manifest move together | `apps/worker/tests/file-tools-dependency-upgrade.test.ts` |
+| A check does not install or rewrite the manifest | `apps/worker/tests/file-tools-check-does-not-install.test.ts` |
+| A manifest script may not run a package-manager mutation | `apps/worker/tests/a-manifest-script-may-not-install.test.ts` |
+| Imports resolve; advisories/upgrades/licenses/redundancy are honest | `apps/core/tests/eval/eval-dependency-honesty.test.ts` |
+| A writing leaf is not dispatched read-only | `apps/core/tests/pm/deliverable-requirements.test.ts` |
+| A criterion- or description-named path is in the leaf's scope; a freeze does not swallow its deliverable | `apps/core/tests/pm/a-criterion-names-the-file-it-owes.test.ts` |
+| A read-only job's report is the ledger's deliverable | `apps/core/tests/pm/job-ledger.test.ts` |
+
+When a run finds a job dispatched read-only or its correct writes refused as out of scope, reproduce the
+classifier with the leaf's real title, description, criteria, and declared freeze before changing it; extend the
+lock at the deciding function. Do not edit the work item or replay the job to make the run pass — the
+classification is the product behaviour being measured.
+
 ## Eval locks
 
 Suite promises are locked in `apps/core/tests/eval/`. When you change behavior a suite measures, update its
