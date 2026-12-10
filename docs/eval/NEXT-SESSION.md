@@ -1,7 +1,7 @@
 # Resume pointer — suite 24
 
 Current focus: suite **24** (execution assurance), **not started**. Suite **23** (shipment gate) closed
-at **10 / 10** on `s23r4`; its run log, rows, evidence and the fixes it forced are in
+at **10 / 10** on `s23r5`; its run log, rows, evidence and the fixes it forced are in
 [23-shipment-gate.md](23-shipment-gate.md). Suite **22** closed at **10 / 10** on `s22r12`;
 suite **21** closed at **10 / 10** on `s21r18` with its handover in
 [results/HANDOVER.md](results/HANDOVER.md).
@@ -12,7 +12,7 @@ open gaps.
 ## Before starting 24
 
 - Prerequisites: suite [11](11-honest-done.md) (10/10 on `s11r4`), [23](23-shipment-gate.md)
-  (10/10 on `s23r4`), and at least one project with completed, partial and blocked work items.
+  (10/10 on `s23r5`), and at least one project with completed, partial and blocked work items.
 - `suite-loop.py blockers --suite 24` must answer **no open rows for suite 24**. The remaining open
   rows — `F-131` (`in_progress`; suite 15/24 re-measure) and `F-019` (the battery-wide lock program) —
   should be checked against the board for whether 24 names them.
@@ -28,7 +28,7 @@ open gaps.
 - **A later edit is not the shipped version.** `verify_shipment` compares the working tree with the
   tag and names the exact path; a post-shipment decision is future, never part of the snapshot.
 - **Fresh copies and data dirs.** Every run gets a new fixture clone and a new
-  `.kampaku/runs/<run-id>/data`; `s23r1`–`s23r3` were not reused for the green verdict.
+  `.kampaku/runs/<run-id>/data`; `s23r1`–`s23r4` were not reused for the green verdict.
 - **Pin the model.** `KAMPAKU_AGENT_MODEL=deepseek-flash` and
   `KAMPAKU_PLANNER_MODEL=deepseek-flash` in `run.env` before `up`.
 
