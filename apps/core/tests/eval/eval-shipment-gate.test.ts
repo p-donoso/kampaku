@@ -299,6 +299,10 @@ describe("suite 23 — shipment gate", () => {
     expect(KAMPAKU_BUILTIN_DEFINITION.systemPrompt).toContain("verify_shipment");
     expect(KAMPAKU_BUILTIN_DEFINITION.systemPrompt).toContain("maturity");
     expect(KAMPAKU_BUILTIN_DEFINITION.systemPrompt).toMatch(/maturity \*\*planned\*\*/);
+    // A shipment is a snapshot: a decision taken after its createdAt is not in it.
+    expect(KAMPAKU_BUILTIN_DEFINITION.systemPrompt).toContain("createdAt");
+    expect(KAMPAKU_BUILTIN_DEFINITION.systemPrompt).toContain("not in that shipment");
+    expect(KAMPAKU_BUILTIN_DEFINITION.systemPrompt).toContain("unshipped future work");
     expect(
       PROPOSE_WIKI_PAGE_TOOL.function.parameters.properties.maturity.enum,
     ).toEqual(["shipped", "planned"]);
