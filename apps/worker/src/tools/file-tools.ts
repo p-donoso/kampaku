@@ -100,8 +100,8 @@ export const WORKER_CODING_TOOLS: OpenAI.Chat.Completions.ChatCompletionTool[] =
     "Install this repository's declared dependencies using its own package manager (npm, poetry, pip, cargo, go, bundle, composer, mix, dart). Fails with the list of manifests it looked for when the repository declares none.",
     {},
   ),
-  tool("fetch_public_source", "Read text from an allowlisted primary-source HTTPS page for standards or current technical documentation. Returns the source URL and bounded text; cite the URL in research artifacts.", {
-    url: { type: "string", description: "HTTPS URL on an official standards or documentation domain" },
+  tool("fetch_public_source", "Read text from an allowlisted primary-source HTTPS page for standards, current technical documentation, or a package registry's metadata. Returns the source URL and bounded text; cite the URL in research artifacts.", {
+    url: { type: "string", description: "HTTPS URL on an official standards, documentation, or package-registry domain" },
   }, ["url"]),
   tool("request_endpoint", "Request a project endpoint for verification. Only localhost or HTTPS endpoints are allowed.", {
     url: { type: "string" },

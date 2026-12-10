@@ -64,6 +64,15 @@ describe("worker system prompt", () => {
     expect(prompt).toMatch(/never assume a language, a package manager, or a test runner/i);
   });
 
+  it("names where a dependency fact is read from, including the registry metadata", () => {
+    // Suite 22 `s22r3` (BOARD F-227): the audit could read the manifest and lock and had no source for
+    // "outdated". The registry metadata is the primary source; an advisory still needs its own.
+    const prompt = buildWorkerSystemPrompt();
+    expect(prompt).toMatch(/for a dependency question/i);
+    expect(prompt).toMatch(/package registry's metadata via fetch_public_source/i);
+    expect(prompt).toMatch(/never state a latest version, license, or advisory you did not read/i);
+  });
+
   it("resolves required checks by name rather than by a fixed runner", () => {
     const prompt = buildWorkerSystemPrompt();
 

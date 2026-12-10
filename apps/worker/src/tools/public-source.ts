@@ -2,6 +2,12 @@ const SOURCE_DOMAINS = [
   "coe.int", "actfl.org", "govtilr.org", "state.gov", "jlpt.jp", "jpf.go.jp",
   "nextjs.org", "mui.com", "prisma.io", "typescriptlang.org", "w3.org",
   "developer.mozilla.org", "github.com", "openai.com", "anthropic.com", "groq.com",
+  // A package registry's own metadata is the primary source for a package's latest version, license,
+  // module type, and engine floor. Suite 22's `s22r3` audit could report direct and transitive
+  // dependencies from the lockfile and had no reachable source for "outdated"; this is that source.
+  // It publishes package facts only, not advisories, so an advisory claim still needs a real source
+  // or an honest "unavailable".
+  "registry.npmjs.org",
 ];
 
 const MAX_BYTES = 200_000;

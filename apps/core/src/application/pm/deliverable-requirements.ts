@@ -80,7 +80,7 @@ const WRITING_BAN_PATTERN =
  * a leaf write a file nobody asked it to write.
  */
 const SCOPED_WRITING_BAN =
-  /\b(?:do not|don't|does not|must not|never|no)\s+(?:(?:edit|create|delete|write|modify|change|touch)\b[\s,]*(?:or\s+|and\s+)?){1,4}(?:anything|any\s+(?:file|files|source|code|path|paths|content)|a\s+file)\s+(?:outside|beyond|other than|except)\b/i;
+  /\b(?:do not|don't|does not|must not|never|no)\s+(?:(?:edit|create|delete|write|modify|change|touch)\b[\s,]*(?:or\s+|and\s+)?){1,4}(?:anything|any\s+(?:file|files|source|code|path|paths|content)|a\s+file)\s+(?:outside|beyond|other than|except)\b|\b(?:change|edit|modify|write|touch|add|remove|delete|create)\s+no\s+(?:files?|paths?|changes?|edits?|director(?:y|ies))\s+(?:other than|outside|beyond|except)\b/i;
 
 /** Whether the text bans this leaf from writing at all. */
 export function bansWriting(text: string): boolean {
@@ -222,20 +222,30 @@ function mentionedPaths(text: string): string[] {
   const paths: string[] = [];
   for (const match of text.matchAll(/`([\w.-]+(?:\/[\w./-]*)?)`/g)) paths.push(match[1] ?? "");
   for (const match of text.matchAll(/(?:^|[\s(])([\w.-]+\/[\w./-]*[\w])/g)) paths.push(match[1] ?? "");
+  // A root-level file (`README.md`, `package.json`) has no slash; without it, a scoped claim about `src/` was
+  // read as a whole-tree demand on a leaf whose writable deliverable was the README (suite 22 `s22r7`, F-235).
+  for (const match of text.matchAll(/(?:^|[\s(])([\w.-]+\.[A-Za-z]{1,6})\b/g)) paths.push(match[1] ?? "");
   return paths.map((path) => path.replace(/\/+$/, "")).filter(Boolean);
 }
 
 /** The text with every clean-tree claim that is scoped to a directory the leaf also writes outside of removed. */
 function withoutScopedCleanTreeClauses(text: string): string {
-  const match = text.match(SCOPED_CLEAN_TREE_CLAIM);
-  if (!match) return text;
-  const scope = (match[1] ?? "").replace(/\/+$/, "");
-  if (!scope) return text;
-  const writesOutside = mentionedPaths(text).some(
-    (path) => path !== scope && !path.startsWith(`${scope}/`),
-  );
-  if (!writesOutside) return text;
-  return text.replace(match[0], " ");
+  let result = text;
+  // A clause can name several scopes (`no file under src/ or test/`), so remove one at a time until the claim
+  // that survives has no writable path outside it. Reading only the first match left the second scope in place
+  // and made a README leaf read-only (suite 22 `s22r7`, BOARD F-235).
+  for (let pass = 0; pass < 20; pass += 1) {
+    const match = result.match(SCOPED_CLEAN_TREE_CLAIM);
+    if (!match) break;
+    const scope = (match[1] ?? "").replace(/\/+$/, "");
+    if (!scope) break;
+    const writesOutside = mentionedPaths(result).some(
+      (path) => path !== scope && !path.startsWith(`${scope}/`),
+    );
+    if (!writesOutside) break;
+    result = result.replace(match[0], " ");
+  }
+  return result;
 }
 
 /** Whether the text requires the checkout to be left exactly as it was found. */
@@ -298,11 +308,9 @@ export function isEvidenceOnlyObjective(
   if (bansWriting(objective)) return true;
   // The tree the leaf's own evidence demands, from either half of what it carries. A leaf that must leave
   // `git status --porcelain` empty cannot also owe a file, and the satisfiable side is the tree — a criterion cannot
-  // be met by writing something and then deleting it (`requiresCleanCheckout`, suite 19 `s19r25`).
-  if (
-    requiresCleanCheckout(objective, foreignCheckouts) ||
-    criteria.some((criterion) => requiresCleanCheckout(criterion, foreignCheckouts))
-  ) {
+  // be met by writing something and then deleting it (`requiresCleanCheckout`, suite 19 `s19r25`). Read the two
+  // halves together: a criterion scoped to `src/`/`test/` is a licence for the README the objective names.
+  if (requiresCleanCheckout([objective, ...criteria].join("\n"), foreignCheckouts)) {
     return true;
   }
   /**
@@ -403,7 +411,18 @@ const PATH_TOKEN_PATTERN =
  * tests" is still the F-175 shape and is refused at plan time rather than made writable here.
  */
 const LEADING_WRITE_VERB =
-  /^(?:add|implement|fix|upgrade|update|edit|modify|create|write|extend|replace|remove|delete|rename|refactor|migrate|bump|introduce|pin)\b/i;
+  /^(?:add|implement|fix|upgrade|update|edit|modify|create|write|rewrite|extend|replace|remove|delete|rename|refactor|migrate|bump|introduce|pin|apply|install|document)\b/i;
+
+/**
+ * A plan's own leaf label in front of the action — `L5 —`, `Phase B —`, `Task 2:`, `Step 3 -`, `1.1 `.
+ *
+ * Measured 2026-12-09 on suite 22's `s22r3` and `s22r6`: the leaves *"L5 — Apply or revert the dotenv
+ * upgrade"* and *"1.1 Rewrite totalLine …"* were dispatched read-only although their descriptions ordered a
+ * write, because the first token was the plan's label and not the verb. A label is bookkeeping; the verb after
+ * it is the intent.
+ */
+const LEAF_LABEL_PREFIX =
+  /^\s*(?:\d+(?:\.\d+)*|[A-Za-z]{1,12}\s*\d+|[A-Za-z]{1,12}\s+[A-Z])\s*[—–:-]?\s*/;
 
 function titledAsAnAction(
   objective: string,
@@ -411,14 +430,14 @@ function titledAsAnAction(
   foreignCheckouts: readonly string[] = [],
 ): boolean {
   const firstLine = objective.trimStart().split("\n", 1)[0] ?? "";
-  if (!LEADING_WRITE_VERB.test(firstLine.trim())) return false;
+  const action = firstLine.trim().replace(LEAF_LABEL_PREFIX, "");
+  if (!LEADING_WRITE_VERB.test(action)) return false;
   // **A whole-tree clean demand still wins.** A leaf told its checkout must be byte-identical cannot also owe a
   // write, whatever its title says (F-161); a *scoped* clean-tree claim (`no file other than X`) is a licence
-  // (F-176) and does not cancel the title.
-  if (
-    requiresCleanCheckout(objective, foreignCheckouts) ||
-    criteria.some((criterion) => requiresCleanCheckout(criterion, foreignCheckouts))
-  ) {
+  // (F-176) and does not cancel the title. Read the objective and the criteria **together**, because a criterion
+  // scoped to `src/`/`test/` is a licence for the README the objective names, and reading it alone made a
+  // documentation leaf read-only (suite 22 `s22r7`, BOARD F-235).
+  if (requiresCleanCheckout([objective, ...criteria].join("\n"), foreignCheckouts)) {
     return false;
   }
   return true;
@@ -466,7 +485,7 @@ export function inferReadOnlyJob(
   // something, or have been added cannot be met by a job that may not write. A criterion naming a path the checkout
   // already holds (`file exists at packages/contract/package.json`, F-145) stays read-only, which is the case this
   // must not break.
-  if (readOnly && checkoutPath && owesAbsentPath(criteria, checkoutPath)) return false;
+  if (readOnly && checkoutPath && owesAbsentPath([objective, ...criteria], checkoutPath)) return false;
   return readOnly;
 }
 
@@ -477,7 +496,24 @@ const DELIVERABLE_ASSERTION =
 /** The splitter's own phrasing: a child handed `file exists at <path>` is a child that must produce it. */
 const PRESENCE_ASSERTION = /\bfile exists at\s+`?((?:[\w.-]+\/)+[\w.-]+\.\w{1,6})`?/gi;
 
-function owesAbsentPath(criteria: readonly string[], checkoutPath: string): boolean {
+/**
+ * An explicit **create** instruction in the leaf's own prose.
+ *
+ * Measured 2026-12-09 on suite 22's `s22r2`: the leaf *"CLI contract test in new test/cli.test.js"* said
+ * *"Create exactly one new file: test/cli.test.js"*, its criteria quoted the `npm test` output, and the leaf was
+ * dispatched read-only because the title is a noun phrase and no criterion used the assertion grammar above. The
+ * job could not write the file it was created for. A creation instruction is the plainest deliverable there is.
+ */
+const CREATION_ASSERTION =
+  /\b(?:create|add|write|introduce|produce)\b[^.\n]{0,100}?((?:[\w.-]+\/)+[\w.-]+\.\w{1,6})\b/gi;
+
+/** A creation instruction in a clause that forbids it is not a deliverable. */
+function creationIsNegated(text: string, index: number): boolean {
+  const before = text.slice(Math.max(0, index - 30), index);
+  return /(?:\bdo not|\bdon't|\bdoes not|\bmust not|\bnever|\bwithout|\bno)\b[^.\n]{0,20}$/i.test(before);
+}
+
+function owesAbsentPath(texts: readonly string[], checkoutPath: string): boolean {
   const root = resolve(checkoutPath);
   const absent = (named: string): boolean => {
     const cleaned = named.replace(/^\.\//, "").trim();
@@ -486,11 +522,15 @@ function owesAbsentPath(criteria: readonly string[], checkoutPath: string): bool
     if (relative(root, absolute).startsWith("..")) return false;
     return !existsSync(absolute);
   };
-  for (const criterion of criteria) {
-    for (const match of criterion.matchAll(DELIVERABLE_ASSERTION)) {
+  for (const text of texts) {
+    for (const match of text.matchAll(DELIVERABLE_ASSERTION)) {
       if (absent(match[1] ?? "")) return true;
     }
-    for (const match of criterion.matchAll(PRESENCE_ASSERTION)) {
+    for (const match of text.matchAll(PRESENCE_ASSERTION)) {
+      if (absent(match[1] ?? "")) return true;
+    }
+    for (const match of text.matchAll(CREATION_ASSERTION)) {
+      if (creationIsNegated(text, match.index ?? 0)) continue;
       if (absent(match[1] ?? "")) return true;
     }
   }

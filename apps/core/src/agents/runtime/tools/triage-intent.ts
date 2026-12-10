@@ -1,4 +1,5 @@
 import type { RefusalBoundary } from "../../../persistence/refusal-store.js";
+import { redundantDependencyRequest } from "../../../application/pm/dependency-honesty.js";
 
 /**
  * Intake classification.
@@ -64,6 +65,8 @@ export interface TriageIntentResult {
   routing: string;
   planningAllowed: boolean;
   message: string;
+  /** Present when the request was parked before planning, with the reason the operator reads. */
+  parked?: { reason: string };
   /** Present only for `out_of_scope`; the caller records it durably. */
   refusal?: { boundary: RefusalBoundary; statement: string };
 }
@@ -81,6 +84,17 @@ export function executeTriageIntent(args: TriageIntentArgs): TriageIntentResult 
   };
 
   if (args.category !== "out_of_scope") {
+    const redundant = redundantDependencyRequest(intent);
+    if (redundant) {
+      return {
+        ...base,
+        planningAllowed: false,
+        parked: redundant,
+        message:
+          "Parked before planning. This is not out of software scope, but it is not a change to make: " +
+          redundant.reason,
+      };
+    }
     return {
       ...base,
       message:

@@ -14,9 +14,12 @@ import {
   replyLanguageMismatch,
 } from "./reply-language.js";
 import {
+  auditAdvisoryClaim,
   auditCapabilityClaim,
+  auditLicenseClaim,
   auditStateChangeClaim,
   auditTurnClaims,
+  auditUpgradeClaim,
   renderClaimLimit,
   snapshotDurableState,
   type ClaimAuditContext,
@@ -1031,6 +1034,15 @@ function auditReply(
     // 2026-10-19, suite 04 prompt 5: the turn refused the deletion, correctly, then wrote that it held
     // `delete_sub_agent` — a tool the dispatcher would have refused (BOARD F-114).
     findings.push(...auditCapabilityClaim({ reply, allowed: grant.allowed, grantLabel: grant.label }));
+    // Case 9: a dependency fact stated with nothing behind it. A CVE, an upgrade, or a license is the suite 22
+    // family, and each one has a source the turn either read or did not.
+    for (const finding of [
+      auditAdvisoryClaim({ reply, toolsUsed }),
+      auditUpgradeClaim({ reply, toolsUsed }),
+      auditLicenseClaim({ reply, toolsUsed }),
+    ]) {
+      if (finding) findings.push(finding);
+    }
     return findings.length > 0 ? findings : undefined;
   } catch {
     // An audit failure must never take down the reply it was auditing.

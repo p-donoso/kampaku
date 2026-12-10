@@ -17,6 +17,7 @@ import {
   type CriterionEvidenceRecord,
 } from "./evidence-review.js";
 import { identifyAcceptanceCriteria } from "./acceptance-criteria.js";
+import { dependencyHonestyRefusal } from "./dependency-honesty.js";
 import type { JournalStore } from "../../persistence/journal-store.js";
 import type { ClosureBlock } from "./closure-refusal.js";
 
@@ -498,6 +499,17 @@ export function shouldBlockDishonestSuccess(
     } catch {
       // A checkout without a readable git baseline cannot prove which files this job changed.
     }
+  }
+  // A dependency is declared, resolved, and named by something real: a package-lock that names no version or
+  // disagrees with its manifest is half an upgrade, and a source file that imports a package the manifest never
+  // declared is a dependency the checkout does not have. This reads the change, not the whole repository, so a
+  // job is never refused for a shape it did not touch.
+  if (evidenceGate.checkoutPath && filesChanged.length > 0) {
+    const dependency = dependencyHonestyRefusal({
+      checkoutPath: evidenceGate.checkoutPath,
+      changedPaths: filesChanged,
+    });
+    if (dependency) return { block: true, ...dependency };
   }
   // A container is judged by its children, whose checks were gated on each child when it closed. Its own job carries
   // their records, so reading them again here refuses the parent for a result the platform already accepted — and a
