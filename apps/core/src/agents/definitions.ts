@@ -86,6 +86,12 @@ export const KAMPAKU_BUILTIN_DEFINITION: BuiltinAgentDefinition = {
     // The escalation root is the recipient of a line question that needs the emperor's decision. The emperor
     // answers in chat, and this role must persist that answer so the asking seat can continue (BOARD F-076).
     "answer_question",
+    // **`resolve_blocker` joined on 2026-12-09 (suite 22, BOARD F-226).** A project lead escalated a blocker to
+    // this seat — the escalation root — and the seat could not close it: the store answers *"Only the current
+    // recipient can resolve this blocker"*, and the front office held no blocker workflow tool. The answer it
+    // gave was honest and the run could not continue. Resolving is the recipient's act; it grants no plan,
+    // work-item, or repository write.
+    "resolve_blocker",
     // **`get_project_knowledge` and `propose_wiki_page` joined on 2026-10-20 (BOARD F-120).** Suite 09 asks
     // the project's knowledge to match the disk, and the seat the emperor talks to could not read a page's
     // state or record one. Measured on `s09r1`, twice in two prompts: told to point out which pages were

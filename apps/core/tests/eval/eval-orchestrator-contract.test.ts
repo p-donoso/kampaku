@@ -74,6 +74,10 @@ const requiredFrontOfficeTools = [
   "get_project_journal",
   "get_work_item_journal",
   "answer_question",
+  // **`resolve_blocker` joined on 2026-12-09 (suite 22, BOARD F-226).** A lead escalated a blocker to the
+  // escalation root, which is this seat, and the front office could not resolve it because it held no blocker
+  // workflow tool. The store's authorization is exactly the recipient, so the grant is the missing half.
+  "resolve_blocker",
   // **`get_project_knowledge` and `propose_wiki_page` joined on 2026-10-20 (BOARD F-120).** The knowledge
   // surface had no read and no proposal path on this seat, and suite 09 measured both holes in two prompts: an
   // answer of *"no publication state … I will not guess at it"*, and a refusal of a page about unbuilt work.
@@ -175,6 +179,39 @@ describe("front-office authority contract", () => {
     );
 
     expect(answered.output).toMatchObject({ status: "answered", answer: "Continue.", answeredByAgentId: KAMPAKU_BUILTIN_ID });
+  });
+
+  it("lets the front office resolve a blocker escalated to it", async () => {
+    // Suite 22 `s22r3` (BOARD F-226): a lead escalated a blocker to the escalation root, the store answered
+    // "Only the current recipient can resolve this blocker", and the front office held no blocker workflow
+    // tool. The grant is the missing half; the authorization stays the recipient's.
+    const { toolContext, agentStore, blockageStore } = freshContext();
+    const lead = agentStore.createSubAgent({
+      slug: "escalating-lead",
+      name: "Escalating lead",
+      parentId: KAMPAKU_BUILTIN_ID,
+      responsibilities: "Lead the line",
+      systemPrompt: "Lead",
+    });
+    const blocker = blockageStore.report({
+      reportedByAgentId: lead.id,
+      description: "A baseline leaf cannot close on its evidence.",
+    });
+    expect(blockageStore.escalate(blocker.id, lead.id).recipientAgentId).toBe(KAMPAKU_BUILTIN_ID);
+
+    const resolved = await executeToolCall(
+      toolContext,
+      "resolve_blocker",
+      JSON.stringify({
+        blocker_id: blocker.id,
+        agent_slug: "kampaku",
+        resolution: "The baseline was measured on the untouched checkout; the criteria are accepted on that record.",
+      }),
+      { agentId: KAMPAKU_BUILTIN_ID },
+    );
+
+    expect(resolved.output).toMatchObject({ status: "resolved" });
+    expect(blockageStore.listPending()).toHaveLength(0);
   });
 
   it("denies every line capability, and the denial is real", () => {
