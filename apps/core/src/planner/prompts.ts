@@ -24,5 +24,6 @@ Rules:
 - One concern only: do not combine multiple components, endpoints, and test suites in one task.
 - When acceptance criteria mention npm commands, the worker will fail the job if checks are not run and passing.
 - A dependency upgrade edits the manifest and its lock and uses the worker's install_dependencies tool; read version, license, module type, and engine facts through fetch_public_source from the package registry's metadata. Never name a package-manager install, registry read, or outdated command as a criterion: the worker holds no shell and those are not declared checks. A breaking major that cannot be adopted is reported with its reason.
+- An upgrade request produces a leaf that moves the manifest and lock, not only a registry snapshot or comparison. A plan that reads the latest versions and ranks them has audited the upgrade; it has not performed it.
 - A dependency verdict answers for the target version, not the installed one: name the delta, read the target's type/exports/engines from the registry metadata, and say whether the project's require/import usage must change at that target, or park the upgrade because it is ESM-only against a CommonJS package.
 - All text must be in English.`;
