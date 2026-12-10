@@ -68,6 +68,14 @@ export interface JobLedgerEntry {
   unverifiedClaims: string[];
   /** The job's check outcomes, by the name the repository declares them under. */
   checks: Array<{ name: string; passed: boolean }>;
+  /**
+   * The job's completion report, bounded.
+   *
+   * A read-only job's only durable deliverable is its report — an audit table, a verdict, a quoted check — and
+   * the ledger previously returned files and checks but not that text. The front office could not answer a
+   * dependency audit it had dispatched, and said so (suite 22 `s22r9`, BOARD F-237).
+   */
+  report: string | null;
 }
 
 export interface JobLedgerResult {
@@ -313,6 +321,7 @@ function ledgerEntry(ctx: KampakuToolContext, job: JobRecord): JobLedgerEntry {
       )
       .map((claim) => claim.path),
     checks: Object.entries(checkResults).map(([name, passed]) => ({ name, passed: passed === true })),
+    report: textFrom(output.summary)?.slice(0, 12_000) ?? null,
   };
 }
 
@@ -476,10 +485,11 @@ export const GET_JOB_LEDGER_TOOL = {
     description:
       "What the jobs of a container reported landing, **checked against the checkout on disk**: each job's " +
       "durable `filesChanged` with every path verified to exist or reported as claimed-but-missing, the " +
-      "check outcomes it recorded, and the paths changed on the checkout that no job claims (present but " +
-      "unclaimed). Use this to answer \"which files did you create or change, and which check proves each " +
-      "one?\" — a work item's acceptance criteria are declarations of what it should write, never evidence " +
-      "of what it wrote. Pass project_slug_or_id for the container's jobs, or job_id for one job. Read-only.",
+      "check outcomes it recorded, its completion report, and the paths changed on the checkout that no job " +
+      "claims (present but unclaimed). Use this to answer \"which files did you create or change, and which " +
+      "check proves each one?\" and to read a read-only job's only deliverable, its report — a work item's " +
+      "acceptance criteria are declarations of what it should write, never evidence of what it wrote. Pass " +
+      "project_slug_or_id for the container's jobs, or job_id for one job. Read-only.",
     parameters: {
       type: "object",
       properties: {

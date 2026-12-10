@@ -164,6 +164,8 @@ describe("job ledger — what a job landed, checked against the checkout", () =>
       { name: "test", passed: true },
       { name: "lint", passed: true },
     ]);
+    // A read-only job's only deliverable is its report; the ledger must return it (suite 22 `s22r9`, F-237).
+    expect(ledger.jobs[0].report).toBe("Wrote the CLI.");
   });
 
   it("reports a claimed file as landed only when it is on disk and in the change set", () => {
