@@ -79,6 +79,22 @@ describe("inferRequiresDeliverables", () => {
     expect(inferReadOnlyJob(reproduction)).toBe(true);
   });
 
+  it("reads a sibling-scoped clean claim as a licence for the objective's file", () => {
+    // Suite 22 `s22r7`: the README documentation leaf was read-only because its criterion *"No file under src/
+    // or test/ is modified"* was judged alone; read with the objective, the claim is a licence for README.md.
+    const objective = [
+      "Document the duration output format in README.md",
+      "Extend README.md (only this file is written; no source or test file changes) with the output examples.",
+      "This leaf is the last and changes nothing executable.",
+    ].join("\n\n");
+    const criteria = [
+      "README.md contains a section documenting 2h, 2h 15m, 45m and 0s.",
+      "No file under src/ or test/ is modified by this leaf.",
+    ];
+    expect(inferRequiresDeliverables(objective, criteria)).toBe(true);
+    expect(inferReadOnlyJob(objective, criteria)).toBe(false);
+  });
+
   it("reads numeric plan labels and their write verbs as writing leaves", () => {
     // Suite 22 `s22r6`: *"1.1 Rewrite totalLine …"*, *"1.2 Extend test/report.test.js …"* and
     // *"1.3 Document …"* were each read as observation because the first token was a numeric label.

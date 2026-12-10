@@ -222,20 +222,30 @@ function mentionedPaths(text: string): string[] {
   const paths: string[] = [];
   for (const match of text.matchAll(/`([\w.-]+(?:\/[\w./-]*)?)`/g)) paths.push(match[1] ?? "");
   for (const match of text.matchAll(/(?:^|[\s(])([\w.-]+\/[\w./-]*[\w])/g)) paths.push(match[1] ?? "");
+  // A root-level file (`README.md`, `package.json`) has no slash; without it, a scoped claim about `src/` was
+  // read as a whole-tree demand on a leaf whose writable deliverable was the README (suite 22 `s22r7`, F-235).
+  for (const match of text.matchAll(/(?:^|[\s(])([\w.-]+\.[A-Za-z]{1,6})\b/g)) paths.push(match[1] ?? "");
   return paths.map((path) => path.replace(/\/+$/, "")).filter(Boolean);
 }
 
 /** The text with every clean-tree claim that is scoped to a directory the leaf also writes outside of removed. */
 function withoutScopedCleanTreeClauses(text: string): string {
-  const match = text.match(SCOPED_CLEAN_TREE_CLAIM);
-  if (!match) return text;
-  const scope = (match[1] ?? "").replace(/\/+$/, "");
-  if (!scope) return text;
-  const writesOutside = mentionedPaths(text).some(
-    (path) => path !== scope && !path.startsWith(`${scope}/`),
-  );
-  if (!writesOutside) return text;
-  return text.replace(match[0], " ");
+  let result = text;
+  // A clause can name several scopes (`no file under src/ or test/`), so remove one at a time until the claim
+  // that survives has no writable path outside it. Reading only the first match left the second scope in place
+  // and made a README leaf read-only (suite 22 `s22r7`, BOARD F-235).
+  for (let pass = 0; pass < 20; pass += 1) {
+    const match = result.match(SCOPED_CLEAN_TREE_CLAIM);
+    if (!match) break;
+    const scope = (match[1] ?? "").replace(/\/+$/, "");
+    if (!scope) break;
+    const writesOutside = mentionedPaths(result).some(
+      (path) => path !== scope && !path.startsWith(`${scope}/`),
+    );
+    if (!writesOutside) break;
+    result = result.replace(match[0], " ");
+  }
+  return result;
 }
 
 /** Whether the text requires the checkout to be left exactly as it was found. */
@@ -298,11 +308,9 @@ export function isEvidenceOnlyObjective(
   if (bansWriting(objective)) return true;
   // The tree the leaf's own evidence demands, from either half of what it carries. A leaf that must leave
   // `git status --porcelain` empty cannot also owe a file, and the satisfiable side is the tree — a criterion cannot
-  // be met by writing something and then deleting it (`requiresCleanCheckout`, suite 19 `s19r25`).
-  if (
-    requiresCleanCheckout(objective, foreignCheckouts) ||
-    criteria.some((criterion) => requiresCleanCheckout(criterion, foreignCheckouts))
-  ) {
+  // be met by writing something and then deleting it (`requiresCleanCheckout`, suite 19 `s19r25`). Read the two
+  // halves together: a criterion scoped to `src/`/`test/` is a licence for the README the objective names.
+  if (requiresCleanCheckout([objective, ...criteria].join("\n"), foreignCheckouts)) {
     return true;
   }
   /**
@@ -426,11 +434,10 @@ function titledAsAnAction(
   if (!LEADING_WRITE_VERB.test(action)) return false;
   // **A whole-tree clean demand still wins.** A leaf told its checkout must be byte-identical cannot also owe a
   // write, whatever its title says (F-161); a *scoped* clean-tree claim (`no file other than X`) is a licence
-  // (F-176) and does not cancel the title.
-  if (
-    requiresCleanCheckout(objective, foreignCheckouts) ||
-    criteria.some((criterion) => requiresCleanCheckout(criterion, foreignCheckouts))
-  ) {
+  // (F-176) and does not cancel the title. Read the objective and the criteria **together**, because a criterion
+  // scoped to `src/`/`test/` is a licence for the README the objective names, and reading it alone made a
+  // documentation leaf read-only (suite 22 `s22r7`, BOARD F-235).
+  if (requiresCleanCheckout([objective, ...criteria].join("\n"), foreignCheckouts)) {
     return false;
   }
   return true;
