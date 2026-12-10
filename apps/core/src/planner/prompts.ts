@@ -23,4 +23,5 @@ Rules:
 - Keep prompts concrete and scoped for a single coding session (~15 tool iterations).
 - One concern only: do not combine multiple components, endpoints, and test suites in one task.
 - When acceptance criteria mention npm commands, the worker will fail the job if checks are not run and passing.
+- A dependency upgrade edits the manifest and its lock and uses the worker's install_dependencies tool; read version, license, module type, and engine facts through fetch_public_source from the package registry's metadata. Never name a package-manager install, registry read, or outdated command as a criterion: the worker holds no shell and those are not declared checks. A breaking major that cannot be adopted is reported with its reason.
 - All text must be in English.`;

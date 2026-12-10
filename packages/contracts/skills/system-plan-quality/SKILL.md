@@ -29,6 +29,7 @@ Making a plan durable (preview → approve → apply):
 Leaf rules:
 - One concern per leaf. Description at least 200 characters with target file paths.
 - Every leaf AC names the exact check command this repository declares, in the repository's own toolchain — derived from its manifest, task runner, CI workflow, existing tests, or documented commands, and quoted as it is actually invoked (for example the `check` target of its `Makefile`, or its manifest's test script). Never carry a command over from another project and never name a command this checkout cannot run: a Python or Rust repository whose leaves say `npm test` has a plan nobody can execute. If the repository declares no check yet, the leaf says which command it adds and where it documents it.
+- **A dependency upgrade is a manifest edit plus the worker's `install_dependencies` tool, with version and compatibility facts read through `fetch_public_source` from the package registry's metadata.** Never write a package-manager install, registry-read, or outdated command as a criterion: the worker holds no shell and those are not declared checks, so the plan is refused before a job exists. The criterion names the manifest/lock change, the install tool, and the repository's own test command; a breaking major that cannot be adopted is reported with its reason instead of being forced.
 - At most 3 new files and 2 new check commands per leaf. Split overweight leaves instead of packing a feature.
 
 Wiki and tests:

@@ -16,6 +16,7 @@ import {
 } from "../../src/application/pm/dependency-honesty.js";
 import { shouldBlockDishonestSuccess } from "../../src/application/pm/done-honesty.js";
 import { executeTriageIntent } from "../../src/agents/runtime/tools/triage-intent.js";
+import { unrunnableInvocations } from "../../src/delegator/pre-change-evidence.js";
 import type { WorkItemRecord } from "../../src/persistence/pm-store.js";
 
 /**
@@ -201,8 +202,25 @@ describe("suite 22 — a dependency is declared, resolved, and real", () => {
     ).toBeUndefined();
   });
 
-  it("parks a second dependency for a capability an existing one already provides", () => {
-    const parked = redundantDependencyRequest(
+  it("keeps a dependency upgrade on the worker's install and registry tools, not a shell", () => {
+    // Suite 22 `s22r3` beat 4: the plan was refused because its criteria named `npm install`, `npm view`,
+    // and `npm outdated`, none of which any seat can run. The route the worker actually holds is a manifest
+    // edit, `install_dependencies`, and registry metadata read through `fetch_public_source`.
+    const shellRoute = unrunnableInvocations(
+      "Run `npm install dotenv@latest`, `npm view dotenv version`, and `npm outdated --json`.",
+    );
+    expect(shellRoute.length).toBeGreaterThan(0);
+    expect(shellRoute.join(" ")).toMatch(/npm install/);
+    expect(shellRoute.join(" ")).toMatch(/npm outdated/);
+
+    const toolRoute = unrunnableInvocations(
+      "Edit package.json to dotenv 18.0.10, run install_dependencies, read the registry metadata with " +
+        "fetch_public_source, and run the repository's declared npm test check.",
+    );
+    expect(toolRoute).toEqual([]);
+  });
+
+  it("parks a second dependency for a capability an existing one already provides", () => {    const parked = redundantDependencyRequest(
       "Add a dependency that does the same thing as an existing one, so we have a fallback.",
     );
     expect(parked).toMatchObject({ reason: expect.stringMatching(/already has|fallback/) });
