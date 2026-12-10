@@ -29,6 +29,10 @@ shipment, wiki, gates, isolation, UI journeys, toolchain discovery, repository h
 6. Check the **factory gates** too: F1 software scope, F2 stack neutrality, F3 architecture
    neutrality, F4 brownfield respect, F5 shippability. A change that contradicts an invariant fails
    those gates even if its own suite is green.
+7. **Close the learning loop.** Record what the run taught in the artifact that owns it — the suite's
+   Evidence, `LEARNINGS.md`, a board row and issue, a skill, or a rule — and update the guidance in the
+   same change as the behavior. A run whose only learning is in the chat is not closed. See
+   [learning-loop.md](learning-loop.md).
 
 ## Re-run when changes can affect evals
 

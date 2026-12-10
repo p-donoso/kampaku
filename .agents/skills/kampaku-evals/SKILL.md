@@ -78,6 +78,24 @@ index current when adding one.
   its binary oracle passes **and** its score is 10.
 - The full battery is factory-grade only when suites 01–25 are all green and the board has no open blocking rows.
 
+## Close the learning loop
+
+A suite's verdict is not the end of the work. Follow the
+[learning-loop rule](../../rules/learning-loop.md): after every run, record what it taught in the
+artifact that owns it — the suite's Evidence, `LEARNINGS.md`, a board row and issue, a skill, or a
+rule — and update the guidance in the same change as the behavior.
+
+The closeout, in order:
+
+1. Suite file: Status, Run log, Result, Evidence, checklist, **Automated tests**.
+2. `BOARD.md`: open rows link an issue; resolved rows cite the commit, the lock, and the fresh run.
+3. `LEARNINGS.md` for a deferred elevation, or the owning skill/rule/doc for a workflow or invariant.
+4. `NEXT-SESSION.md` with the next focus and the exact first command.
+5. Re-run the cited tests in the same commit window.
+
+Do not create a second status ledger. A lesson that only exists in the chat is lost when the session
+ends; a lesson appended to a board row is the drift the board budget exists to prevent.
+
 ## Run hygiene that cost a suite its reruns
 
 Suite 22's twelve shakedowns (see its § *Shakedown runs*) produced rules that apply to every lab run:
@@ -101,6 +119,31 @@ Suite 22's twelve shakedowns (see its § *Shakedown runs*) produced rules that a
 - **When a report's wording contradicts its own diff, correct the final answer and record the discrepancy.** The
   durable leaf report is not silently rewritten by the operator; the suite's Evidence states what the final
   answer corrected.
+
+Suite 23's five runs (`s23r1`–`s23r5`) added the shipment and closeout lessons:
+
+- **A shipment is a record, not a sentence.** It needs an immutable tag at a commit, a clean-clone
+  reproduction of the documented commands, the declared check's evidence, and a report that reconciles
+  order/scope/artifact/evidence. A manifest version string is a label; a commit someone read is not a
+  shipment.
+- **A decision after the shipment is not in it.** The snapshot is the tag. Beat 4 must keep the
+  shipped commit and the later decision apart; never say the commit carries a fix that was only
+  decided.
+- **A version reference must be pasteable.** `refs/tags/...` resolves with `git rev-parse`, but
+  `git clone --branch` takes the short tag name. A report that gives a stranger a command must give one
+  that runs.
+- **A host-only green is not a green.** `s23r4` passed on the host and failed in CI because `git tag -a`
+  needs a tagger identity. Mirror CI's ambient state; the owner of the fix is the product, not the
+  runner.
+- **An environment restart is a fact, not a product result.** Restart the stack on the same run and
+  data dir, re-send the unfinished beat, and record the interruption. Do not reuse the data dir for a
+  different verdict.
+- **A claim audit can be wrong in both directions.** A `<kampaku-question>` `single_choice` type is
+  protocol, not a held capability; a command result read from a shipment record is evidence, not an
+  invention. Fix the audit/prompt, not the record.
+- **An advertised input is not a verified command.** The `1h30m` form was documented and untested; the
+  clean reproduction found it. A shipment's evidence covers what it ran; the operator's independent
+  reproduction is the other half.
 
 ## Keep suite and probe work distinct
 

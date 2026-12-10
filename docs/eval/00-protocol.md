@@ -217,6 +217,35 @@ Two corollaries for whoever writes the suite and whoever drives it:
   reads it back with the same API proves the store. It does not prove that the next turn's context carries it, and
   that is the half the operator notices.
 
+## Close the loop (learning and introspection)
+
+A run is not closed when its verdict is written down. The durable record owes the next turn the
+**lesson**, not only the score. Follow [the learning-loop rule](../../.agents/rules/learning-loop.md):
+after every suite, probe, or incident, answer four questions from the transcript and the stores — what
+did I measure, what is the causal gap and at which layer, which artifact now contradicts the
+measurement, and what would a stranger hit next — then update the artifact that owns each answer in
+the same change.
+
+Where the lesson goes:
+
+- the suite file for its verdict, run log, evidence, and automated tests;
+- `BOARD.md` and its issue for a blocking product gap; a resolved row cites the commit, the lock, and
+  the fresh run;
+- [`LEARNINGS.md`](results/LEARNINGS.md) for a deferred elevation;
+- the owning `.agents/skills/` or `.agents/rules/` file for an operator workflow or repository
+  invariant;
+- `NEXT-SESSION.md` for the next focus and the exact first command;
+- `.kampaku/runs/<run-id>/logs/` for the raw transcript. Only selected conclusions are promoted.
+
+Two closeout rules earned by suite 23 (2026-12-10):
+
+- **A host-only green is not a green.** `s23r4` passed on the host and failed CI because `git tag -a`
+  needed a tagger identity. The product owns that identity, and the lock repeats the case with
+  `GIT_CONFIG_GLOBAL=/dev/null`. A CI-only fix still forces a fresh fixture and data dir.
+- **An interrupted run is a fact, not a product result.** When the environment restarts, record the
+  interruption, restart the stack on the same run and data dir, and re-send the unfinished beat. Do
+  not count a killed turn as a measurement, and do not reuse the data dir for a different verdict.
+
 ## Incremental fixes (do not break closed suites)
 
 Product fixes for suite **N** must be **additive**. A later suite must not weaken or remove a promise

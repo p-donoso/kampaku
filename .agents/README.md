@@ -7,7 +7,7 @@ rules and skills help repository contributors; they are not capabilities shipped
 
 Always follow [repository.md](rules/repository.md), [agent-operating-model.md](rules/agent-operating-model.md),
 [branching-strategy.md](rules/branching-strategy.md), [english-only.md](rules/english-only.md),
-[eval-suites-required.md](rules/eval-suites-required.md), and
+[eval-suites-required.md](rules/eval-suites-required.md), [learning-loop.md](rules/learning-loop.md), and
 [documentation-currency.md](rules/documentation-currency.md). Apply [brand-mark.md](rules/brand-mark.md) when a
 task touches its listed logo files:
 
@@ -16,6 +16,8 @@ task touches its listed logo files:
 - **Branching** — branch and commit workflow.
 - **English-only** — language policy for persisted artifacts.
 - **Evaluation** — suite coverage and re-run requirements.
+- **Learning loop** — measure, introspect, and record the lesson in the artifact that owns it; a run is
+  not closed until its learning has a home.
 - **Guidance currency** — update the owning doc, skill, or rule in the same change; `check:docs` enforces the
   shape.
 - **Brand mark** — logo source files and visual checks.

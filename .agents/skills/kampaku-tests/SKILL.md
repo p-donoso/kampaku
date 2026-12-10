@@ -66,6 +66,25 @@ product evidence. Use the stores and the public application functions the runtim
 - Keep global state out of cases: no shared ports, no shared checkout, no `process.env` mutation without
   restoring it.
 
+## A lock must pass where CI runs it
+
+A green test on the host is not a green test. CI has no global git identity, no inherited
+`KAMPAKU_*` variables, a different locale, and no ports left open by an earlier run. Suite 23's
+`s23r4` passed `npm test` on the host and failed CI because `git tag -a` answered *"Committer
+identity unknown"*; the product now sets the tagger explicitly and the lock repeats the case with
+`GIT_CONFIG_GLOBAL=/dev/null`.
+
+- **Set the identity the operation needs.** A test that creates a commit or an annotated tag passes
+  `-c user.name=... -c user.email=...` or runs under a config it controls; never rely on the runner's
+  global config. If the product creates the object, the product owns the identity.
+- **Make ambient state explicit.** A test that mutates `process.env` restores it in `finally`; a
+  test that relies on a port, a timezone, or a locale states that dependency or avoids it.
+- **A test that shells out gets a bound.** 60 s is the repository convention; a documented install or
+  a shipment reproduction that may run a package manager uses the product's own bound and records the
+  timeout as a failure, not a hang.
+- **A failure must name the product behavior.** A CI-only failure whose message is a host complaint
+  ("who are you") still points at a product assumption; fix the assumption, then lock it.
+
 ## Dependency and scope locks
 
 A dependency promise is enforced at the layer that decides it, and each layer has a lock:

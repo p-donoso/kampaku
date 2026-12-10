@@ -48,6 +48,9 @@ Read it; if it is truly absent, say so and use the lockfile as the sole resolved
    while the diff adds an option is a false answer; say `USAGE CHANGED` and name the file, line, and reason.
 5. An ESM-only target against a CommonJS package is parked or converted, never left as a broken `require`.
    `chalk@6` (ESM-only, Node ≥22) against a CommonJS/Node ≥18 checkout is the measured example.
+6. The declared check is the manifest's script, and the package managers make `npm test` the same lifecycle
+   as `npm run test` (likewise `pnpm`/`yarn`/`bun`). An evidence matcher that refuses the alias reports a
+   passing check as absent; normalize the alias before judging.
 
 Do not name `npm install`, `npm view`, or `npm outdated` as a criterion. The worker holds no shell; those are
 not declared checks. A plan that only snapshots the registry and compares versions has audited the upgrade, not
