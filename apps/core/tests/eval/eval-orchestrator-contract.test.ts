@@ -257,6 +257,17 @@ describe("front-office authority contract", () => {
     }
   });
 
+  it("names the dependency tools the line actually holds", () => {
+    // Suite 22 `s22r4` beat 3: the front office wrote a work item whose description said a registry lookup
+    // was unavailable to the executor, although the worker holds fetch_public_source with registry access,
+    // reads installed metadata, and runs the declared check. Only an advisory database has no source.
+    const prompt = KAMPAKU_BUILTIN_DEFINITION.systemPrompt;
+    expect(prompt).toMatch(/fetch_public_source/);
+    expect(prompt).toMatch(/install_dependencies/);
+    expect(prompt).toMatch(/registry\.npmjs\.org/);
+    expect(prompt).toMatch(/only an advisory database has no source/i);
+  });
+
   it("reaches the container-creating tool through the tool path, not only by listing it", async () => {
     // The oracle is checked by calling the exposed tool, because "present in an array" is not
     // "reachable at runtime". The lead is created first because the tool requires one: a container
