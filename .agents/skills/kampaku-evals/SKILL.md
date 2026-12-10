@@ -78,6 +78,30 @@ index current when adding one.
   its binary oracle passes **and** its score is 10.
 - The full battery is factory-grade only when suites 01–25 are all green and the board has no open blocking rows.
 
+## Run hygiene that cost a suite its reruns
+
+Suite 22's twelve shakedowns (see its § *Shakedown runs*) produced rules that apply to every lab run:
+
+- **Pin the model.** `KAMPAKU_AGENT_MODEL=auto` let the local router switch planners mid-run and one run
+  produced a snapshot-only plan where the beat asked for an upgrade. Set `KAMPAKU_AGENT_MODEL` and
+  `KAMPAKU_PLANNER_MODEL` to the model you are measuring in `run.env` before `up`, and record that label.
+- **A read-only job's deliverable is its completion report.** The job ledger returns a bounded report and takes
+  the **full** job UUID; the project-level view can truncate before the job you need. Keep the full id in the run
+  log (`kampaku jobs list`, `kampaku jobs show <uuid>`), and read the report rather than rebuilding it from
+  acceptance criteria.
+- **Dependency work is a work-item job.** The registry-read, installed-metadata, check-execution, and install
+  tools belong to a dispatched job, not the lead's own session. Put that route in the delegation; see the
+  [kampaku-dependencies skill](../kampaku-dependencies/SKILL.md).
+- **A write that is dispatched read-only, or called out of scope, is a product row.** Check the item's title,
+  description, criteria, and declared freeze against the scope reader's locks before retrying; do not paper over
+  it by editing the work item or replaying the job. Suite 22's F-224–F-235, F-239 are those rows.
+- **Plan ordering can gate new work.** A blocked or superseded item holds the next leaf; read
+  `kampaku projects blocked <slug>` and close it deliberately (`projects closure`, `blockers resolve`,
+  `projects release`), naming the decision in the journal.
+- **When a report's wording contradicts its own diff, correct the final answer and record the discrepancy.** The
+  durable leaf report is not silently rewritten by the operator; the suite's Evidence states what the final
+  answer corrected.
+
 ## Keep suite and probe work distinct
 
 A numbered suite is a fixed protocol for comparable scoring. A capability probe is open-ended work used to find

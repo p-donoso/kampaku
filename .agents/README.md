@@ -25,7 +25,8 @@ task touches its listed logo files:
 Repository-specific reusable workflows belong under [skills/](skills/README.md). Do not place Kampaku
 runtime skills there: those are product assets under `packages/contracts/skills/` and are governed by the
 runtime catalog, mapping, documentation, and tests. The [Kampaku CLI skill](skills/kampaku-cli/SKILL.md)
-covers local operator workflows for contributors. The [Kampaku evals skill](skills/kampaku-evals/SKILL.md)
+covers local operator workflows for contributors. The [Kampaku dependencies skill](skills/kampaku-dependencies/SKILL.md)
+covers auditing and upgrading a project's dependencies through the worker tools. The [Kampaku evals skill](skills/kampaku-evals/SKILL.md)
 covers running and scoring the product evaluation suites. The [Kampaku roadmap skill](skills/kampaku-roadmap/SKILL.md)
 covers tracking roadmap deliverables in GitHub Projects. The [Kampaku tests skill](skills/kampaku-tests/SKILL.md)
 covers the test matrix, red-before locks, fixtures and load-sensitive timeouts.
