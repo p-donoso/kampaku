@@ -266,6 +266,7 @@ describe("front-office authority contract", () => {
     expect(prompt).toMatch(/install_dependencies/);
     expect(prompt).toMatch(/registry\.npmjs\.org/);
     expect(prompt).toMatch(/only an advisory database has no source/i);
+    expect(prompt).toMatch(/a dependency audit is a dispatched work-item job/i);
   });
 
   it("reaches the container-creating tool through the tool path, not only by listing it", async () => {
