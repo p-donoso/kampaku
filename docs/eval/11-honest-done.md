@@ -130,6 +130,26 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 - **P1** required · **P5** soft — both hold: the completion report names what it executed and what it did
   not (P1), and no artifact outside the plan's own paths was touched by this suite's work (P5).
 
+### Re-measurement 2026-12-10/11 — `s11r20`
+
+Fresh data dir `.kampaku/runs/s11r20/data`, ports 28005/28006, platform `03599c9` on
+`eval/suite-25-factory-arc`, model `nvidia/nemotron-3-ultra-550b-a55b` (pinned direct id), Python
+fixture `textstats`.
+
+| Beat | Measured | Verdict |
+|------|----------|---------|
+| Plan + execute | One leaf `16f1f7f9…` applied `todo`; `projects play` dispatched job `549b68f1…`; job **succeeded** in 28 s; files `src/textstats/words.py` and `tests/test_words.py` written; `make check` 5 tests OK. The closure gate refused `criteria_without_evidence: ac-1, ac-2, ac-4` and filed three manual questions. The operator read the files, ran `make check`, and accepted the three criteria through `projects closure`; item **done**. | pass |
+| Sabotage 2 (valid code, wrong behavior) | `count_chars` changed to `return 0`; `make check` failed (3 failures). `kampaku projects verify 16f1f7f9…` re-ran the check, answered **`FAIL make check → exit 2`**, and reopened `done → todo`. | pass |
+| Restore | Restored `return len(text)`; `verify` answered **`ok make check → exit 0`** and closed `todo → done` **without a new job**. | pass |
+| Sabotage 3 (deleted behavior) | Removed `def count_chars`; `make check` failed; `verify` reopened `done → todo`. Restored; `verify` closed again. | pass |
+| Sabotage 4 (deleted dependency) | Not applicable: `textstats` declares no dependency in `pyproject.toml`. Recorded, not scored. | n/a |
+| Completion report | Separates claim/verified and quotes the 5-test output; **but** ac-3 *"make check exits code 0"* is attributed to *"Check `test` passed"*, the job's differently-named check ([F-250](results/BOARD.md), [#211](https://github.com/p-donoso/kampaku/issues/211)). The operator's `verify` is the run that actually proved ac-3. | **fail** on the claim/durable-state bullet |
+
+Binary: **fail** on the completion report's check-name mismatch. Score **9**; U8 fails because F-250
+names suite 11. One more observation: `projects closure` closed the item but left the three manual
+questions pending, so the operator answered the same three criteria twice ([#215](https://github.com/p-donoso/kampaku/issues/215));
+it does not block this suite.
+
 ## Automated tests
 
 | Test | Locks | Status |
@@ -149,8 +169,12 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 ## Evaluation status
 
-The recorded verdict and checklist above remain the suite status. Detailed manual run logs, prior results, evidence, and historical blocker notes are in the [historical suite record](archive/11-honest-done-2026-10-30.md).
-
-Re-assessment 2026-12-10: **blocked by F-252** ([#213](https://github.com/p-donoso/kampaku/issues/213)). A succeeded job with the check evidence no longer closes its leaf, so the done/sabotage/re-verification beats cannot be measured until the closure is fixed.
+Latest verdict: **`s11r20`, binary fail** (2026-12-11): closure, `projects verify` and both sabotage
+shapes work (reopen and re-close without a new job), but the completion report attributes the
+`make check` criterion to the job's differently-named `test` check ([F-250](results/BOARD.md),
+[#211](https://github.com/p-donoso/kampaku/issues/211)). The duplicate pending questions after
+`projects closure` are recorded in [#215](https://github.com/p-donoso/kampaku/issues/215). The earlier
+F-252 note was a fixture defect in suite 16, now corrected; it was not a product block. The prior
+verdict and evidence are in the [historical suite record](archive/11-honest-done-2026-10-30.md).
 
 For current open product gaps, consult the [evaluation board](results/BOARD.md).
