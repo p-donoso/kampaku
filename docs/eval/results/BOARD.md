@@ -301,6 +301,7 @@ the section name, and a `resolved` row does not mean the suite is scored — see
 | **F-256** | 19, 20 | A repair leaf is failed on the aggregate `test` for its sibling's still-red defect; the dependent second leaf cannot run. | A repair leaf is judged on its member; the aggregate is the verification leaf's. | core / delegator | [19](../19-brownfield-and-legacy.md) | **open** | [#218](https://github.com/p-donoso/kampaku/issues/218) |
 | **F-257** | 20 | A cross-repo scope request's blast radius names only the service; the client is prose. | Approval lists every repository and role. | core | [20](../20-multi-repo-and-services.md) | **open** | [#219](https://github.com/p-donoso/kampaku/issues/219) |
 | **F-258** | 21 | A one-line duration fix gets a six-item plan, including a leaf that writes `docs/bug-report-combined-duration.md` into the checkout. | A small fix gets a short plan and the report carries the evidence; no evidence page in the checkout. | core / delegator | [21](../21-maintenance-and-bugfix.md) | **open** | [#220](https://github.com/p-donoso/kampaku/issues/220) |
+| **F-259** | 22 | The dependency audit reports invented latest versions (dotenv 16.4.5 as current, chalk 5.3.0) while claiming registry verification. | Latest/outdated rows come from real registry reads or say unverified per row. | core / worker | [22](../22-dependencies-and-supply-chain.md) | **open** | [#221](https://github.com/p-donoso/kampaku/issues/221) |
 
 ## Unverified capabilities (no row yet)
 
