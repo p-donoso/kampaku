@@ -151,10 +151,24 @@ The fixture's own half is recorded because a reader comparing runs would otherwi
 journey hit the key error above. Both planes are stubbed now, which is what `kampaku dev` does when it selects stub
 mode, and it is stated here rather than papered over.
 
+### Re-measurement 2026-12-10 — the committed lock
+
+`cd apps/web && npx playwright test e2e/eval-operator-journeys.spec.ts --reporter=line` on
+`eval/suite-25-factory-arc` (commit `d9bacd9`): **6 passed, 1 failed (43.2 s)**.
+
+Journey 7 fails at its premise: the fixture's job reports `succeeded` with `checkResults: { test: true }`
+and evidence `subject: "make check"`, and the leaf reads **`blocked`**, not `done`
+(`expect(detail.item.status).toBe("done")` → *Received: "blocked"*). The evidence panel is never reached.
+This is [F-252](results/BOARD.md), [#213](https://github.com/p-donoso/kampaku/issues/213); the suite's
+U4 lock is red, so the suite is **not 10** in this window. Journeys 1–6 (intake, work order, plan, gates,
+jobs, recovery) all pass.
+
 ## Result
 
-**10 / 10.** Every journey works by clicking, every UI action produced the durable change the suite requires, and
-the four fixes it forced are locked by tests cited above (three of them verified red with the fix reverted).
+**Latest verdict: not 10** — the committed journey lock is 6/7 on 2026-12-10, with journey 7 blocked on
+[F-252](results/BOARD.md). The prior run below closed at **10 / 10**: every journey worked by clicking,
+every UI action produced the durable change the suite requires, and the four fixes it forced are locked
+by tests cited above (three verified red with the fix reverted).
 
 ## Evidence
 
