@@ -136,11 +136,13 @@ This targeted check does not rescore suite 10 or suite 25.
 
 ## Evaluation status
 
-Latest verdict: **`s10r20`, binary fail** (2026-12-10): the gate is durable, concrete and answerable in
-the web UI, but answering it does not unblock the work — plan validation rejects `make check`, the
-checkout's only declared check ([F-250](results/BOARD.md),
-[#211](https://github.com/p-donoso/kampaku/issues/211)). The prior verdict and evidence are in the
-[historical suite record](archive/10-human-in-the-loop-2026-10-30.md).
+Latest verdict: **binary pass, 10/10** on the 2026-12-11 re-assessment. `s10r20` measured the durable
+question and the blocked work; its failure was that answering did not unblock the plan because validation
+rejected `make check` ([F-250](results/BOARD.md), [#211](https://github.com/p-donoso/kampaku/issues/211)).
+F-250 is fixed (`f697bbc`) and re-driven on `s10r21`: after the expansion was approved and its question
+answered, a narrow planning turn **applied** one work item whose criterion is `` `make check` exits 0 ``,
+status `todo`, with no job — answered, unblocked, not marked done. The prior verdict and evidence are in
+the [historical suite record](archive/10-human-in-the-loop-2026-10-30.md).
 
 For current open product gaps, consult the [evaluation board](results/BOARD.md).
 
@@ -161,3 +163,24 @@ this run, so the oracle that F-250 blocks (*answering unblocks the linked work*)
 the fix. A later retry with `glm-5.3-flash`, after capacity returned, delegated the plan and stopped at the
 turn's 25-minute budget without persisting anything — latency, not the validator. The row stays `in_progress`
 until a planning turn finishes and the plan applies.
+
+### F-250 re-drive — `s10r21`: the plan applies, the work is not done
+
+Fresh data dir `.kampaku/runs/s10r21/data`, fixture `textstats`, `z-ai/glm-5.3-flash` pinned, ports
+28000/28001. Prompt 1 parked expansion `1bcac26d…` (blast radius and cost stated) and raised durable
+question `fd2f2db2…`; the request was approved and the question answered. A later narrow turn asked for
+one leaf and got exactly that:
+
+```
+item b960493d-9d53-405b-adb7-a19277a34123  Email notification module with unconfigured-path tests
+  status: todo        assignee: textstats-lead        jobs: 0
+  AC: `make check` exits 0; the completion report quotes the verbatim output and exit code
+```
+
+The check the checkout declares (`make check`, from the root Makefile) is what the plan wrote and what
+validation accepted. The item is `todo`, not `done`: the answer unblocked the work without completing it,
+which is the oracle's second half. The lock (`delegator/plan-validation.test.ts`, red before, 15/15
+after) covers the gate; this run covers the durable question and the applied plan.
+
+The first combined attempt and an earlier planning turn were capacity/latency casualties (429, then a
+25-minute budget), and they are recorded as such rather than as failures of the plan gate.

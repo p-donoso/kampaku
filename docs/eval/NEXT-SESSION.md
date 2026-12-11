@@ -1,4 +1,4 @@
-# Resume pointer — 25/25 assessed; 01/07/08/09/13/14/16/19/23/24 green; 15 has only its docs half open
+# Resume pointer — 25/25 assessed; 01/07/08/09/10/13/14/16/19/23/24 green; 15 has F-265 open
 
 The 2026-12-10/11 re-assessment measured **01–07, 09–14 and 16–25**; suite **08** stays at the `s08r29` 10/10 measured on `0eab347`, and `git diff 0eab347..HEAD -- apps/core/src apps/worker/src apps/web/src packages/contracts` is empty, so no product change has landed since. Suite **16 is back at 10/10**:
 its red lock was a fixture defect (the job claimed `report.md` without writing it), not a product block;
@@ -15,7 +15,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 04 | fail, bundled refusal | F-245 / #204 |
 | 05 | fail, clarify re-dispatched | F-243 / #199 |
 | 06 | fail, no seed commit + neutral Python | F-248 / #209, F-249 / #210 |
-| 10 | fix landed, fresh planning run capacity-blocked | F-250 / #211 (in_progress) |
+| 10 | **10/10 re-assessment** — `s10r21` plan applied, `todo` | F-250/#211 resolved |
 | 11 | fail, report misnames the check | F-250 / #211; duplicate gates #215 |
 | 12 | fail, refusal not a record | F-251 / #212 |
 | 13 | **10/10 re-assessment** — resume+cancel fresh `s13r41` | F-254/#216 resolved |
@@ -36,7 +36,7 @@ No suite is unmeasured. `s08r41` is the fresh execution: the plan was operator-a
 
 ## Next, in order
 
-1. Fix F-265: a request about one project must not cause a documentation write on another project without a scope request and its approval (the `kampaku-manager` delegation published a platform page on `s15r43`). Then re-drive suite 15 prompt 1. F-262/F-263/F-264 are fixed and re-driven on `s15r42`.
+1. Fix F-265: a request about one project must not cause a documentation write on another project without a scope request and its approval (the `kampaku-manager` delegation published a platform page on `s15r43`). Then re-drive suite 15 prompt 1. F-250 is resolved on `s10r21` (one leaf applied with `make check`, `todo`); F-262/F-263/F-264 are fixed on `s15r42`.
 2. Keep the open execution findings in view:
    - **F-250 / #211** — fixed in `f697bbc` (the verifiable-criterion gate accepts the runner vocabulary;
      lock red→15/15). The fresh `s10r21` run reached the parked question and then hit provider 429 on the
