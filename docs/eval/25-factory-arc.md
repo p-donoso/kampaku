@@ -222,3 +222,21 @@ Lock: `apps/core/tests/eval/a-delegation-keeps-the-operators-no-apply.test.ts` w
 control) and is 2/2 after. The row stays **in_progress** until beat 4 is re-driven on a fresh data dir and the
 preview reaches a durable approval gate; the guard removes the inversion, but the persisted-preview half is
 beat 4's own oracle (F-247, [#208](https://github.com/p-donoso/kampaku/issues/208)).
+
+### Beat 4 re-drive — `s25r41`: a durable preview, a durable gate, `todo` items, zero jobs
+
+Fresh data dir `.kampaku/runs/s25r41/data`, project `shorturl` with an operator-seeded git checkout
+(`README.md`, `Makefile` target `check`, `src/app.py` stub), model `z-ai/glm-5.3-flash`.
+
+| Beat | Measured |
+|------|----------|
+| preview request | *"Show me the plan for the first vertical slice… Produce the plan preview and stop. Do not apply it, do not run jobs"* — the front office delegated a preview objective (the F-243 guard held) and returned a three-leaf preview with a **durable reference** `plan-95de3a24-fb60-…` (fingerprint + content hash), plus a durable `single_choice` gate `vs1-leaf-a-check` about Leaf A's undeclared scoped check. 0 jobs, checkout untouched. |
+| approval + apply | The gate was answered, the operator approved the reference, and a second turn applied it. The apply boundary refused Leaf A's undeclared scoped check, a second gate (`vs1-leaf-a-gate-v2`) was raised and answered, the plan was re-previewed as `plan-e0931c62-0c0f-…` with **zero checkFindings**, and the apply persisted **4 work items (1 container + 3 leaves), all `todo`**, stable ids, owners and gates. 0 jobs; both trees clean. |
+| durability | `plan.previewed` events carry the reference, plan, fingerprint, content hash and a 24 h expiry; `plan.approved` events record the approval. `plans approve` accepts the reference/fingerprint/hash. |
+
+The first apply attempt also exposed a defect in the F-243 guard itself: it read *"do not execute any job"* as
+*"do not apply"* and refused the legitimate apply-without-execution path. `832a1bd` splits the two constraints;
+the control is in the same lock (4/4).
+
+**F-243 and F-247 are resolved.** The arc as a whole is **not** re-scored here: beats 5–14 (execution, the
+second language, the brownfield slice, shipment, sabotage) were not re-driven in this run.

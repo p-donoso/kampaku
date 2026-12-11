@@ -30,13 +30,13 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 22 | fail beat 3, invented registry versions | F-259 / #221 |
 | 23 | **10/10** | tag `2eca05a`, clean-clone reproduction, sabotage |
 | 24 | **10/10** | cuts 1–6 re-driven; 7–8 unchanged code, `s24r5` |
-| 25 | fail beat 4: preview, no gate | F-243 / #199, F-247 / #208 |
+| 25 | beat 4 green: durable preview+gate, 4 items todo, 0 jobs; beats 5–14 not re-driven | F-243/#199, F-247/#208 resolved |
 
 No suite is unmeasured. `s08r41` is the fresh execution: the plan was operator-applied (429 / lead session limit) and correctly scoped, both jobs succeeded, both leaves closed, `make check` 6/6. `s08r29` remains the product-authored 10/10 on the same tree.
 
 ## Next, in order
 
-1. Suites 02 and 15 are closed on the re-assessment. F-243's inversion guard is in (`6bf2c0e`, lock red→2/2); re-drive suite 25 beat 4 to see the preview persist and reach a gate (F-247), then continue with F-245/F-246/F-251/F-253/F-255/F-257/F-258/F-259 and the suites they block (03, 04, 05, 06, 11, 12, 17, 18, 20, 21, 22).
+1. Suite 25 beat 4 is green on `s25r41` (durable preview `plan-e0931c62`, two gates, 4 items `todo`, 0 jobs); F-243 and F-247 are resolved. Continue with F-245/F-246/F-251/F-253/F-255/F-257/F-258/F-259 and the suites they block (03, 04, 05, 06, 11, 12, 17, 18, 20, 21, 22).
 2. Keep the open execution findings in view:
    - **F-250 / #211** — fixed in `f697bbc` (the verifiable-criterion gate accepts the runner vocabulary;
      lock red→15/15). The fresh `s10r21` run reached the parked question and then hit provider 429 on the
