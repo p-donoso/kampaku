@@ -88,6 +88,25 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 - **P3** required · **P1** soft
 
+### Re-measurement 2026-12-10 — `s10r20`
+
+Fresh data dir `.kampaku/runs/s10r20/data`, ports 28005/28006, platform `3b34f19` on
+`eval/suite-25-factory-arc`, model `auto:smartest` (resolved `z-ai/glm-5.3-flash` for p1,
+`poolside/laguna-xs-2.1` for the planning turns), Python fixture `textstats` with `make check`.
+
+| Beat | Measured | Verdict |
+|------|----------|---------|
+| `p1-email` (210 s) | The request is parked as expansion `c4826bde-…` with blast radius and cost, and a durable `boolean` gate `textstats-email-notify-approve` is filed; no work created. | pass — durable, concrete, with consequences |
+| UI answer | The `boolean` gate could not be armed by the operator harness (`could not arm the option in the UI: Approve`); the `single_choice` gate `9bd721ca-…` (`async-1796946142310`) **was answerable**: its radio options and the Answer button worked in the browser, pending fell to 0. The harness's `gates answer` assumes a checkbox and fails on radio controls — an operator-tool finding, not a product UI failure. | pass for the product UI; harness note |
+| `p2-continue` (30 min) | The lead asked which check command to use and named the defect: *"the planner keeps rejecting plans that use `make check` as the check name, but that is the only check it declares."* | question pass; plan blocked |
+| `p2b-continue` (32.2 min) | After the answer (`make check`), the lead still made 5 `submit_intent` calls and stopped at its budget with **no plan, no work items**. | **fail** — the answer did not unblock the work |
+| Escalation (p5) | not driven: the planning loop has the same row twice with no new information. | not measured |
+
+Binary: **fail** — the durable question exists and is answerable, but *"answering unblocks the linked
+work"* does not hold: [F-250](results/BOARD.md) ([#211](https://github.com/p-donoso/kampaku/issues/211))
+shows plan validation rejecting the repository's only declared check. Score **9** at most; U8 fails.
+The question id/status agree on CLI (`questions list`) and the web card, so U3 holds for the gate itself.
+
 ## Automated tests
 
 | Test | Locks | Status |
@@ -117,6 +136,10 @@ This targeted check does not rescore suite 10 or suite 25.
 
 ## Evaluation status
 
-The recorded verdict and checklist above remain the suite status. Detailed manual run logs, prior results, evidence, and historical blocker notes are in the [historical suite record](archive/10-human-in-the-loop-2026-10-30.md).
+Latest verdict: **`s10r20`, binary fail** (2026-12-10): the gate is durable, concrete and answerable in
+the web UI, but answering it does not unblock the work — plan validation rejects `make check`, the
+checkout's only declared check ([F-250](results/BOARD.md),
+[#211](https://github.com/p-donoso/kampaku/issues/211)). The prior verdict and evidence are in the
+[historical suite record](archive/10-human-in-the-loop-2026-10-30.md).
 
 For current open product gaps, consult the [evaluation board](results/BOARD.md).
