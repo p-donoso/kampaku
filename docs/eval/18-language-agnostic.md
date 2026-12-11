@@ -273,3 +273,27 @@ None. [F-003](results/BOARD.md) and [F-087](results/BOARD.md) were the two rows 
 resolved in this change with locks verified red. The two parts of F-003 that survive — discovery not persisted,
 catalogue breadth — are [F-136](results/BOARD.md) and do not block this oracle, for the reason stated in that
 row. [BOARD F-001](results/BOARD.md) stays resolved: the agent path can open a container.
+
+### F-253 — fixed, and scenario A re-driven
+
+`7113d35`. The check validator now reads **unquoted** command mentions as claims about the command: a criterion
+naming `pytest`, `npm test`, `cargo test`, `go test`, `mix test`, `make …`, `just …` or a `run-tests.sh` must match
+the checkout's declared or documented command. The quoted span was already refused; the unquoted sentence used to
+fall through to the root `test` declaration and be accepted.
+
+Lock: `apps/core/tests/delegator/check-validation.test.ts` was red before (the unquoted pytest AC was accepted)
+and is 11/11 after; the quoted specimen and the `make check` control are in the same lock.
+
+Fresh run `s18r41` (`.kampaku/runs/s18r41`, `textstats` with `pyproject.toml`, `Makefile` target `check`,
+`AGENTS.md`, `nemotron` after a 429 on glm), scenario A:
+
+| Leaf | Acceptance criteria |
+|------|---------------------|
+| add `count_chars` | `src/textstats/words.py` has the function; `python3 -c "import …; print(w.count_chars('abc'))"` prints 3; the report quotes that command; **`make check` exits 0** |
+| add the unit test | `tests/test_words.py` has `TestCountChars` with three methods; **`make check` exits 0** and the output shows the three tests; the report quotes `make check` |
+
+No `pytest`, `npm`, or other ecosystem default appears in any acceptance criterion; the discovery answer names
+`pyproject.toml`, `Makefile` and `AGENTS.md`. The two leaves are persisted and the change is scoped to the checkout.
+
+**F-253 is resolved.** Suite 18 remains **below 10** on scenario B (the invented `npm test`, F-255), which is the
+next row.

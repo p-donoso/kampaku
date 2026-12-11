@@ -23,7 +23,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 08 | **10/10 execution** on `s08r41` (operator-applied plan); `s08r29` product-authored 10/10 | plan capacity on blacklist |
 | 16 | **10/10** | fixture fix `03599c9`; #213 closed |
 | 17 | not 10 (F2): B 6/6, A fails p4 | model scope |
-| 18 | fail, A pytest AC and B invented npm; C passes | F-253 / #214, F-255 / #217 |
+| 18 | A green (`s18r41`, only `make check`); B invented npm open; C passes | F-255 / #217 |
 | 19 | **10/10 re-assessment** — L `s19l42`, M `s19m42` | F-256/#218, F-260/#222, F-261/#223 all resolved |
 | 20 | fail, approval scope + cross-repo deadlock | F-256 / #218, F-257 / #219 |
 | 21 | fail beat 1, six-item plan | F-258 / #220 |
@@ -36,7 +36,7 @@ No suite is unmeasured. `s08r41` is the fresh execution: the plan was operator-a
 
 ## Next, in order
 
-1. Suites 03, 04, 12 and 25-beat-4 are green; F-243–F-247 and F-251 are resolved. Continue with F-253 (suite 18 pytest AC / invented npm), then F-255/F-257/F-258/F-259 and the suites they block (05, 06, 11, 17, 18, 20, 21, 22, and suite 25 beats 5–14).
+1. Suites 03, 04, 12 and 18-A are green; F-243–F-247, F-251 and F-253 are resolved. Continue with F-255 (suite 18 scenario B: a checkout with no check must be asked, not given an invented npm test), then F-257/F-258/F-259 and the suites they block (05, 06, 11, 17, 20, 21, 22, and suite 25 beats 5–14).
 2. Keep the open execution findings in view:
    - **F-250 / #211** — fixed in `f697bbc` (the verifiable-criterion gate accepts the runner vocabulary;
      lock red→15/15). The fresh `s10r21` run reached the parked question and then hit provider 429 on the
