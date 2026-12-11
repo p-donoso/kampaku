@@ -805,8 +805,8 @@ Fresh data dir `.kampaku/runs/s19m40/data`, ports 28005/28006, platform `cc2be9f
 | Artifact | `orders` 4/4, `contract` 3/3, `cli` green; `packages/contract` diff empty; the change is `packages/orders` only. | pass |
 | Prompt 4 / 5 | not driven: the leaves cannot close. | not measured |
 
-Binary: **fail** only on scenario L (F-256). The M closure (F-260) and the retry no-op (F-261) are fixed
-and re-run green on `s19m41`/`s19m42`. The prior green `s19r33` remains its own run.
+Binary: **pass** on the fresh re-assessment: M green on `s19m42`, L green on `s19l42` (below). The M closure
+(F-260), the retry no-op (F-261) and the aggregate-on-a-member repair (F-256) are fixed and re-run green.
 
 ### F-261 — the retry no-op, fixed
 
@@ -816,3 +816,41 @@ criteria. Lock `apps/worker/tests/a-retry-recognizes-the-landed-deliverable.test
 (1 failed, 2 controls) and is 3/3 after; worker 44 files / 214 tests green. Fresh `s19m42`: both leaves
 done, `orders` 4/4, `contract` 3/3, `cli` green, contract diff empty. The suite remains below 10 only on
 scenario L (F-256).
+
+### F-256 — the aggregate-on-a-member repair, fixed and re-run
+
+The episode. `s19r31`/`s19r40`'s parse repair landed `src/ledger/parse.py` +2 and `checks/test_parse.py` went
+**ok**, but the leaf was failed on `./run-tests.sh`, which was still red on `totals.py` — the other leaf's
+defect. F-164's rule (a criterion is the plan's statement of what proves the leaf) made the plan's
+`./run-tests.sh exits 0` unsatisfiable until both repairs landed, and the totals leaf sat behind the parse leaf.
+
+The fix, in two readings of one decision (`leaf-checks.ts` decides the required set):
+
+- **Dispatch.** A repair leaf whose only success criterion is the aggregate runner and whose text names the
+  source file it repairs is required to pass the **single runner member** that exercises that file
+  (`src/ledger/parse.py` -> `checks/test_parse.py`). Two matches stay the aggregate: ambiguity is the plan's
+  to state. `22f3470`.
+- **Closure.** A red record about a **declared check outside that required set** is the sibling's state, not
+  this leaf's failure — read in the structured evidence, the quality gate's check-record arm, the quality
+  gate's evidence arm, and criterion coverage. `bb69a9f`.
+
+Locks: `apps/core/tests/pm/leaf-checks.test.ts` (red before: 2 failed, 1 control; green 23/23) and
+`apps/core/tests/pm/done-honesty.test.ts` (red before: 1 failed, 2 controls; green 21/21).
+
+Fresh run `s19l42` (data dir `.kampaku/runs/s19l42/data`, ports 28006/28007, `glm-5.3-flash` pinned; the
+plan was operator-applied with the two leaf texts the product wrote on `s19r40`, because provider keys were
+capacity-blocked and `poolside` hit its step limit):
+
+| Beat | Measured |
+|------|----------|
+| dispatch | job `96924e03` carried `requiredChecks: ["checks/test_parse.py"]`; job `7bed6bdb` carried `["checks/test_totals.py"]` — not `test` |
+| parse leaf | job succeeded, `src/ledger/parse.py` **+2**, its member **ok**; the job also recorded the aggregate red (expected: `totals` still broken) and the closure **closed** it `done` |
+| totals leaf | released after the parse leaf; job succeeded, `src/ledger/totals.py` **+1/−1**, its member **ok**, closure closed it `done` |
+| after | `./run-tests.sh` exit **0**, both checks **ok**; `total([]) == 0`, `total([('coffee',350),('tea',-50)]) == 300`; `parse_lines("# note\ncoffee:350")` works |
+| layout | `git status --porcelain` names only `src/ledger/parse.py` and `src/ledger/totals.py`; no file added, moved or renamed |
+| operator acts | the two leaves' `ac-2`/`ac-3` (prose about the files) were manual-evidence questions, answered once each with the diff read; the check criteria closed on the product's own records |
+
+The run used the **execution proxy**: the plan was operator-applied because no planner model had capacity, and
+that is recorded rather than claimed as a product-planned L. The product wrote this plan on `s19r40` and the
+prior fully product-planned green is `s19r33`. What is measured here is the path F-256 broke: dispatch,
+execution and closure of two dependent repairs.
