@@ -25,19 +25,18 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 19 | fail L, repair deadlock | F-256 / #218 |
 | 20 | fail, approval scope + cross-repo deadlock | F-256 / #218, F-257 / #219 |
 | 21 | fail beat 1, six-item plan | F-258 / #220 |
+| 22 | fail beat 3, invented registry versions | F-259 / #221 |
 | 25 | fail beat 4: preview, no gate | F-243 / #199, F-247 / #208 |
 
 Not re-run: **08** (`s08r29`, 2026-12-10, same tree; only a test fixture changed since) and **15**
-(`s15r2` + `f131r1`, 2026-12-10; contract unchanged). **22–24** remain; their last green runs are
-`s22r12`, `s23r5`, `s24r5` (2026-12-10).
+(`s15r2` + `f131r1`, 2026-12-10; contract unchanged). **23–24** remain; their last green runs are `s23r5`, `s24r5` (2026-12-10).
 
 ## Next, in order
 
-1. Re-run **22, 23, 24** on fresh data dirs, one at a time, against the current tree. The closure path
+1. Re-run **23, 24** on fresh data dirs, one at a time, against the current tree. The closure path
    works: suite 11's `s11r20` reopened and re-closed a leaf through `kampaku projects verify` with no
    new job.
-   - **22 (dependencies):** the `maint-cli` baseline must already carry suite 21's `1h30m` fix (the
-     `s22r7` copy still throws); apply that fixture fix or use a post-21 copy, then run the six beats.
+   - **22 is measured** (`s22r40`): beats 1–2 pass, beat 3 invents registry versions (F-259).
    - **23 (shipment):** the seed still has no initial commit (**F-248 / #209**); use a fixture that is
      an existing git repository with commits, or fix the bootstrap first.
 2. Keep the open execution findings in view:
