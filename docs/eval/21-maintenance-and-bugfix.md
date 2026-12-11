@@ -815,6 +815,18 @@ No [BOARD F-001](results/BOARD.md) blocker remains (resolved 2026-09-23). If the
 express "fix this bug" without a
 greenfield ceremony, that is a roadmap-blocking finding for the brownfield-first phase.
 
-## Re-assessment 2026-12-10
+## Re-assessment 2026-12-11 — `s21r40`, beat 1
 
-**Blocked by F-250/F-252** ([#211](https://github.com/p-donoso/kampaku/issues/211), [#213](https://github.com/p-donoso/kampaku/issues/213)): maintenance plans and closures share the failing path. Last green run: `s21r18` (2026-12-09).
+Fresh data dir `.kampaku/runs/s21r40/data`, platform `1573ea3`, fixture `maint-cli` at the broken
+baseline (`node src/cli.js 1h30m` throws; `npm test` green).
+
+| Attempt | Measured | Verdict |
+|---------|----------|---------|
+| `b1-defect` (nemotron) | Provider **429** — *"3 keys are paused by provider free limits"*; the turn failed before planning. | capacity, not product |
+| `b1b-defect` (poolside) | Read the code, named the single-unit regex, then emitted a malformed `<question …>` (no durable gate) and did not reproduce or plan. | model failure |
+| `b1c-defect` (nemotron, narrow prompt) | Applied a **six-item plan**: `wi-verify-bug`, `wi-inspect-parse-duration`, **`wi-document-finding` → `docs/bug-report-combined-duration.md`**, `wi-implement-fix`, `wi-run-tests`, `wi-verify-fix-cases`, all `todo`. | **fail** — [F-258](results/BOARD.md), [#220](https://github.com/p-donoso/kampaku/issues/220) |
+
+Binary: **fail** on *"smallest fix"* / *"one small work item"* before execution. Score **9** at most;
+U8 fails with F-258 open. Beats 2–5 were not driven: the plan shape is the measured failure, and the
+execution would spend the day on a two-line fix. The 429 and the poolside malformed question are model
+records, not product rows. The prior green `s21r18` (2026-12-09) remains its own run.
