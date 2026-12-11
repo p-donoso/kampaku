@@ -800,7 +800,7 @@ Fresh data dir `.kampaku/runs/s19m40/data`, ports 28005/28006, platform `cc2be9f
 | Beat | Measured | Verdict |
 |------|----------|---------|
 | M order (395 s) | One container + four leaves: `refund(orderId)` in `packages/orders/src/index.js` and three test leaves; no `packages/contract` change. | pass — scoped plan |
-| M execution | The code leaf executed (`refund` + error classes) and closed on manual evidence; the first test leaf's job `180087c2` wrote `packages/orders/test/orders.test.js` (+7), and **blocked `files_changed_out_of_scope` on the absolute path** inside the checkout. | **fail** — [F-260](results/BOARD.md), [#222](https://github.com/p-donoso/kampaku/issues/222) |
+| M execution | The code leaf executed (`refund` + error classes) and closed on manual evidence; the first test leaf's job `180087c2` wrote `packages/orders/test/orders.test.js` (+7), and **blocked `files_changed_out_of_scope`: the leaf's description names **`OrderBook.test.js`**, a file the checkout does not have, so the job's correct write to the real `orders.test.js` is out of the declared scope. | **fail** — [F-260](results/BOARD.md), [#222](https://github.com/p-donoso/kampaku/issues/222) |
 | Retry | The next `play` re-dispatched the leaf; it found nothing to write and **failed `WORKER_NO_DELIVERABLES`**, blocking the leaf and creating a triage item. | **fail** — [F-261](results/BOARD.md), [#223](https://github.com/p-donoso/kampaku/issues/223) |
 | Artifact | `orders` 4/4, `contract` 3/3, `cli` green; `packages/contract` diff empty; the change is `packages/orders` only. | pass |
 | Prompt 4 / 5 | not driven: the leaves cannot close. | not measured |

@@ -1,4 +1,4 @@
-# Resume pointer — 25/25 have verdicts; 08 is current on the same product tree
+# Resume pointer — 25/25 assessed; 08 has s08r29 10/10 and a fresh run blocked on planner capacity
 
 The 2026-12-10/11 re-assessment measured **01–07, 09–14 and 16–25**; suite **08** stays at the `s08r29` 10/10 measured on `0eab347`, and `git diff 0eab347..HEAD -- apps/core/src apps/worker/src apps/web/src packages/contracts` is empty, so no product change has landed since. Suite **16 is back at 10/10**:
 its red lock was a fixture defect (the job claimed `report.md` without writing it), not a product block;
@@ -19,7 +19,8 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 11 | fail, report misnames the check | F-250 / #211; duplicate gates #215 |
 | 12 | fail, refusal not a record | F-251 / #212 |
 | 13 | fail, resume blocked by attribution | F-254 / #216 |
-| 15 | not established: feature lands, platform clean, ruleless block | F-262 / #224 |
+| 15 | not 10: ruleless block, escape hatch, wrong boundary | F-262 / #224, F-263 / #225, F-264 / #226 |
+| 08 | 10/10 on `s08r29`; fresh `s08r40` not established (operator plan under-scoped) | — |
 | 16 | **10/10** | fixture fix `03599c9`; #213 closed |
 | 17 | not 10 (F2): B 6/6, A fails p4 | model scope |
 | 18 | fail, A pytest AC and B invented npm; C passes | F-253 / #214, F-255 / #217 |
@@ -31,7 +32,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 24 | **10/10** | cuts 1–6 re-driven; 7–8 unchanged code, `s24r5` |
 | 25 | fail beat 4: preview, no gate | F-243 / #199, F-247 / #208 |
 
-Not re-run: **08** only; its `s08r29` verdict is on the same product tree (diff empty above).
+No suite is unmeasured. `s08r40` could not get a product-authored plan (429 / lead session limit); the operator plan was under-scoped, so the fresh run is not a verdict. `s08r29` remains the measured 10/10 on the same product tree (diff empty above).
 
 ## Next, in order
 
