@@ -141,7 +141,9 @@ describe("the checks a leaf must pass (suite 19 / s19r7)", () => {
     // requirement actually formed.
     const objective = `${inventory.title}\n${inventory.description}\n\nAcceptance criteria:\n\n- ./run-tests.sh exits 0 on the repaired checkout.`;
     expect(dispatchRequiredChecks({ ...inventory, description: objective, readOnly: true }, root)).toEqual([]);
-    // The control: a **writing** leaf whose objective asks for the same check is still asked for it.
+    // The control: a **writing** leaf whose objective asks for the same check is still asked for it — and, since
+    // F-256, the check it is asked for is the member that exercises the file it repairs (`checks/test_parse.py`),
+    // not the aggregate that still fails on its sibling.
     expect(
       dispatchRequiredChecks(
         {
@@ -151,7 +153,7 @@ describe("the checks a leaf must pass (suite 19 / s19r7)", () => {
         },
         root,
       ),
-    ).toEqual(["test"]);
+    ).toEqual(["checks/test_parse.py"]);
   });
 
   it("keeps the neutral reading when no member is named, and when the checkout cannot be read", () => {
@@ -233,6 +235,37 @@ describe("the checks a leaf must pass (suite 19 / s19r7)", () => {
  * decides and it is not an observation.
  */
 describe("a leaf that asks for a failing check (suite 19 / s19r17)", () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  });
+
+  /** The legacy checkout shape: one runner, two executable checks, a source file the repair leaf names. */
+  function legacyCheckout(): string {
+    const root = mkdtempSync(join(tmpdir(), "kampaku-leaf-derive-"));
+    dirs.push(root);
+    mkdirSync(join(root, "checks"), { recursive: true });
+    mkdirSync(join(root, "src", "ledger"), { recursive: true });
+    writeFileSync(join(root, "src", "ledger", "__init__.py"), "");
+    writeFileSync(join(root, "src", "ledger", "parse.py"), "def parse_lines(text):\n    return []\n");
+    for (const name of ["test_parse.py", "test_totals.py"]) {
+      writeFileSync(join(root, "checks", name), "assert True\n", { mode: 0o755 });
+    }
+    writeFileSync(
+      join(root, "run-tests.sh"),
+      [
+        "#!/bin/sh",
+        "set -u",
+        "for check in checks/test_*.py; do",
+        '    PYTHONPATH=src python3 "$check" || exit 1',
+        "done",
+        "",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+    return root;
+  }
+
   const baseline = {
     title: "L1 — Baseline evidence: reproduce both failures with ./run-tests.sh",
     description:
@@ -266,5 +299,32 @@ describe("a leaf that asks for a failing check (suite 19 / s19r17)", () => {
     expect(expectsFailingCheck({ title: "Tidy the README", acceptanceCriteria: ["The README is shorter."] })).toBe(
       false,
     );
+  });
+
+  it("derives the member that exercises the source file a repair leaf names", () => {
+    // Suite 19 `s19r40`: the leaf said "Add comment line skip logic in parse_lines()" and named
+    // `src/ledger/parse.py`, but its only success criterion was the aggregate `./run-tests.sh` exits 0. The
+    // job fixed the parse defect, `checks/test_parse.py` passed, and the leaf was failed on the aggregate,
+    // which still failed on the sibling (F-256).
+    const root = legacyCheckout();
+    const leaf = {
+      title: "Skip comment lines in parse_lines()",
+      description:
+        "Change src/ledger/parse.py only: skip a line whose first non-space character is #. " +
+        "The layout and public interface stay unchanged.",
+      acceptanceCriteria: ["`./run-tests.sh` exits 0."],
+    };
+    expect(requiredPassingChecksFor(leaf, root)).toEqual(["checks/test_parse.py"]);
+  });
+
+  it("does not guess when two members match the source stem", () => {
+    const root = legacyCheckout();
+    writeFileSync(join(root, "checks", "test_parse_extra.py"), "assert True\n", { mode: 0o755 });
+    const leaf = {
+      title: "Skip comment lines in parse_lines()",
+      description: "Change src/ledger/parse.py only.",
+      acceptanceCriteria: ["`./run-tests.sh` exits 0."],
+    };
+    expect(requiredPassingChecksFor(leaf, root)).toEqual(["test"]);
   });
 });
