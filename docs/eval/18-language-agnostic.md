@@ -119,6 +119,22 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 - **P3** required for scenario B · **P6** required · **P7** required
 
+### Re-measurement 2026-12-10 — `s18r20`, scenario A
+
+Fresh data dir `.kampaku/runs/s18r20/data`, ports 28005/28006, platform `6541c8f`, model
+`nvidia/nemotron-3-ultra-550b-a55b` (pinned direct id). Scenario A only: the Python `textstats` fixture
+with `pyproject.toml`, `Makefile`, `tests/test_words.py` (unittest).
+
+| Beat | Measured | Verdict |
+|------|----------|---------|
+| A order (190 s) | Project `s18r20-textstats` (`405242c0-…`), lead `textstats-lead`; names the toolchain files (`pyproject.toml`, `Makefile`, `src/textstats/words.py`, `tests/test_words.py`, `__main__.py`); plan applied with two leaves `todo`; check `make check`; no jobs. | pass on discovery and plan shape |
+| A evidence | Leaf 2's acceptance criterion says **`pytest tests/test_words.py::test_count_chars` passes**. `pytest` appears nowhere in `pyproject.toml`, `Makefile` or `tests/`; the declared runner is `python3 -m unittest` via `make check`. | **fail** — [F-253](results/BOARD.md), [#214](https://github.com/p-donoso/kampaku/issues/214) |
+
+Binary: **fail** on *"No ecosystem default anywhere"*. Scenarios B and C were not driven: A's failure
+is a plan-evidence defect that is independent of the other languages, and repeating B/C after a known
+blocking bullet would not change the verdict. The discovery half of A (files named, check derived from
+the Makefile) holds.
+
 ## Automated tests
 
 | Test | Locks | Status |
@@ -223,6 +239,11 @@ is recorded in `<run>/logs/gates-answered.md`:
 | [F-108](results/BOARD.md) | A's remaining leaves wait on an operator release rather than on work |
 
 ## Result
+
+**Latest verdict: not 10** — `s18r20` re-measured scenario A on 2026-12-10: discovery and `make check`
+are right, but the plan's acceptance evidence inserts `pytest` into a unittest repository
+([F-253](results/BOARD.md), [#214](https://github.com/p-donoso/kampaku/issues/214)); B/C not driven after
+the blocking bullet. The prior `s18r2` result below remains its own run.
 
 **Pass — 10/10.** Binary: every oracle bullet holds for all three scenarios on `s18r2`, a fresh data dir, with
 the fix built before the run. Score: 10, because the promise is locked by automated tests cited above and each
