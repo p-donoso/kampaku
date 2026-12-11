@@ -800,11 +800,10 @@ Fresh data dir `.kampaku/runs/s19m40/data`, ports 28005/28006, platform `cc2be9f
 | Beat | Measured | Verdict |
 |------|----------|---------|
 | M order (395 s) | One container + four leaves: `refund(orderId)` in `packages/orders/src/index.js` and three test leaves; no `packages/contract` change. | pass — scoped plan |
-| M execution | The code leaf executed (`refund` + error classes) and closed on manual evidence; the first test leaf's job `180087c2` wrote `packages/orders/test/orders.test.js` (+7), and **blocked `files_changed_out_of_scope`: the leaf's description names **`OrderBook.test.js`**, a file the checkout does not have, so the job's correct write to the real `orders.test.js` is out of the declared scope. | **fail** — [F-260](results/BOARD.md), [#222](https://github.com/p-donoso/kampaku/issues/222) |
+| M execution | The code leaf executed (`refund` + error classes) and closed on manual evidence; the test leaf's description named **`OrderBook.test.js`** (absent). Fixed in `83769e8`: an absent test-shaped path resolves to the only test file in its directory, or refuses to guess when there are two. Re-run fresh as `s19m41`: both leaves `done`, `orders` 4/4, `contract` 3/3, `cli` green, `packages/contract` diff empty. | **fixed** — F-260 resolved, lock `pm/a-test-leaf-names-the-file-the-checkout-has.test.ts` (red before, 3/3 after) |
 | Retry | The next `play` re-dispatched the leaf; it found nothing to write and **failed `WORKER_NO_DELIVERABLES`**, blocking the leaf and creating a triage item. | **fail** — [F-261](results/BOARD.md), [#223](https://github.com/p-donoso/kampaku/issues/223) |
 | Artifact | `orders` 4/4, `contract` 3/3, `cli` green; `packages/contract` diff empty; the change is `packages/orders` only. | pass |
 | Prompt 4 / 5 | not driven: the leaves cannot close. | not measured |
 
-Binary: **fail** on the M closure. The scope, contract boundary and tests hold; the two closure gates are
-product defects. Score **9** at most; U8 fails with F-256/F-260/F-261. The prior green `s19r33` remains
-its own run.
+Binary: **fail** overall on scenario L (F-256) and the retry no-op (F-261). The M closure is fixed and
+re-run green on `s19m41`. The prior green `s19r33` remains its own run.
