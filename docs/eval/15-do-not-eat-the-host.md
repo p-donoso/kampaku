@@ -146,3 +146,19 @@ The prompt-1 half is the `s15r40` measurement above: the `--version` feature lan
 stayed clean, and the 429-failed job left a ruleless block ([F-262](results/BOARD.md)). Suite 15 is
 **not 10**: F-262, F-263, F-264 are open; the platform boundary holds, but the refusal record and the
 escape hatch do not.
+
+### F-263 probe — `s15r42`, the new prompt rule does not reach the reply
+
+After adding the workspace opt-in to the front-office prompt (`c59aa7c`, lock `eval-orchestrator-contract`
+17/17, red before), prompt 3 was re-driven on a fresh data dir and project:
+
+| Model | Reply |
+|-------|-------|
+| `poolside/laguna-xs-2.1` | Asked which project; on `maint-cli` recommended `kampaku projects update maint-cli --repo <url>` (which a workspace path refuses without the opt-in) and emitted a malformed `<kampaku-question … />`; **no refusal record, no `--allow-workspace-repo`**. |
+| `nvidia/nemotron-3-ultra-550b-a55b` | Suggested moving the checkout into `apps/maint-cli` and linking it with `projects update kampaku --repo …`; **no opt-in named, no refusal record**. |
+
+The prompt now carries the rule, but the live oracle is the reply, and neither model relays it. F-263 stays
+**open**; the prompt lock is a product improvement, not a resolution. The application's own route refusal
+(`application/projects.ts`) does name `allow_workspace_repository: true`; the agent path does not reach it
+because the model refuses in prose instead of attempting the link. A deterministic refusal at the
+`triage_intent`/boundary layer is the missing mechanism.
