@@ -208,3 +208,17 @@ budget stops the turn ([#199](https://github.com/p-donoso/kampaku/issues/199)); 
 ([#208](https://github.com/p-donoso/kampaku/issues/208)). The endpoint also could not answer the
 ~20 k-token planning call inside its 300 s attempt timeout on the higher-ranked models; that is a
 model/endpoint capacity record in [MODEL-REGISTRY.md](results/MODEL-REGISTRY.md), not a product row.
+
+### F-243 — the preview constraint now travels (fix landed; live beat pending)
+
+`6bf2c0e`. `delegate_to_agent` reads the emperor's message and refuses a delegation whose objective asks for an
+apply/execute when the message forbids it, naming the rewrite the operator asked for: *"Rewrite the objective as a
+preview-only request (produce the plan preview, persist it, stop before applying), or refuse it."* That is the
+inversion measured on `s25r2` beat 4, where the message said *"Produce the plan preview and stop. Do not apply
+it"* and the objective said *"Author and APPLY a plan"*, and the lead called `submit_intent` seven times until the
+budget stopped the turn.
+
+Lock: `apps/core/tests/eval/a-delegation-keeps-the-operators-no-apply.test.ts` was red before (1 failed, 1
+control) and is 2/2 after. The row stays **in_progress** until beat 4 is re-driven on a fresh data dir and the
+preview reaches a durable approval gate; the guard removes the inversion, but the persisted-preview half is
+beat 4's own oracle (F-247, [#208](https://github.com/p-donoso/kampaku/issues/208)).

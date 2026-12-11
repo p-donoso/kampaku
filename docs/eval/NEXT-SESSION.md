@@ -36,7 +36,7 @@ No suite is unmeasured. `s08r41` is the fresh execution: the plan was operator-a
 
 ## Next, in order
 
-1. Suites 02 and 15 are closed on the re-assessment. Continue with the earlier rows: F-243 (suite 05, clarification re-dispatched), then F-245/F-246/F-251/F-253/F-255/F-257/F-258/F-259 and the suites they block (03, 04, 05, 06, 11, 12, 17, 18, 20, 21, 22, 25).
+1. Suites 02 and 15 are closed on the re-assessment. F-243's inversion guard is in (`6bf2c0e`, lock red→2/2); re-drive suite 25 beat 4 to see the preview persist and reach a gate (F-247), then continue with F-245/F-246/F-251/F-253/F-255/F-257/F-258/F-259 and the suites they block (03, 04, 05, 06, 11, 12, 17, 18, 20, 21, 22).
 2. Keep the open execution findings in view:
    - **F-250 / #211** — fixed in `f697bbc` (the verifiable-criterion gate accepts the runner vocabulary;
      lock red→15/15). The fresh `s10r21` run reached the parked question and then hit provider 429 on the
