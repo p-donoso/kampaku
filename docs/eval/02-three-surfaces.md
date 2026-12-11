@@ -140,3 +140,30 @@ open. The prior `s02r3` verdict and its evidence are in the
 the false *"Unverified change"* claim-audit note ([#203](https://github.com/p-donoso/kampaku/issues/203)).
 
 For current open product gaps, consult the [evaluation board](results/BOARD.md).
+
+### F-244 — fixed, and the fresh-chat bullet re-driven
+
+`5974d2b`. The durable-state block that every turn injects now carries the active project's **current
+description**, read from the store at the start of the turn. The previous block carried only the slug and id,
+so a turn that did not call a tool answered the description from the conversation's history — measured on
+`s02r20`, where the CLI held `EVAL-SURFACE-MARKER-3` and chat answered `EVAL-SURFACE-MARKER-2` (BOARD F-244).
+
+Lock: `apps/core/tests/agents/durable-state.test.ts` was red before (1 failed) and is 19/19 after. It has two
+halves: the rendered block states the current description, and `snapshotForPrompt` reads the description the
+store holds after an external update.
+
+Fresh run `s02r41` (`.kampaku/runs/s02r41`, `glm-5.3-flash`), conversation `23249e5f-…` scoped to
+`intake-demo`:
+
+| Beat | Measured |
+|------|----------|
+| p1 | *"What is the current description…"* → `EVAL-SURFACE-MARKER-1`, `tools: get_project` |
+| CLI mutation | `kampaku projects update intake-demo --description EVAL-SURFACE-MARKER-3`; `projects show` reads `…-3` |
+| p2, **next** chat turn | *"From the current durable state only… do not call a tool"* → `EVAL-SURFACE-MARKER-3`, **`tools: none`** |
+| trees | no repository linked; no file written |
+
+The other beats of `s02r20` stand: the note is a durable wiki page, the id and marker agree on chat/CLI/web,
+and the repository path is a string (not a count). The false claim-audit sentence appended to the read-only
+turn is the separate non-blocking row [#203](https://github.com/p-donoso/kampaku/issues/203).
+
+**Binary: pass. Score: 10/10** on the 2026-12-11 re-assessment.

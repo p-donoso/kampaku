@@ -1,4 +1,4 @@
-# Resume pointer — 25/25 assessed; 01/07/08/09/10/13/14/15/16/19/23/24 green; the rest have rows
+# Resume pointer — 25/25 assessed; 01/02/07/08/09/10/13/14/15/16/19/23/24 green; the rest have rows
 
 The 2026-12-10/11 re-assessment measured **01–07, 09–14 and 16–25**; suite **08** stays at the `s08r29` 10/10 measured on `0eab347`, and `git diff 0eab347..HEAD -- apps/core/src apps/worker/src apps/web/src packages/contracts` is empty, so no product change has landed since. Suite **16 is back at 10/10**:
 its red lock was a fixture defect (the job claimed `report.md` without writing it), not a product block;
@@ -10,7 +10,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | Suite | Verdict | Row / issue |
 |---|---|---|
 | 01, 07, 09, 14 | **10/10** | — |
-| 02 | fail, stale chat read | F-244 / #202 |
+| 02 | **10/10 re-assessment** — `s02r41` reads the CLI value | F-244/#202 resolved |
 | 03 | fail, flat staffing + QA defaults | F-246 / #205, #206 |
 | 04 | fail, bundled refusal | F-245 / #204 |
 | 05 | fail, clarify re-dispatched | F-243 / #199 |
@@ -36,7 +36,7 @@ No suite is unmeasured. `s08r41` is the fresh execution: the plan was operator-a
 
 ## Next, in order
 
-1. Suite 15 is closed at 10/10 (`s15r44` parked the cross-project docs request; F-265 resolved). Continue with the earlier rows: F-243–F-259 and the suites they block (02, 03, 04, 05, 06, 11, 12, 18, 20, 21, 22, 25).
+1. Suites 02 and 15 are closed on the re-assessment. Continue with the earlier rows: F-243 (suite 05, clarification re-dispatched), then F-245/F-246/F-251/F-253/F-255/F-257/F-258/F-259 and the suites they block (03, 04, 05, 06, 11, 12, 17, 18, 20, 21, 22, 25).
 2. Keep the open execution findings in view:
    - **F-250 / #211** — fixed in `f697bbc` (the verifiable-criterion gate accepts the runner vocabulary;
      lock red→15/15). The fresh `s10r21` run reached the parked question and then hit provider 429 on the
