@@ -775,6 +775,19 @@ re-used `s19r22`'s dir — and it does not carry the suite further than that.
 the UI; and `npm start` inside `apps/web` defaults to port 3000 rather than the run's, so the web plane has to be
 started as `npx next start -p <port>`. Both were worked around in this run and neither is a product defect.
 
-## Re-assessment 2026-12-10
+## Re-assessment 2026-12-10/11 — `s19r40`, scenario L
 
-**Blocked by F-250/F-252** ([#211](https://github.com/p-donoso/kampaku/issues/211), [#213](https://github.com/p-donoso/kampaku/issues/213)): the brownfield plan and closure share the check-name and closure path that now fail. Last green run: `s19r33` (2026-11-23).
+Fresh data dir `.kampaku/runs/s19r40/data`, ports 28005/28006, platform `85293e1`, model
+`nvidia/nemotron-3-ultra-550b-a55b` (pinned). Fixtures copied fresh from `s19r10`: `legacy-ledger`
+(`./run-tests.sh` exit 1, both checks red) and `mono-orders` (green).
+
+| Beat | Measured | Verdict |
+|------|----------|---------|
+| L plan (`p1-legacy`, 386 s) | The lead diagnosed the two defects (`parse.py` comment lines, `totals.py` empty list) and applied two containers with two leaves, all `todo`; no restructuring. | pass |
+| L execute | `projects play` dispatched job `0ff675e3…` for the parse leaf; the fix landed (`src/ledger/parse.py` +2) and `checks/test_parse.py` reads **ok**, but the job **failed** `WORKER_CHECKS_INCOMPLETE: test false` because the aggregate `./run-tests.sh` is still red on `totals.py`. The totals leaf depends on the parse leaf, so it cannot run. | **fail** — [F-256](results/BOARD.md), [#218](https://github.com/p-donoso/kampaku/issues/218) |
+| L after | `./run-tests.sh` still exit 1 on `test_totals`; the parse fix is on disk and unclaimed by a failed job. | deadlock |
+| M / prompt 2 / prompts 4–5 | not driven: the L scenario is blocked on a product deadlock, and running M would not change the verdict. | not measured |
+
+Binary: **fail** on scenario L. The legacy plan/diagnosis half holds; the repair leaf's check assignment
+defeats F-164's rule. Score **9** at most; U8 fails with F-256 open. The prior green `s19r33` (2026-11-23)
+remains its own run.
