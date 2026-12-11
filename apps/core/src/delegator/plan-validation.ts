@@ -557,7 +557,12 @@ export function extractImpliedNpmScripts(text: string): string[] {
 }
 
 export function hasVerifiableAcceptanceCriterion(criteria: string[] | undefined): boolean {
-  return (criteria ?? []).some((criterion) => VERIFIABLE_AC_PATTERN.test(criterion));
+  // The pattern above knows the ecosystem spellings it grew up with; the runner's vocabulary is the list the
+  // worker and the closure actually resolve. A checkout that declares one check — suite 10's `textstats` and its
+  // root `make check` — must be plannable, or the lead retries until its budget stops with no plan (F-250).
+  return (criteria ?? []).some(
+    (criterion) => VERIFIABLE_AC_PATTERN.test(criterion) || inferRequiredCheckScripts(criterion).length > 0,
+  );
 }
 
 export function plannedLeaves(items: PlannedWorkItem[]): PlannedWorkItem[] {
@@ -904,7 +909,7 @@ export function validatePlan(
       issues.push({
         code: "missing_verifiable_ac",
         title: leaf.title,
-        message: `Leaf "${leaf.title}" acceptance criteria must state observable evidence: a passing check, an artifact path, a documented endpoint/UI behavior, or an explicit publication/export/persistence result.`,
+        message: `Leaf "${leaf.title}" acceptance criteria must state observable evidence: a passing check the checkout declares (for example \`make check\` or \`npm test\`), an artifact path, a documented endpoint/UI behavior, or an explicit publication/export/persistence result.`,
       });
     }
     // One rule for the planner and the executor (see `assessWorkItemBudget`): the file budget counts what the
