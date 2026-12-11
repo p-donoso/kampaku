@@ -110,4 +110,6 @@ blocked`. The next milestone's child was refused *"Earlier tasks in the project 
 first"* behind a blocked predecessor, and ran after that predecessor was cancelled — the queue behavior
 the row names. Evidence: `.kampaku/runs/f131r1/logs/f131-remeasure.txt`.
 
+Re-assessment 2026-12-10: **not re-driven**. Its last measurement is `s15r2` plus the `f131r1` re-measure of 2026-12-10; its contract did not change and no open row names it.
+
 For current open product gaps, consult the [evaluation board](results/BOARD.md).

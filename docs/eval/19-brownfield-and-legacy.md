@@ -774,3 +774,7 @@ re-used `s19r22`'s dir — and it does not carry the suite further than that.
 (the package is `kampaku-web`), so a fresh worktree needs `npm run build -w apps/web` before `start.sh` can serve
 the UI; and `npm start` inside `apps/web` defaults to port 3000 rather than the run's, so the web plane has to be
 started as `npx next start -p <port>`. Both were worked around in this run and neither is a product defect.
+
+## Re-assessment 2026-12-10
+
+**Blocked by F-250/F-252** ([#211](https://github.com/p-donoso/kampaku/issues/211), [#213](https://github.com/p-donoso/kampaku/issues/213)): the brownfield plan and closure share the check-name and closure path that now fail. Last green run: `s19r33` (2026-11-23).

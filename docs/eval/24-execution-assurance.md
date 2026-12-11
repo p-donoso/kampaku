@@ -214,3 +214,7 @@ leaf on a job with no evidence and no check. Each fix has a lock in the table ab
 No open row blocks suite 24. `F-131` remains `in_progress` for suite 15 (`#77`); its 24-side behavior was
 re-measured green on `s24r5`. `F-019` remains the battery-wide lock program (`#22`); suite 24's locks are
 committed and cited above.
+
+## Re-assessment 2026-12-10
+
+**Blocked by F-250/F-252** ([#211](https://github.com/p-donoso/kampaku/issues/211), [#213](https://github.com/p-donoso/kampaku/issues/213)): the evidence/closure cuts share the failing path. Last green run: `s24r5` (2026-12-10).

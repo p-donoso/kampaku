@@ -171,3 +171,7 @@ The only non-blocking observation: the dotenv leaf's first completion report sai
 ## Blocker
 
 No open blocking [BOARD](results/BOARD.md) row for suite 22: `suite-loop.py blockers --suite 22` answers **no open rows for suite 22**. F-224–F-239 are resolved; the remaining open rows `F-131` (`in_progress`, suites 15/24) and `F-019` (the battery-wide lock program) do not block this suite and are recorded as such on the board.
+
+## Re-assessment 2026-12-10
+
+**Blocked by F-250/F-252** ([#211](https://github.com/p-donoso/kampaku/issues/211), [#213](https://github.com/p-donoso/kampaku/issues/213)): its plan/execution/closure path is the one now red. Last green run: `s22r12` (2026-12-10).

@@ -814,3 +814,7 @@ assertion, and it fails at that commit.
 No [BOARD F-001](results/BOARD.md) blocker remains (resolved 2026-09-23). If the workflow cannot
 express "fix this bug" without a
 greenfield ceremony, that is a roadmap-blocking finding for the brownfield-first phase.
+
+## Re-assessment 2026-12-10
+
+**Blocked by F-250/F-252** ([#211](https://github.com/p-donoso/kampaku/issues/211), [#213](https://github.com/p-donoso/kampaku/issues/213)): maintenance plans and closures share the failing path. Last green run: `s21r18` (2026-12-09).

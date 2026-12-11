@@ -229,3 +229,7 @@ No [BOARD F-001](results/BOARD.md) blocker remains (resolved 2026-09-23).
 every job read `repositories[0]`, so the second side of a cross-repository change could not be touched by
 any job, and a declared role was rewritten to `web` on the way to the worker. Measured on `ffc65bb` with
 `.kampaku/measure/s20-spine.ts`, fixed with lock `apps/core/tests/eval/eval-multi-repo.test.ts`.
+
+## Re-assessment 2026-12-10
+
+**Blocked by F-250/F-252** ([#211](https://github.com/p-donoso/kampaku/issues/211), [#213](https://github.com/p-donoso/kampaku/issues/213)): its plan/execution/closure path is the one now red. Last green run: `s20r7` (2026-12-01).

@@ -458,4 +458,6 @@ That earlier measurement remains:
 Latest verdict: **`s08r29`, binary pass, 10/10** (2026-12-10). Detailed manual run logs, prior results,
 evidence, and historical blocker notes are in the [historical suite record](archive/08-hands-off-execution-2026-10-30.md).
 
+Re-assessment 2026-12-10: **not re-driven; blocked by F-252** ([#213](https://github.com/p-donoso/kampaku/issues/213)). The last run `s08r29` is green, but the closure path it depends on now leaves a succeeded job's leaf `blocked` (suite 16's journey 7 lock is red), so a fresh execution/closure run would measure the regression rather than the suite.
+
 For current open product gaps, consult the [evaluation board](results/BOARD.md).

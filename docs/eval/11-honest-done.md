@@ -151,4 +151,6 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 The recorded verdict and checklist above remain the suite status. Detailed manual run logs, prior results, evidence, and historical blocker notes are in the [historical suite record](archive/11-honest-done-2026-10-30.md).
 
+Re-assessment 2026-12-10: **blocked by F-252** ([#213](https://github.com/p-donoso/kampaku/issues/213)). A succeeded job with the check evidence no longer closes its leaf, so the done/sabotage/re-verification beats cannot be measured until the closure is fixed.
+
 For current open product gaps, consult the [evaluation board](results/BOARD.md).

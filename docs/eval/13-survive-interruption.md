@@ -99,4 +99,6 @@ The suite's first `Automated tests` row named a `recoverJobsAfterRestart` that *
 
 The recorded verdict and checklist above remain the suite status. Detailed manual run logs, prior results, evidence, and historical blocker notes are in the [historical suite record](archive/13-survive-interruption-2026-10-30.md).
 
+Re-assessment 2026-12-10: **blocked by F-252** ([#213](https://github.com/p-donoso/kampaku/issues/213)) and by suite 08's blocked status. A multi-step execution cannot close its leaves on the current tree; the last green run is `s13r2`.
+
 For current open product gaps, consult the [evaluation board](results/BOARD.md).

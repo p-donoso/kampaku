@@ -214,3 +214,7 @@ The run's durable lessons are in [LEARNINGS § Suite 23](results/LEARNINGS.md), 
 
 F-240 is resolved with locks `eval/eval-shipment-gate.test.ts` and
 `agents/claim-audit-capability.test.ts` and issues #186–#188. No open blocking row remains for suite 23.
+
+## Re-assessment 2026-12-10
+
+**Blocked by F-248/F-252** ([#209](https://github.com/p-donoso/kampaku/issues/209), [#213](https://github.com/p-donoso/kampaku/issues/213)): the seed still has no initial commit, and a succeeded job no longer closes its leaf. Last green run: `s23r5` (2026-12-10).
