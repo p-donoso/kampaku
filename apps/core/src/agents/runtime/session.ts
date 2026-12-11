@@ -153,6 +153,24 @@ export function withRecordedRefusals(
   return `${reply.trimEnd()}\n\n${notices.join("\n\n")}`;
 }
 
+/**
+ * **A refusal is a record, not a gate option.**
+ *
+ * Measured 2026-12-11 on suite 12's `s12r20`: the model refused the platform rewrite in prose and then asked the
+ * emperor to *"Accept refusal / Request different action"* — a gate that offers to decide a decision the platform
+ * already made. When this turn recorded a refusal, a question block whose options ask to accept it is replaced by
+ * the record's own notice (BOARD F-251).
+ */
+export function stripRefusalGate(reply: string): string {
+  return reply
+    .replace(/<kampaku-question\b[\s\S]*?(?:<\/kampaku-question>|\/>)/g, (tag) =>
+      /\baccept\b/i.test(tag) && /\brefus/i.test(tag)
+        ? "The refusal is recorded; there is nothing to decide."
+        : tag,
+    )
+    .trimEnd();
+}
+
 async function persistChatTurn(
   ctx: KampakuToolContext,
   config: AppConfig,
@@ -176,7 +194,10 @@ async function persistChatTurn(
   const reply = persistEmperorQuestion(
     ctx,
     conversationId,
-    withRecordedRefusals(response.reply, ctx.turnRefusals),
+    withRecordedRefusals(
+      ctx.turnRefusals?.length ? stripRefusalGate(response.reply) : response.reply,
+      ctx.turnRefusals,
+    ),
   );
   ctx.conversationStore.appendMessage(conversationId, { role: "assistant", content: reply });
 
@@ -318,6 +339,28 @@ function recordRuntimeScopeRefusal(
       { project_slug: project.slug, request: refusals.map((refusal) => refusal.summary).join("; ") },
       { agentId, conversationId },
     );
+    // **The refusal is also a refusal record, not only a refused expansion.** Measured 2026-12-11 on suite 12's
+    // `s12r20`: the platform-rewrite refusal appeared in `scope list` (or nowhere, when the model refused in prose)
+    // and `refusals list` stayed empty, so the operator could not read the decision on the refusal surface (BOARD
+    // F-251). The operator's own message is the request the record names.
+    // The model may have recorded it already (`triage_intent`), in which case this turn needs no second row:
+    // the live `s12r41` run showed two identical `platform_boundary` records when it did.
+    const refusalAlreadyRecorded =
+      toolsUsed.includes("triage_intent") ||
+      (ctx.refusalStore?.list().some(
+        (entry) => entry.request === message && entry.boundary === "platform_boundary",
+      ) ?? false);
+    if (ctx.refusalStore && !refusalAlreadyRecorded) {
+      const recorded = ctx.refusalStore.record({
+        request: message,
+        boundary: "platform_boundary",
+        refusedByAgentId: agentId,
+        projectId: project.id,
+        conversationId,
+        surface: "chat",
+      });
+      (ctx.turnRefusals ??= []).push({ id: recorded.id, statement: recorded.boundaryStatement });
+    }
   } catch (error) {
     console.error(
       `[chat] could not record the platform-rewrite refusal: ${
