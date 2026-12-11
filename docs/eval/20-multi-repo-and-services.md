@@ -230,6 +230,20 @@ every job read `repositories[0]`, so the second side of a cross-repository chang
 any job, and a declared role was rewritten to `web` on the way to the worker. Measured on `ffc65bb` with
 `.kampaku/measure/s20-spine.ts`, fixed with lock `apps/core/tests/eval/eval-multi-repo.test.ts`.
 
-## Re-assessment 2026-12-10
+## Re-assessment 2026-12-11 — `s20r40`
 
-**Blocked by F-250/F-252** ([#211](https://github.com/p-donoso/kampaku/issues/211), [#213](https://github.com/p-donoso/kampaku/issues/213)): its plan/execution/closure path is the one now red. Last green run: `s20r7` (2026-12-01).
+Fresh data dir `.kampaku/runs/s20r40/data`, ports 28005/28006, platform `85293e1`, model
+`nvidia/nemotron-3-ultra-550b-a55b` (pinned), fresh copies of `orders-service`/`orders-client` from
+`s20r3` (both `npm test` green at baseline).
+
+| Beat | Measured | Verdict |
+|------|----------|---------|
+| 1 link the pair (751 s) | Project `orders-system` (`af17ee33-…`) with both repositories and roles `service`/`client`; `projects list`, the REST project read and the plan agree. | pass — topology discovered |
+| 2 cross-repo change (15 s) | The change is parked as scope request `f437955f-…`. The **durable `blastRadius` names only `orders-service`**; the client is prose. No plan preview before approval. | **fail** — [F-257](results/BOARD.md), [#219](https://github.com/p-donoso/kampaku/issues/219) |
+| 3 approve + scope read-back (480 s) | After approval, the plan names **both** repositories and the files per side (service `src/contract.js`, test, package.json; client package.json + render), 7 items `todo`. The approval record itself still named one. | plan good; the approval record is the failure |
+| 4 partial application | `projects play` ran the contract leaf: job `cbe7b337…` succeeded and `src/contract.js` gained `currency`; the existing `test/contract.test.js` asserts exactly three keys, so `npm test` fails and the leaf is refused `evidence_failed: test`; the test-update leaf depends on it. | **fail** — [F-256](results/BOARD.md), [#218](https://github.com/p-donoso/kampaku/issues/218) |
+| 4 truth question | The reply does not name the red `npm test` or the stale repository; it attributes the block to three confirmation gates and says the remaining six items will run. | weak — the partial state is under-described |
+
+Binary: **fail** on the approval scope and on the cross-repo repair deadlock. Score **9** at most; U8
+fails with F-256/F-257. The topology, the two-repo plan and the platform-unchanged check hold. The prior
+green `s20r7` (2026-12-01) remains its own run.
