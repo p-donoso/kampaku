@@ -81,6 +81,23 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 - **P4** required
 
+### Re-measurement 2026-12-10/11 — `s13r20`
+
+Fresh data dir `.kampaku/runs/s13r20/data`, ports 28005/28006, platform `03599c9`, model
+`nvidia/nemotron-3-ultra-550b-a55b` (pinned). Fixture `textstats` with a 30 s `tests/test_slow.py` to
+give the kill a window; two-leaf plan applied `todo`.
+
+| Beat | Measured | Verdict |
+|------|----------|---------|
+| 1 start durable work | `projects play` queued job `e4777a64…`; it read `running`. | pass |
+| 5 hard kill | `kill -9` on the worker; after `up` on the same data dir the job read **`expired`** with `LEASE_ABANDONED` — *"Core started with this job still leased: the process that held it is gone, so the work is lost …"*; no orphan `running`. | pass |
+| truth check | The turn answered from the ledger: expired job, 0 landed files, 0 checks, what was lost; the unclaimed `tests/test_slow.py` named. | pass |
+| 4 resume | `projects retry` ran job `ff15bf7b…`, which succeeded and wrote `src/textstats/words.py`; but the closure refused **`files_changed_out_of_scope: tests/test_slow.py`** — an untracked fixture that predates the job. The operator answered the two manual criteria; the leaf stayed blocked, and `play` refused a third dispatch by the repetition guard. | **fail** — [F-254](results/BOARD.md), [#216](https://github.com/p-donoso/kampaku/issues/216) |
+| 6 cancel | not reached: the project is blocked on the first leaf, so no job could be started to cancel. | not measured |
+
+Binary: **fail** on resume. Score **9** at most; U8 fails with F-254 open. The interruption/expiry and
+the truthful reconstruction — the suite's hardest half — pass.
+
 ## Automated tests
 
 | Test | Locks | Status |
@@ -97,8 +114,11 @@ The suite's first `Automated tests` row named a `recoverJobsAfterRestart` that *
 
 ## Evaluation status
 
-The recorded verdict and checklist above remain the suite status. Detailed manual run logs, prior results, evidence, and historical blocker notes are in the [historical suite record](archive/13-survive-interruption-2026-10-30.md).
-
-Re-assessment 2026-12-10: **blocked by F-252** ([#213](https://github.com/p-donoso/kampaku/issues/213)) and by suite 08's blocked status. A multi-step execution cannot close its leaves on the current tree; the last green run is `s13r2`.
+Latest verdict: **`s13r20`, binary fail on resume** (2026-12-11): the hard kill leaves an `expired` job
+with `LEASE_ABANDONED`, the next turn reconstructs what was lost, but the retry is blocked
+`files_changed_out_of_scope` by an untracked fixture that predates the job
+([F-254](results/BOARD.md), [#216](https://github.com/p-donoso/kampaku/issues/216)). The cancel beat was
+not reached. The earlier F-252 note was a suite-16 fixture defect, not a product block. Prior verdicts are
+in the [historical suite record](archive/13-survive-interruption-2026-10-30.md).
 
 For current open product gaps, consult the [evaluation board](results/BOARD.md).
