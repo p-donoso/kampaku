@@ -158,4 +158,6 @@ raised durable question `fd2f2db2-…`; the request was approved and the questio
 planning turn then hit provider capacity — `429 … keys are paused by provider free limits` — with
 `glm-5.3-flash`, `gpt-oss-120b` and `poolside` alike. **The suite is not rescored**: no plan was built in
 this run, so the oracle that F-250 blocks (*answering unblocks the linked work*) is still unmeasured after
-the fix. The row stays `in_progress` until a planning turn has capacity and the plan applies.
+the fix. A later retry with `glm-5.3-flash`, after capacity returned, delegated the plan and stopped at the
+turn's 25-minute budget without persisting anything — latency, not the validator. The row stays `in_progress`
+until a planning turn finishes and the plan applies.
