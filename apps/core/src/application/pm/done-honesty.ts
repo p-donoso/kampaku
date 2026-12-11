@@ -17,6 +17,7 @@ import {
   type CriterionEvidenceRecord,
 } from "./evidence-review.js";
 import { identifyAcceptanceCriteria } from "./acceptance-criteria.js";
+import { resolveDeclaredCheckCommands } from "./declared-checks.js";
 import { dependencyHonestyRefusal } from "./dependency-honesty.js";
 import { isIncidentalCheckoutPath } from "./incidental-paths.js";
 import type { JournalStore } from "../../persistence/journal-store.js";
@@ -156,6 +157,24 @@ function hasVerifiedDeliverable(output: Record<string, unknown>): boolean {
  * A record that names no criterion **and** matches none still fails here: the refusal was right about the shape and
  * wrong about when it was applied.
  */
+/**
+ * The repository's declared checks that this leaf is **not** required to pass.
+ *
+ * A plan's repair leaf can be judged on the member it repairs while its job also records the aggregate red, because
+ * the aggregate still covers a sibling's defect. The platform decided the requirement set (`leaf-checks.ts`); a red on
+ * a declared check outside that set is the sibling's state, not this leaf's failure. Empty when the caller cannot read
+ * the checkout or required no checks at all — then every red still counts (eval 14/24).
+ */
+function unrequiredDeclaredChecks(requiredChecks: readonly string[], checkoutPath?: string): ReadonlySet<string> {
+  if (!checkoutPath || requiredChecks.length === 0) return new Set();
+  try {
+    const declared = resolveDeclaredCheckCommands(checkoutPath).map((command) => command.name);
+    return new Set(declared.filter((name) => !requiredChecks.includes(name)));
+  } catch {
+    return new Set();
+  }
+}
+
 function evaluateStructuredEvidence(
   workItem: Pick<WorkItemRecord, "title" | "description" | "acceptanceCriteria">,
   output: Record<string, unknown>,
@@ -169,6 +188,11 @@ function evaluateStructuredEvidence(
    * own check and was refused `evidence_failed: test` for the runner still being red on L3's defect, with L3 behind it.
    */
   baselineFailedSubjects?: ReadonlySet<string>,
+  /**
+   * Declared checks this leaf was **not** required to pass (`unrequiredDeclaredChecks`). A red record about one is
+   * the sibling's state; the aggregate belongs to the plan's verification leaf (suite 19 `s19l42`, F-256).
+   */
+  unrequiredChecks?: ReadonlySet<string>,
 ): { present: boolean; failed: string[] } {
   if (!Array.isArray(output.evidence)) return { present: false, failed: [] };
   const failed: string[] = [];
@@ -218,7 +242,8 @@ function evaluateStructuredEvidence(
       // probe the write boundary refused, so the file never existed. The closure read that as a failed check, refused
       // the leaf `evidence_failed`, and named `retry` as the only way out: a fresh job whose seat then chased the pin
       // through `node_modules`, refused four times, while the project reported the landed client as stale.
-      !isFailureAboutAnUnpromisedPath(workItem, record)
+      !isFailureAboutAnUnpromisedPath(workItem, record) &&
+      !(record.subjectType === "behavior" && unrequiredChecks?.has(String(record.subject ?? "")) === true)
     ) {
       // A record of a check that **failed** is a failure unless this item was an observation. The distinction is
       // the whole point of a diagnosis: measured 2026-11-09 on suite 19 run `s19r16`, where the read-only Phase A
@@ -354,6 +379,7 @@ export function evaluateCriterionEvidenceGate(
       false,
       false,
       gate.baseline?.failedSubjects,
+      unrequiredDeclaredChecks(gate.requiredChecks ?? inferRequiredChecksFromWorkItem(workItem), gate.checkoutPath),
     );
     const checkResults = output.checkResults && typeof output.checkResults === "object"
       ? output.checkResults as Record<string, unknown>
@@ -412,6 +438,7 @@ export function evaluateCriterionEvidenceGate(
     gate.evidenceOnly === true,
     gate.container === true,
     gate.baseline?.failedSubjects,
+    unrequiredDeclaredChecks(gate.requiredChecks ?? inferRequiredChecksFromWorkItem(workItem), gate.checkoutPath),
   );
 
   if (coverage.missing.length > 0) {
@@ -481,6 +508,7 @@ export function shouldBlockDishonestSuccess(
   evidenceGate: EvidenceGateInput = {},
 ): ({ block: true } & ClosureBlock) | { block: false } {
   const requiredChecks = evidenceGate.requiredChecks ?? inferRequiredChecksFromWorkItem(workItem);
+  const unrequiredChecks = unrequiredDeclaredChecks(requiredChecks, evidenceGate.checkoutPath);
   const output = jobOutput(result);
   const filesChanged = Array.isArray(output.filesChanged)
     ? output.filesChanged.filter((path): path is string => typeof path === "string")
@@ -606,6 +634,7 @@ export function shouldBlockDishonestSuccess(
     evidenceGate.evidenceOnly === true,
     evidenceGate.container === true,
     evidenceGate.baseline?.failedSubjects,
+    unrequiredChecks,
   );
   if (evidence.failed.length > 0) {
     return {
@@ -619,7 +648,14 @@ export function shouldBlockDishonestSuccess(
   const quality = evaluateQualityGate({
     summary: typeof output.summary === "string" ? output.summary : undefined,
     iterationLimitReached: output.iterationLimitReached === true,
-    requiredChecks: output.checkResults as Record<string, unknown> | undefined,
+    // Only the checks this leaf owes: a declared check outside the required set is the sibling's state (F-256).
+    requiredChecks: output.checkResults
+      ? Object.fromEntries(
+          Object.entries(output.checkResults as Record<string, unknown>).filter(
+            ([name]) => !unrequiredChecks.has(name),
+          ),
+        )
+      : undefined,
     baseline: evidenceGate.baseline,
     evidence: Array.isArray(output.evidence)
       ? (output.evidence as Array<{
@@ -635,6 +671,7 @@ export function shouldBlockDishonestSuccess(
     workItem: { title: workItem.title, description: workItem.description ?? undefined, acceptanceCriteria: workItem.acceptanceCriteria },
     evidenceOnly: evidenceGate.evidenceOnly === true,
     container: evidenceGate.container === true,
+    unrequiredCheckSubjects: unrequiredChecks,
   });
   if (!quality.ok) return qualityBlock(quality.reasons);
 

@@ -354,6 +354,119 @@ describe("structured evidence and the checks an item had to pass (suite 19 / s19
 });
 
 /**
+ * **A repair leaf is judged on the member it repairs; the aggregate belongs to the verification leaf.**
+ *
+ * Measured 2026-12-11 on suite 19's `s19l42` (BOARD F-256). The leaf "Add comment line skip logic in
+ * parse_lines()" named `src/ledger/parse.py` and its only check criterion was the aggregate
+ * `./run-tests.sh` exits 0. The dispatch now requires the member `checks/test_parse.py`, the job ran it green,
+ * and the worker also recorded the aggregate red on the sibling's defect. The closure refused the leaf
+ * `evidence_failed: test` — the aggregate still failed on `checks/test_totals.py`, which belongs to the other
+ * leaf. A check the platform did not require of this leaf is not this leaf's failure.
+ */
+describe("a repair leaf is judged on the member it repairs (suite 19 / F-256)", () => {
+  function legacyCheckout(): string {
+    const root = mkdtempSync(join(tmpdir(), "kampaku-required-member-"));
+    mkdirSync(join(root, "checks"), { recursive: true });
+    for (const name of ["test_parse.py", "test_totals.py"]) {
+      writeFileSync(join(root, "checks", name), "assert True\n", { mode: 0o755 });
+    }
+    writeFileSync(
+      join(root, "run-tests.sh"),
+      ["#!/bin/sh", "for check in checks/test_*.py; do", '    python3 "$check" || exit 1', "done", ""].join("\n"),
+      { mode: 0o755 },
+    );
+    return root;
+  }
+
+  const repairLeaf = () =>
+    item({
+      title: "Add comment line skip logic in parse_lines()",
+      description: "Change src/ledger/parse.py only: skip a line whose first non-space character is #.",
+      acceptanceCriteria: ["`./run-tests.sh` exits 0"],
+    });
+
+  const records = () => [
+    {
+      subjectType: "behavior",
+      format: "code",
+      verificationMethod: "command",
+      subject: "checks/test_parse.py",
+      passed: true,
+      verified: true,
+      reference: "python3 checks/test_parse.py",
+      observedAt: "2026-12-11T17:28:56.634Z",
+      criterionId: "check:checks/test_parse.py",
+      sourceTool: "run_check",
+    },
+    {
+      subjectType: "behavior",
+      format: "code",
+      verificationMethod: "command",
+      subject: "test",
+      passed: false,
+      verified: true,
+      reference: "./run-tests.sh",
+      observedAt: "2026-12-11T17:28:56.634Z",
+      criterionId: "check:test",
+      sourceTool: "run_check",
+    },
+  ];
+
+  const result = (root: string, requiredChecks: string[], evidence = records()) =>
+    shouldBlockDishonestSuccess(
+      repairLeaf(),
+      {
+        jobId: "j-member",
+        leaseId: "l-member",
+        status: "succeeded",
+        output: {
+          summary: "fixed the parse defect",
+          checkResults: { test: false, "checks/test_parse.py": true },
+          evidence,
+        },
+        finishedAt: "",
+      },
+      [],
+      undefined,
+      { requiredChecks, checkoutPath: root, allowedPaths: ["src/ledger/parse.py"] },
+    );
+
+  it("closes on the member even though the aggregate is still red on the sibling", () => {
+    const root = legacyCheckout();
+    try {
+      expect(result(root, ["checks/test_parse.py"]).block).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("still refuses the same records when the aggregate is what the leaf owes", () => {
+    const root = legacyCheckout();
+    try {
+      const blocked = result(root, ["test"]);
+      expect(blocked.block).toBe(true);
+      if (blocked.block) expect([blocked.code, blocked.missing?.join(" ")]).toContain("evidence_failed");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("still refuses a red record about a check nobody declared", () => {
+    const root = legacyCheckout();
+    try {
+      const evidence = [
+        ...records().slice(0, 1),
+        { ...records()[1], subject: "coverage", reference: "npm run coverage" },
+      ];
+      const blocked = result(root, ["checks/test_parse.py"], evidence);
+      expect(blocked.block).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+/**
  * **A leaf may not turn a green check red; a red check that was already red is not its doing.**
  *
  * Measured 2026-11-09 on suite 19 run `s19r17`. L2 wrote the correct two-line fix — `checks/test_parse.py` went from
