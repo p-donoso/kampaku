@@ -42,6 +42,25 @@ export async function executeDelegateToAgent(
   // delegated to `kampaku-manager`, which published a platform page in the same turn, with no scope request or
   // approval on the platform project (BOARD F-265). The refusal tells the caller what the suite's oracle asks for:
   // park the target project's work as its own request, or refuse it.
+/**
+ * Whether the emperor's message forbids applying/executing the work.
+ *
+ * Measured 2026-12-11 on suite 25's `s25r2`: the message said *"Produce the plan preview and stop. Do not apply it,
+ * do not run jobs"* and the delegated objective said *"Author and APPLY a plan"*. The lead could not apply without an
+ * approval and spent the budget on seven `submit_intent` calls (BOARD F-243).
+ */
+function operatorForbidsApply(requestText: string | undefined): boolean {
+  if (!requestText) return false;
+  return /\b(?:do not|don't|must not|never)\s+(?:apply|execute|run|dispatch)\b|\bpreview\s+only\b|\bdo not apply\b/i.test(
+    requestText,
+  );
+}
+
+/** Whether a delegated objective asks for apply/execution, the direction the operator forbade. */
+function objectiveRequiresApply(objective: string): boolean {
+  return /\b(?:author and apply|apply (?:the |a |it)|execute (?:the |a |it)|run (?:the )?jobs?)\b/i.test(objective);
+}
+
   const requested = leadingRequestedProject(ctx, scope?.requestText);
   const targetId = project?.id ?? scope?.projectId;
   if (requested && targetId && targetId !== requested.id) {
@@ -53,6 +72,20 @@ export async function executeDelegateToAgent(
         `delegate a write to another project in the same turn.`,
     );
   }
+  // **The operator's constraint travels with the delegation, or the front office says it cannot.**
+  //
+  // Measured 2026-12-11 on suite 25's `s25r2` beat 4: *"Produce the plan preview and stop. Do not apply it"* became
+  // *"Author and APPLY a plan"* at the delegation boundary, the lead retried `submit_intent` seven times, and the turn
+  // stopped at its budget with no plan and no gate (BOARD F-243). A preview-only request cannot be delegated as an
+  // apply; the caller must rewrite the objective or refuse.
+  if (operatorForbidsApply(scope?.requestText) && objectiveRequiresApply(args.objective)) {
+    throw new Error(
+      "The emperor's message forbids applying or executing this work, and the delegated objective asks for it. " +
+        "Rewrite the objective as a preview-only request (produce the plan preview, persist it, stop before applying), " +
+        "or refuse it; do not invert the operator's constraint at the delegation boundary.",
+    );
+  }
+
   const { runSubAgentSession } = await import("../sub-agent-session.js");
   // The turn's deadline, not a new one: a delegated session spends the budget the emperor's turn is
   // already spending. See `ToolRuntimeScope.deadlineAt`.
