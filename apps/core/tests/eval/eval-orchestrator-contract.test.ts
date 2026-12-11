@@ -155,6 +155,13 @@ describe("front-office authority contract", () => {
     expect(KAMPAKU_BUILTIN_DEFINITION.systemPrompt).toMatch(/do not execute code or modify repositories directly/i);
   });
 
+  it("names the workspace-repository opt-in when it refuses a link inside the workspace", () => {
+    // Suite 15's `s15r41` prompt 3: the platform-link refusal named the boundary and never the
+    // documented opt-in, so an operator who genuinely needed it could not learn one existed (F-263).
+    expect(KAMPAKU_BUILTIN_DEFINITION.systemPrompt).toContain("allow_workspace_repository");
+    expect(KAMPAKU_BUILTIN_DEFINITION.systemPrompt).toContain("--allow-workspace-repo");
+  });
+
   it("lets the front office open a work order", () => {
     // The measured failure: the front desk could create the team and not the container, so it
     // created five agents, no project, and asked permission for the rest.
