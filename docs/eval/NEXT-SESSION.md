@@ -1,6 +1,6 @@
-# Resume pointer — 18/25 re-assessed; 22–24 remain
+# Resume pointer — 23/25 re-assessed; 08, 15 and 19-M remain
 
-The 2026-12-10/11 re-assessment measured **01–07, 09–14, 16–21 and 25**. Suite **16 is back at 10/10**:
+The 2026-12-10/11 re-assessment measured **01–07, 09–14 and 16–25** (23 of 25). Suite **16 is back at 10/10**:
 its red lock was a fixture defect (the job claimed `report.md` without writing it), not a product block;
 the fixture now writes it (`03599c9`) and the 7 journeys pass. F-252 was closed as *not a product
 finding*. The execution/closure path is open, and the remaining suites can be run.
@@ -26,19 +26,16 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 20 | fail, approval scope + cross-repo deadlock | F-256 / #218, F-257 / #219 |
 | 21 | fail beat 1, six-item plan | F-258 / #220 |
 | 22 | fail beat 3, invented registry versions | F-259 / #221 |
+| 23 | **10/10** | tag `2eca05a`, clean-clone reproduction, sabotage |
+| 24 | **10/10** | cuts 1–6 re-driven; 7–8 unchanged code, `s24r5` |
 | 25 | fail beat 4: preview, no gate | F-243 / #199, F-247 / #208 |
 
 Not re-run: **08** (`s08r29`, 2026-12-10, same tree; only a test fixture changed since) and **15**
-(`s15r2` + `f131r1`, 2026-12-10; contract unchanged). **23–24** remain; their last green runs are `s23r5`, `s24r5` (2026-12-10).
+(`s15r2` + `f131r1`, 2026-12-10; contract unchanged). **19-M** was not driven after L hit F-256.
 
 ## Next, in order
 
-1. Re-run **23, 24** on fresh data dirs, one at a time, against the current tree. The closure path
-   works: suite 11's `s11r20` reopened and re-closed a leaf through `kampaku projects verify` with no
-   new job.
-   - **22 is measured** (`s22r40`): beats 1–2 pass, beat 3 invents registry versions (F-259).
-   - **23 (shipment):** the seed still has no initial commit (**F-248 / #209**); use a fixture that is
-     an existing git repository with commits, or fix the bootstrap first.
+1. Re-run **08, 15** and **19-M** only if a change lands that affects them; their last measurements are on this tree.
 2. Keep the open execution findings in view:
    - **F-250 / #211** — the plan writes `make check` and a job records the check as `test`; the
      completion report conflates them.
@@ -61,7 +58,7 @@ suite-loop skill when touched.
 ```bash
 cd /home/pdonoso/kampaku
 gh issue view 211
-python3 ~/openwebui/.agents/skills/suite-loop/suite-loop.py blockers --suite 22
+python3 ~/openwebui/.agents/skills/suite-loop/suite-loop.py blockers --suite 19
 # one suite at a time, fresh data dir + fixture, pin a safe model id
 ```
 
