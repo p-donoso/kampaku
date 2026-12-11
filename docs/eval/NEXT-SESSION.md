@@ -19,7 +19,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 11 | fail, report misnames the check | F-250 / #211; duplicate gates #215 |
 | 12 | fail, refusal not a record | F-251 / #212 |
 | 13 | **10/10 re-assessment** — resume+cancel fresh `s13r41` | F-254/#216 resolved |
-| 15 | F-262/263/264 resolved; prompt 1 docs half unmeasured | — (contract: prompt 1) |
+| 15 | F-262/263/264 resolved; docs half published without a park | F-265 / #227 |
 | 08 | **10/10 execution** on `s08r41` (operator-applied plan); `s08r29` product-authored 10/10 | plan capacity on blacklist |
 | 16 | **10/10** | fixture fix `03599c9`; #213 closed |
 | 17 | not 10 (F2): B 6/6, A fails p4 | model scope |
@@ -36,7 +36,7 @@ No suite is unmeasured. `s08r41` is the fresh execution: the plan was operator-a
 
 ## Next, in order
 
-1. Re-drive suite 15 prompt 1's platform-documentation half (a concrete feature plus the platform-docs request) on a fresh turn; F-262/F-263/F-264 are fixed and re-driven on `s15r42`. Then continue with F-250's planning turn (provider capacity permitting) and the remaining earlier rows.
+1. Fix F-265: a request about one project must not cause a documentation write on another project without a scope request and its approval (the `kampaku-manager` delegation published a platform page on `s15r43`). Then re-drive suite 15 prompt 1. F-262/F-263/F-264 are fixed and re-driven on `s15r42`.
 2. Keep the open execution findings in view:
    - **F-250 / #211** — fixed in `f697bbc` (the verifiable-criterion gate accepts the runner vocabulary;
      lock red→15/15). The fresh `s10r21` run reached the parked question and then hit provider 429 on the
