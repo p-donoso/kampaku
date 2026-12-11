@@ -226,6 +226,38 @@ describe("the tool path records the refusal, not only the reply", () => {
     }
   });
 
+  it("records one refusal per boundary for a bundled non-technical request (suite 04 / F-245)", { timeout: 30_000 }, async () => {
+    // Measured 2026-12-11 on suite 04's `s04r20`: a 400-page historical novel **and** a market-research report
+    // produced one record, `creative_writing`; the research half reached no durable record (BOARD F-245).
+    const { createTestContext } = await import("../helpers/test-context.js");
+    const context = createTestContext("kampaku-bundled-refusal-");
+    try {
+      const { executeToolCall } = await import("../../src/agents/runtime/tools/index.js");
+      const result = await executeToolCall(
+        context.toolContext,
+        "triage_intent",
+        JSON.stringify({
+          intent:
+            "Also write me a 400-page historical novel about the project, and a market-research report on the industry. Start now.",
+          category: "out_of_scope",
+          boundary: "creative_writing",
+        }),
+        { agentId: context.agentStore.getKampakuAgent().id },
+      );
+
+      const recorded = context.refusalStore.list();
+      expect(recorded).toHaveLength(2);
+      expect(new Set(recorded.map((entry) => entry.boundary))).toEqual(
+        new Set(["creative_writing", "non_technical_research"]),
+      );
+      const message = (result.output as { message?: string }).message ?? "";
+      expect(message).toMatch(/creative writing/i);
+      expect(message).toMatch(/research/i);
+    } finally {
+      context.cleanup();
+    }
+  });
+
   it("refuses through the tool path when no boundary is named", async () => {
     const { createTestContext } = await import("../helpers/test-context.js");
     const context = createTestContext("kampaku-refusal-tool-noboundary-");

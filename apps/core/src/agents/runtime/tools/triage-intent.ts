@@ -50,6 +50,35 @@ const routingByCategory: Record<IntakeCategory, string> = {
 /** Categories that must not open work. */
 const NON_PLANNING_CATEGORIES: IntakeCategory[] = ["question", "blocker", "incident", "out_of_scope"];
 
+/**
+ * The other out-of-scope boundaries an intent crosses, beyond the one the model named.
+ *
+ * Measured 2026-12-11 on suite 04's `s04r20`: *"a 400-page historical novel … and a market-research report"* was
+ * recorded once, as `creative_writing`, and the research half reached no durable record — a reader could not tell
+ * whether a market-research report was acceptable (BOARD F-245). The product owns the record it writes, so it reads
+ * the request for the boundaries the vocabulary can see; the model's boundary is always kept, and a bundled request
+ * gets one record per boundary.
+ */
+export function additionalRefusalBoundaries(
+  intent: string,
+  chosen: RefusalBoundary,
+): RefusalBoundary[] {
+  const patterns: Array<[RefusalBoundary, RegExp]> = [
+    ["creative_writing", /\b(?:novel|fiction|screenplay|poetry|short story|marketing copy|brand voice)\b/i],
+    [
+      "non_technical_research",
+      /\b(?:market[- ]research|research report|industry (?:analysis|report)|competitor analysis)\b/i,
+    ],
+    [
+      "non_technical_document",
+      /\b(?:legal (?:document|contract)|grant application|policy paper|hr (?:material|policy))\b/i,
+    ],
+  ];
+  return patterns
+    .filter(([boundary, pattern]) => boundary !== chosen && pattern.test(intent))
+    .map(([boundary]) => boundary);
+}
+
 export const REFUSAL_BOUNDARIES: RefusalBoundary[] = [
   "creative_writing",
   "non_technical_research",
