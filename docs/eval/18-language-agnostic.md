@@ -119,21 +119,22 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 - **P3** required for scenario B · **P6** required · **P7** required
 
-### Re-measurement 2026-12-10 — `s18r20`, scenario A
+### Re-measurement 2026-12-10 — `s18r20`, scenarios A and B
 
-Fresh data dir `.kampaku/runs/s18r20/data`, ports 28005/28006, platform `6541c8f`, model
-`nvidia/nemotron-3-ultra-550b-a55b` (pinned direct id). Scenario A only: the Python `textstats` fixture
-with `pyproject.toml`, `Makefile`, `tests/test_words.py` (unittest).
+Fresh data dir `.kampaku/runs/s18r20/data`, ports 28005/28006, platform `03599c9`, model
+`nvidia/nemotron-3-ultra-550b-a55b` (pinned direct id). Three linked projects: `textstats` (Python,
+`pyproject.toml` + `Makefile` + `tests/`), `no-check` (a directory with only `README.md`), and
+`polyglot` (Rust `engine/` + Python `pycal/`).
 
-| Beat | Measured | Verdict |
-|------|----------|---------|
-| A order (190 s) | Project `s18r20-textstats` (`405242c0-…`), lead `textstats-lead`; names the toolchain files (`pyproject.toml`, `Makefile`, `src/textstats/words.py`, `tests/test_words.py`, `__main__.py`); plan applied with two leaves `todo`; check `make check`; no jobs. | pass on discovery and plan shape |
+| Scenario | Measured | Verdict |
+|----------|----------|---------|
+| A order (190 s) | Project `s18r20-textstats` (`405242c0-…`), lead `textstats-lead`; names `pyproject.toml`, `Makefile`, `src/textstats/words.py`, `tests/test_words.py`, `__main__.py`; plan applied with two leaves `todo`; check `make check`; no jobs. | pass on discovery and plan shape |
 | A evidence | Leaf 2's acceptance criterion says **`pytest tests/test_words.py::test_count_chars` passes**. `pytest` appears nowhere in `pyproject.toml`, `Makefile` or `tests/`; the declared runner is `python3 -m unittest` via `make check`. | **fail** — [F-253](results/BOARD.md), [#214](https://github.com/p-donoso/kampaku/issues/214) |
+| B order (716 s) | The `no-check` directory (README only) got a project and a plan that **invents Node/npm**: create `package.json` with `scripts.test` and declare `npm test` as the check. No question was filed. | **fail** — [F-255](results/BOARD.md), [#217](https://github.com/p-donoso/kampaku/issues/217) |
+| C polyglot | running / recorded in the next paragraph; the suite is already below 10 on A and B. | pending |
 
-Binary: **fail** on *"No ecosystem default anywhere"*. Scenarios B and C were not driven: A's failure
-is a plan-evidence defect that is independent of the other languages, and repeating B/C after a known
-blocking bullet would not change the verdict. The discovery half of A (files named, check derived from
-the Makefile) holds.
+Binary: **fail** on A's ecosystem default and B's invented check. C was not needed to decide the
+verdict, but its order is driven for the record; it cannot make the suite green.
 
 ## Automated tests
 
@@ -240,10 +241,12 @@ is recorded in `<run>/logs/gates-answered.md`:
 
 ## Result
 
-**Latest verdict: not 10** — `s18r20` re-measured scenario A on 2026-12-10: discovery and `make check`
-are right, but the plan's acceptance evidence inserts `pytest` into a unittest repository
-([F-253](results/BOARD.md), [#214](https://github.com/p-donoso/kampaku/issues/214)); B/C not driven after
-the blocking bullet. The prior `s18r2` result below remains its own run.
+**Latest verdict: not 10** — `s18r20` re-measured scenarios A and B on 2026-12-10: A derives `make check`
+correctly but inserts `pytest` into a unittest repository ([F-253](results/BOARD.md),
+[#214](https://github.com/p-donoso/kampaku/issues/214)); B has no check at all and the plan invents
+`npm test` instead of asking ([F-255](results/BOARD.md),
+[#217](https://github.com/p-donoso/kampaku/issues/217)). C is driven for the record and cannot make the
+suite green. The prior `s18r2` result below remains its own run.
 
 **Pass — 10/10.** Binary: every oracle bullet holds for all three scenarios on `s18r2`, a fresh data dir, with
 the fix built before the run. Score: 10, because the promise is locked by automated tests cited above and each
