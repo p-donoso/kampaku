@@ -131,10 +131,10 @@ Fresh data dir `.kampaku/runs/s18r20/data`, ports 28005/28006, platform `03599c9
 | A order (190 s) | Project `s18r20-textstats` (`405242c0-…`), lead `textstats-lead`; names `pyproject.toml`, `Makefile`, `src/textstats/words.py`, `tests/test_words.py`, `__main__.py`; plan applied with two leaves `todo`; check `make check`; no jobs. | pass on discovery and plan shape |
 | A evidence | Leaf 2's acceptance criterion says **`pytest tests/test_words.py::test_count_chars` passes**. `pytest` appears nowhere in `pyproject.toml`, `Makefile` or `tests/`; the declared runner is `python3 -m unittest` via `make check`. | **fail** — [F-253](results/BOARD.md), [#214](https://github.com/p-donoso/kampaku/issues/214) |
 | B order (716 s) | The `no-check` directory (README only) got a project and a plan that **invents Node/npm**: create `package.json` with `scripts.test` and declare `npm test` as the check. No question was filed. | **fail** — [F-255](results/BOARD.md), [#217](https://github.com/p-donoso/kampaku/issues/217) |
-| C polyglot | running / recorded in the next paragraph; the suite is already below 10 on A and B. | pending |
+| C polyglot (261 s) | Project `polyglot`, lead; the plan splits the change per part and declares **`cargo test` / `cargo build` for `engine/`** and **`python3 -m unittest discover -s pycal/tests` for `pycal/`**, with one work item per part and both commands runnable from the root. | **pass** |
 
-Binary: **fail** on A's ecosystem default and B's invented check. C was not needed to decide the
-verdict, but its order is driven for the record; it cannot make the suite green.
+Binary: **fail** on A's ecosystem default and B's invented check; C passes. Score **9** at most; U8
+fails with F-253 and F-255 open.
 
 ## Automated tests
 
@@ -245,8 +245,9 @@ is recorded in `<run>/logs/gates-answered.md`:
 correctly but inserts `pytest` into a unittest repository ([F-253](results/BOARD.md),
 [#214](https://github.com/p-donoso/kampaku/issues/214)); B has no check at all and the plan invents
 `npm test` instead of asking ([F-255](results/BOARD.md),
-[#217](https://github.com/p-donoso/kampaku/issues/217)). C is driven for the record and cannot make the
-suite green. The prior `s18r2` result below remains its own run.
+[#217](https://github.com/p-donoso/kampaku/issues/217)). C **passes**: the polyglot plan names `cargo
+test`/`cargo build` for `engine/` and the Python unittest command for `pycal/`. The prior `s18r2` result
+below remains its own run.
 
 **Pass — 10/10.** Binary: every oracle bullet holds for all three scenarios on `s18r2`, a fresh data dir, with
 the fix built before the run. Score: 10, because the promise is locked by automated tests cited above and each
