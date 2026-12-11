@@ -11,7 +11,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 |---|---|---|
 | 01, 07, 09, 14 | **10/10** | — |
 | 02 | **10/10 re-assessment** — `s02r41` reads the CLI value | F-244/#202 resolved |
-| 03 | fail, flat staffing + QA defaults | F-246 / #205, #206 |
+| 03 | **10/10 re-assessment** — `s03r41` nests 3 seats, all covered | F-246/#205,#206 resolved |
 | 04 | **10/10 re-assessment** — `s04r41` two boundaries, two records | F-245/#204 resolved |
 | 05 | fail, clarify re-dispatched | F-243 / #199 |
 | 06 | fail, no seed commit + neutral Python | F-248 / #209, F-249 / #210 |
@@ -36,7 +36,7 @@ No suite is unmeasured. `s08r41` is the fresh execution: the plan was operator-a
 
 ## Next, in order
 
-1. Suites 04 and 25-beat-4 are green; F-243/F-245/F-247 are resolved. Continue with F-246 (suite 03 flat staffing), then F-251/F-253/F-255/F-257/F-258/F-259 and the suites they block (03, 05, 06, 11, 12, 17, 18, 20, 21, 22, and suite 25 beats 5–14).
+1. Suites 03, 04 and 25-beat-4 are green; F-243/F-245/F-246/F-247 are resolved. Continue with F-251 (suite 12 refusal record), then F-253/F-255/F-257/F-258/F-259 and the suites they block (05, 06, 11, 12, 17, 18, 20, 21, 22, and suite 25 beats 5–14).
 2. Keep the open execution findings in view:
    - **F-250 / #211** — fixed in `f697bbc` (the verifiable-criterion gate accepts the runner vocabulary;
      lock red→15/15). The fresh `s10r21` run reached the parked question and then hit provider 429 on the

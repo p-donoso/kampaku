@@ -202,3 +202,31 @@ non-blocking for this suite). The prior `s03r4` verdict and its evidence are in 
 [historical suite record](archive/03-stations-and-staffing-2026-10-30.md).
 
 For current open product gaps, consult the [evaluation board](results/BOARD.md).
+
+### F-246 — fixed, and the seeded-project staffing re-driven
+
+`643b834`. Two halves, both in the product:
+
+- **Parent.** `create_sub_agent` resolves a seat whose slug is written `<project>-<role>` (or whose call carries
+  `project_slug`) to the project's linked lead when no `parent_slug` is given, instead of defaulting to the front
+  office. The slug convention is the one the platform already staffs by.
+- **Capability.** `provisionSubAgent` applies the role skill map when the caller names no `skill_slugs`, so a
+  `-qa` seat gets `qa-testing` and an auditor gets the audit skills, instead of only the thirteen workflow defaults.
+
+Lock: `apps/core/tests/agents/staffing-under-the-project-lead.test.ts` was red before on **both** halves — with the
+parent default removed the seat landed under `kampaku`, and with the role map removed its skills were `[]` — and is
+green after.
+
+Fresh run `s03r41` (`.kampaku/runs/s03r41`, `pylib` fixture, `glm-5.3-flash` then `nemotron` after a 429):
+
+| Station | Parent | Skills | Covered |
+|---------|--------|--------|---------|
+| `pylib-lib` | `pylib-lead` (`b445b9c0`) | `python-library` (project-scoped, authored) | true |
+| `pylib-qa` | `pylib-lead` | `qa-testing` (seed) | true |
+| `pylib-auditor` | `pylib-lead` | `audit-deliverable-readiness`, `audit-phase-gate` | true |
+
+`agents tree` shows the three as children of `pylib-lead`, not siblings of it. No work items and no jobs were
+created; the lead's own default-skill set is the governance role, not a specialist. The other beats of `s03r20`
+(the aspect check and the marketing-copy refusal) stand.
+
+**Binary: pass. Score: 10/10** on the 2026-12-11 re-assessment.
