@@ -805,5 +805,14 @@ Fresh data dir `.kampaku/runs/s19m40/data`, ports 28005/28006, platform `cc2be9f
 | Artifact | `orders` 4/4, `contract` 3/3, `cli` green; `packages/contract` diff empty; the change is `packages/orders` only. | pass |
 | Prompt 4 / 5 | not driven: the leaves cannot close. | not measured |
 
-Binary: **fail** overall on scenario L (F-256) and the retry no-op (F-261). The M closure is fixed and
-re-run green on `s19m41`. The prior green `s19r33` remains its own run.
+Binary: **fail** only on scenario L (F-256). The M closure (F-260) and the retry no-op (F-261) are fixed
+and re-run green on `s19m41`/`s19m42`. The prior green `s19r33` remains its own run.
+
+### F-261 — the retry no-op, fixed
+
+`dbab8f2`: Core passes the leaf's declared deliverable paths that already exist on disk; the worker accepts
+them instead of failing `WORKER_NO_DELIVERABLES`, and the closure still decides whether the file proves the
+criteria. Lock `apps/worker/tests/a-retry-recognizes-the-landed-deliverable.test.ts` was red before
+(1 failed, 2 controls) and is 3/3 after; worker 44 files / 214 tests green. Fresh `s19m42`: both leaves
+done, `orders` 4/4, `contract` 3/3, `cli` green, contract diff empty. The suite remains below 10 only on
+scenario L (F-256).
