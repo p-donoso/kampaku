@@ -614,6 +614,9 @@ test.describe("eval 16 — the seven operator journeys, clicked", () => {
     request,
   }) => {
     // Fixture work: the job that produces the artifact, reported the way the worker reports one.
+    // The job reports `filesChanged: ["report.md"]`; the file must exist in the checkout, or the
+    // product's own done-honesty refuses the leaf `files_changed_unverified` — correctly (F-097).
+    writeFileSync(join(fixture.repositoryPath, "report.md"), "# S16 evidence report\n");
     const released = await request.post(`${coreURL}/api/v1/work-items/${fixture.evidence.itemId}/execute`);
     expect(released.status(), await released.text()).toBe(202);
     const job = await leaseJob(request);
