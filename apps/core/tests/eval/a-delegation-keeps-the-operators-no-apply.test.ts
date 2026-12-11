@@ -43,6 +43,71 @@ describe("a delegation keeps the operator's no-apply constraint (suite 25 / F-24
     }
   });
 
+  it("allows applying a previewed plan when the message forbids only execution", async () => {
+    // Measured live on suite 25's `s25r41` beat 4: the operator said "Apply ... Do not execute any job", and the
+    // first F-243 guard read "do not execute" as "do not apply" and refused the legitimate apply-without-jobs path.
+    const context = createTestContext("kampaku-apply-no-exec-");
+    try {
+      const lead = context.agentStore.createSubAgent({
+        slug: "shorturl-lead",
+        name: "Short URL Lead",
+        parentId: context.agentStore.getKampakuAgent().id,
+        responsibilities: "Project lead",
+        systemPrompt: "Project lead",
+      });
+      const conversation = context.conversationStore.createConversation({});
+
+      const result = await executeDelegateToAgent(
+        context.toolContext,
+        {
+          agent_slug: lead.slug,
+          objective:
+            "Apply the previewed plan so its steps become durable work items, then STOP before running anything.",
+        },
+        {
+          agentId: context.agentStore.getKampakuAgent().id,
+          conversationId: conversation.id,
+          requestText:
+            "Approved. Apply the previewed plan as work items with status todo. Do not execute any job.",
+        },
+      );
+      expect(result.agentSlug).toBe("shorturl-lead");
+    } finally {
+      context.cleanup();
+    }
+  });
+
+  it("refuses an objective that executes when the message forbids execution", async () => {
+    const context = createTestContext("kampaku-no-exec-");
+    try {
+      const lead = context.agentStore.createSubAgent({
+        slug: "shorturl-lead",
+        name: "Short URL Lead",
+        parentId: context.agentStore.getKampakuAgent().id,
+        responsibilities: "Project lead",
+        systemPrompt: "Project lead",
+      });
+      const conversation = context.conversationStore.createConversation({});
+
+      await expect(
+        executeDelegateToAgent(
+          context.toolContext,
+          {
+            agent_slug: lead.slug,
+            objective: "Apply the plan and execute the slice, then report.",
+          },
+          {
+            agentId: context.agentStore.getKampakuAgent().id,
+            conversationId: conversation.id,
+            requestText: "Show me the plan. Do not run jobs.",
+          },
+        ),
+      ).rejects.toThrow(/forbids executing this work/);
+    } finally {
+      context.cleanup();
+    }
+  });
+
   it("allows a preview-only objective when the message asks for a preview", async () => {
     const context = createTestContext("kampaku-preview-only-");
     try {

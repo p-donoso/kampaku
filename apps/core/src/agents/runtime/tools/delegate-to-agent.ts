@@ -51,14 +51,26 @@ export async function executeDelegateToAgent(
  */
 function operatorForbidsApply(requestText: string | undefined): boolean {
   if (!requestText) return false;
-  return /\b(?:do not|don't|must not|never)\s+(?:apply|execute|run|dispatch)\b|\bpreview\s+only\b|\bdo not apply\b/i.test(
-    requestText,
-  );
+  return /\b(?:do not|don't|must not|never)\s+apply\b|\bpreview\s+only\b/i.test(requestText);
 }
 
-/** Whether a delegated objective asks for apply/execution, the direction the operator forbade. */
+/** Whether the message forbids executing/running the work (which is not the same as applying a plan). */
+function operatorForbidsExecution(requestText: string | undefined): boolean {
+  if (!requestText) return false;
+  return /\b(?:do not|don't|must not|never)\s+(?:execute|run)\b|\bno jobs?\b/i.test(requestText);
+}
+
+/** Whether a delegated objective asks to apply the plan, the direction a preview-only message forbade. */
 function objectiveRequiresApply(objective: string): boolean {
-  return /\b(?:author and apply|apply (?:the |a |it)|execute (?:the |a |it)|run (?:the )?jobs?)\b/i.test(objective);
+  return /\b(?:author and apply|apply (?:the |a |it))\b/i.test(objective);
+}
+
+/** Whether a delegated objective asks to execute/run the work, the direction a no-execution message forbade. */
+function objectiveRequiresExecution(objective: string): boolean {
+  // "stop before running anything" and "run nothing" are the prohibition, not the instruction.
+  return /\b(?:execute (?:the |a |it|only)|run (?:the )?(?:jobs?|slice)|play (?:the )?(?:plan|project))\b/i.test(
+    objective,
+  );
 }
 
   const requested = leadingRequestedProject(ctx, scope?.requestText);
@@ -80,9 +92,17 @@ function objectiveRequiresApply(objective: string): boolean {
   // apply; the caller must rewrite the objective or refuse.
   if (operatorForbidsApply(scope?.requestText) && objectiveRequiresApply(args.objective)) {
     throw new Error(
-      "The emperor's message forbids applying or executing this work, and the delegated objective asks for it. " +
+      "The emperor's message forbids applying this work, and the delegated objective asks for it. " +
         "Rewrite the objective as a preview-only request (produce the plan preview, persist it, stop before applying), " +
         "or refuse it; do not invert the operator's constraint at the delegation boundary.",
+    );
+  }
+  // "Do not run jobs" is not "do not apply": applying a previewed plan persists `todo` work items and runs nothing.
+  // The first version of the F-243 guard conflated the two and a live apply-as-preview turn was refused.
+  if (operatorForbidsExecution(scope?.requestText) && objectiveRequiresExecution(args.objective)) {
+    throw new Error(
+      "The emperor's message forbids executing this work, and the delegated objective asks to run it. " +
+        "Rewrite the objective to apply and stop before execution, or refuse it.",
     );
   }
 
