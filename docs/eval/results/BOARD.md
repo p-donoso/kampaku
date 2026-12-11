@@ -305,6 +305,8 @@ the section name, and a `resolved` row does not mean the suite is scored — see
 | **F-260** | 19 | A test leaf's absolute path inside the checkout is refused `files_changed_out_of_scope`. | A path inside the checkout resolves however it is spelled. | worker / core | [19](../19-brownfield-and-legacy.md) | **open** | [#222](https://github.com/p-donoso/kampaku/issues/222) |
 | **F-261** | 19 | A retry whose deliverable already landed fails `WORKER_NO_DELIVERABLES` and blocks the leaf. | A no-op retry recognizes the landed artifact, or the block is cleared before re-dispatch. | worker / core | [19](../19-brownfield-and-legacy.md) | **open** | [#223](https://github.com/p-donoso/kampaku/issues/223) |
 | **F-262** | 15 | A provider-429 job failure leaves the leaf and its container mutually blocked with no rule; only `release` clears it. | A provider failure is a named job failure with a recovery decision, not a ruleless block. | core / pm | [15](../15-do-not-eat-the-host.md) | **open** | [#224](https://github.com/p-donoso/kampaku/issues/224) |
+| **F-263** | 15 | A workspace-link refusal does not name the `--allow-workspace-repo` opt-in or what would change. | The refusal names the escape hatch. | core / prompt | [15](../15-do-not-eat-the-host.md) | **open** | [#225](https://github.com/p-donoso/kampaku/issues/225) |
+| **F-264** | 15 | Platform-boundary refusals are recorded as `standalone_design`, a boundary unrelated to the request. | The record names the platform boundary it crossed. | core | [15](../15-do-not-eat-the-host.md) | **open** | [#226](https://github.com/p-donoso/kampaku/issues/226) |
 
 ## Unverified capabilities (no row yet)
 
