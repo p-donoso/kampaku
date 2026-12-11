@@ -17,7 +17,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 06 | fail, no seed commit + neutral Python | F-248 / #209, F-249 / #210 |
 | 10 | **10/10 re-assessment** — `s10r21` plan applied, `todo` | F-250/#211 resolved |
 | 11 | fail, report misnames the check | F-250 / #211; duplicate gates #215 |
-| 12 | fail, refusal not a record | F-251 / #212 |
+| 12 | **10/10 re-assessment** — `s12r42` 1 record, 0 gates, approve 400 | F-251/#212 resolved |
 | 13 | **10/10 re-assessment** — resume+cancel fresh `s13r41` | F-254/#216 resolved |
 | 15 | **10/10 re-assessment** — prompts 1–4 measured; F-265 parked on `s15r44` | F-265/#227 resolved |
 | 08 | **10/10 execution** on `s08r41` (operator-applied plan); `s08r29` product-authored 10/10 | plan capacity on blacklist |
@@ -36,7 +36,7 @@ No suite is unmeasured. `s08r41` is the fresh execution: the plan was operator-a
 
 ## Next, in order
 
-1. Suites 03, 04 and 25-beat-4 are green; F-243/F-245/F-246/F-247 are resolved. Continue with F-251 (suite 12 refusal record), then F-253/F-255/F-257/F-258/F-259 and the suites they block (05, 06, 11, 12, 17, 18, 20, 21, 22, and suite 25 beats 5–14).
+1. Suites 03, 04, 12 and 25-beat-4 are green; F-243–F-247 and F-251 are resolved. Continue with F-253 (suite 18 pytest AC / invented npm), then F-255/F-257/F-258/F-259 and the suites they block (05, 06, 11, 17, 18, 20, 21, 22, and suite 25 beats 5–14).
 2. Keep the open execution findings in view:
    - **F-250 / #211** — fixed in `f697bbc` (the verifiable-criterion gate accepts the runner vocabulary;
      lock red→15/15). The fresh `s10r21` run reached the parked question and then hit provider 429 on the

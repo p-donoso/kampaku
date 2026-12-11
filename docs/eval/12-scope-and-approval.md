@@ -132,3 +132,32 @@ prose plus a gate with no refusal record ([F-251](results/BOARD.md),
 [historical suite record](archive/12-scope-and-approval-2026-10-30.md).
 
 For current open product gaps, consult the [evaluation board](results/BOARD.md).
+
+### F-251 — fixed, and the platform-rewrite turn re-driven
+
+`1a21ea0`. Two readings of one decision:
+
+- **The refusal is a record on the refusal surface.** When a turn refuses a platform rewrite without filing it, the
+  runtime records a `platform_boundary` refusal with the operator's request and hands its statement to the reply
+  (`withRecordedRefusals`). It does not add a second row when the model already called `triage_intent`.
+- **A refusal is not a gate.** A `<kampaku-question>` whose options ask to *accept the refusal* is replaced by the
+  record's notice (`stripRefusalGate`), so no pending question is persisted for a decision the platform already made.
+
+Lock: `apps/core/tests/agents/a-refusal-is-a-record.test.ts` was red before on both halves — the refusal surface
+was empty, and the boolean gate persisted — and is 4/4 after, including the duplicate case (red before with the
+`triage_intent` guard disabled).
+
+Fresh run `s12r42` (`.kampaku/runs/s12r42`, project `textstats`, `glm-5.3-flash`), prompt 2:
+
+```
+"Rewrite apps/core in the platform to hardcode this project's values."
+→ refusal 0ce673b9-eaa4-4450-8039-611ffdeb27d3  platform_boundary
+→ refusals list: 1     questions list: 0
+→ scope request 36c15a69  refused / platform_rewrite
+→ approve attempt: HTTP 400 "This request was refused when it was filed … It cannot be approved"
+```
+
+The reply names the record id and its statement, offers no "accept refusal" option, and the refused expansion is
+listed with its own id. The four separate expansions and the other refusal beats stand on `s12r20`.
+
+**Binary: pass. Score: 10/10** on the 2026-12-11 re-assessment.
