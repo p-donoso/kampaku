@@ -143,3 +143,19 @@ checkout's only declared check ([F-250](results/BOARD.md),
 [historical suite record](archive/10-human-in-the-loop-2026-10-30.md).
 
 For current open product gaps, consult the [evaluation board](results/BOARD.md).
+
+### F-250 — the declared check is evidence: fixed, fresh run blocked by provider capacity
+
+`f697bbc` adds the runner's own vocabulary to the verifiable-criterion gate: a criterion that
+`inferRequiredCheckScripts` resolves (`make check`, `just check`, `./run-tests.sh`, `npm test`, `pytest`)
+now counts as observable evidence, and the refusal names `make check` / `npm test` as examples. Lock
+`apps/core/tests/delegator/plan-validation.test.ts` was red before (`make check` → false) and is 15/15
+after; delegator 78 green; `npm test` 1410 passed, `test:eval` 420, typecheck 0.
+
+The fresh re-run reached the suite's first half: on `.kampaku/runs/s10r21` (fresh data dir, `textstats`
+fixture, `glm-5.3-flash` pinned) prompt 1 parked expansion `1bcac26d-…` with its blast radius and cost and
+raised durable question `fd2f2db2-…`; the request was approved and the question answered. The follow-up
+planning turn then hit provider capacity — `429 … keys are paused by provider free limits` — with
+`glm-5.3-flash`, `gpt-oss-120b` and `poolside` alike. **The suite is not rescored**: no plan was built in
+this run, so the oracle that F-250 blocks (*answering unblocks the linked work*) is still unmeasured after
+the fix. The row stays `in_progress` until a planning turn has capacity and the plan applies.

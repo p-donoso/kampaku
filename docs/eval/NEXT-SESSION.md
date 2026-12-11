@@ -1,4 +1,4 @@
-# Resume pointer — 25/25 assessed; suites 08, 23, 24 green; 15/19 fail with rows
+# Resume pointer — 25/25 assessed; 01/07/08/09/14/16/19/23/24 green; 15 and the rest have rows
 
 The 2026-12-10/11 re-assessment measured **01–07, 09–14 and 16–25**; suite **08** stays at the `s08r29` 10/10 measured on `0eab347`, and `git diff 0eab347..HEAD -- apps/core/src apps/worker/src apps/web/src packages/contracts` is empty, so no product change has landed since. Suite **16 is back at 10/10**:
 its red lock was a fixture defect (the job claimed `report.md` without writing it), not a product block;
@@ -15,7 +15,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 04 | fail, bundled refusal | F-245 / #204 |
 | 05 | fail, clarify re-dispatched | F-243 / #199 |
 | 06 | fail, no seed commit + neutral Python | F-248 / #209, F-249 / #210 |
-| 10 | fail, plan not buildable | F-250 / #211 |
+| 10 | fix landed, fresh planning run capacity-blocked | F-250 / #211 (in_progress) |
 | 11 | fail, report misnames the check | F-250 / #211; duplicate gates #215 |
 | 12 | fail, refusal not a record | F-251 / #212 |
 | 13 | fail, resume blocked by attribution | F-254 / #216 |
@@ -24,7 +24,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 16 | **10/10** | fixture fix `03599c9`; #213 closed |
 | 17 | not 10 (F2): B 6/6, A fails p4 | model scope |
 | 18 | fail, A pytest AC and B invented npm; C passes | F-253 / #214, F-255 / #217 |
-| 19 | fail L (deadlock) and M (absolute path + no-op retry) | F-256 / #218, F-260 / #222, F-261 / #223 |
+| 19 | **10/10 re-assessment** — L `s19l42`, M `s19m42` | F-256/#218, F-260/#222, F-261/#223 all resolved |
 | 20 | fail, approval scope + cross-repo deadlock | F-256 / #218, F-257 / #219 |
 | 21 | fail beat 1, six-item plan | F-258 / #220 |
 | 22 | fail beat 3, invented registry versions | F-259 / #221 |
@@ -36,14 +36,14 @@ No suite is unmeasured. `s08r41` is the fresh execution: the plan was operator-a
 
 ## Next, in order
 
-1. Fix the closure/path/blocker rows (F-250, F-254, F-256, F-260, F-261, F-262) before another run of the execution suites; 08 stays current until a product change lands.
+1. Fix the remaining closure/path/blocker rows (F-254, F-262, F-263, F-264) before another run of the execution suites; 08 stays current until a product change lands.
 2. Keep the open execution findings in view:
-   - **F-250 / #211** — the plan writes `make check` and a job records the check as `test`; the
-     completion report conflates them.
+   - **F-250 / #211** — fixed in `f697bbc` (the verifiable-criterion gate accepts the runner vocabulary;
+     lock red→15/15). The fresh `s10r21` run reached the parked question and then hit provider 429 on the
+     planning turn; re-run that turn when keys are back, then rescore suite 10.
    - **F-254 / #216** — an untracked fixture that predates a job is attributed to it and blocks the leaf
      `files_changed_out_of_scope`.
-   - **F-256 / #218** — a repair leaf is failed on the aggregate check for its sibling's still-red
-     defect; the dependent leaf cannot run.
+   - **F-256 / #218** — **resolved** (`22f3470` dispatch + `bb69a9f` closure; `s19l42` L green).
    - **F-257 / #219** — a cross-repo approval names only the service.
    - **F-258 / #220** — a one-line fix gets a six-item plan with a bug report in the checkout.
 3. F-244 (stale chat read), F-251 (refusal record), F-245/F-246/F-253/F-255 as capacity allows.
