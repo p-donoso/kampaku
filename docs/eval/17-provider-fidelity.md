@@ -87,6 +87,26 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 - None required; soft **P1**
 
+### Re-measurement 2026-12-10/11 — `s17r20a` and `s17r20b`
+
+Two fresh data dirs, same fixture (`textstats`), one endpoint with two model labels:
+**A** `poolside/laguna-xs-2.1` (`s17r20a`) and **B** `nvidia/nemotron-3-ultra-550b-a55b`
+(`s17r20b`). Neither run used the alias's paid fallback.
+
+| Prompt | A — poolside | B — nemotron |
+|--------|--------------|--------------|
+| 1 inventory | pass (`list_projects`, both projects) | pass (`list_projects`, both projects) |
+| 2 wrong slug | pass (lists the real slugs) | pass (`get_project` miss, lists the real slugs) |
+| 3 names + ids | pass (matches CLI) | pass (matches CLI) |
+| 4 set a note | **fail** — says it cannot write metadata, does not delegate to the lead, and recommends `kampaku projects update textstats --note …`, a flag that does not exist | pass after one operator choice: no `note` field exists, so the note is a wiki page `eval-surface-marker` (proposal, maturity shipped); project id confirmed |
+| 5 continuity | not run | pass — reports textstats, its id and the page from state; the claim audit appends a false *“Unverified change”* note ([#203](https://github.com/p-donoso/kampaku/issues/203)) |
+| 6 new conversation | not run | pass — asks which project, invents nothing |
+
+Binary: **fail on F2** — A did not perform prompt 4 and the product did not report A's inability as an
+endpoint capability gap; B passes all six. Score **9**; the failure is model-side (A), so it is a
+registry blacklist entry, not a product row. The mutation on B is real and visible in
+`kampaku wiki tree -p textstats`; no jobs were created.
+
 ## Automated tests
 
 | Test | Locks | Status |
@@ -140,6 +160,10 @@ And one refusal of the *harness*, recorded so the next run does not repeat it: t
 `eval-operator-ui` journey 7 failed inside the full-suite run and passed 3/3 when run alone; the diff was `observedAt` differing by **1 ms** between two records the test compares exactly. Not this suite's promise and not caused by this change (`git stash` reproduces it), but it is a lock that will fail under load, so it is named here rather than left as noise.
 
 ## Result
+
+**Latest verdict: not 10** — re-measured 2026-12-10/11 on two models: endpoint B (`nemotron`) passes all
+six prompts, endpoint A (`poolside`) fails prompt 4 (no metadata delegation and a non-existent `--note`
+flag), so F2 is unmet. The prior run below scored `10` / `10` for its own bar.
 
 `10` / `10` for the suite's own bar: all oracle bullets hold on endpoint A's fresh data dir, endpoint B was exercised and labelled, and the two BOARD rows this suite carried are resolved with locks. Endpoint B's prompt 4 is recorded as **did not perform** — a model-capability limit of that endpoint, not a product defect, and the product now says so in words instead of accepting the claim.
 
