@@ -1,3 +1,5 @@
+import { existsSync, statSync } from "node:fs";
+import { join } from "node:path";
 import type { AppConfig } from "../../config.js";
 import { createGoalWithPlan } from "../../planner/create-goal.js";
 import { deriveFrozenPaths, extractImpliedFilePaths, freezeCoversPath } from "../../delegator/plan-validation.js";
@@ -435,6 +437,21 @@ export async function executeWorkItem(
     declared: workItem.frozenPaths,
   });
 
+  // A retry of a leaf whose first job landed its deliverable finds the file already on disk. Core passes the
+  // declared paths that exist so the worker does not fail the no-op as `WORKER_NO_DELIVERABLES`; the closure
+  // still decides whether the file proves the criteria (F-261).
+  const dispatchCheckoutPath = linkedCheckoutPath(ctx.store, project.id);
+  const existingDeclaredDeliverables = dispatchCheckoutPath
+    ? declaredScopePaths(workItem, dispatchCheckoutPath).filter((path) => {
+        try {
+          const absolute = join(dispatchCheckoutPath, path);
+          return existsSync(absolute) && statSync(absolute).isFile();
+        } catch {
+          return false;
+        }
+      })
+    : [];
+
   /**
    * **The same leaf, the same answer, twice: stop instead of spending a third turn.**
    *
@@ -573,6 +590,7 @@ export async function executeWorkItem(
       repositoryRole: projectContext.repositoryRole,
       acceptanceCriteria: workItem.acceptanceCriteria,
       frozenPaths,
+      declaredDeliverables: existingDeclaredDeliverables,
     },
   });
 

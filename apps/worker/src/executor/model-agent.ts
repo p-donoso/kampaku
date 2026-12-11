@@ -414,6 +414,7 @@ export async function runModelAgent(
       failedMutations,
       successfulMutations,
       policyRefusals: policyRefusalMessages,
+      declaredDeliverables: input.declaredDeliverables,
     });
     if (completionFailure) {
       log(`Job failed: ${completionFailure.message}`);
