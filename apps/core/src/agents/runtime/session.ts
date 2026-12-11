@@ -915,6 +915,8 @@ async function runLlmChat(
                 agentId: agent.id,
                 conversationId,
                 projectId: ctx.conversationStore.requireConversation(conversationId).projectId ?? undefined,
+                // The emperor's message, so a delegation can tell which project the request is about (F-265).
+                requestText: message,
                 // The turn's own deadline, so a nested session inherits it instead of starting a fresh one.
                 deadlineAt,
               },

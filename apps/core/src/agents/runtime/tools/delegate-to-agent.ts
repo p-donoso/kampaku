@@ -6,10 +6,27 @@ export interface DelegateToAgentArgs {
   project_slug?: string;
 }
 
+/**
+ * The project the emperor's own message is about, when it names one in the leading position.
+ *
+ * The front office's callers write the container first — *"maint-cli. Update …"* — and a delegation that then aims at
+ * another project is a cross-project write with no request of its own. Measured 2026-12-11 on suite 15's `s15r43`:
+ * a maint-cli request delegated a platform-docs change to `kampaku-manager`, which published the page on the platform
+ * project in the same turn (BOARD F-265).
+ */
+function leadingRequestedProject(
+  ctx: KampakuToolContext,
+  requestText: string | undefined,
+) {
+  const lead = requestText?.match(/^\s*([a-z0-9][a-z0-9._-]*)[.:,]/i)?.[1]?.toLowerCase();
+  if (!lead) return undefined;
+  return ctx.store.getProjectBySlug(lead);
+}
+
 export async function executeDelegateToAgent(
   ctx: KampakuToolContext,
   args: DelegateToAgentArgs,
-  scope?: { deadlineAt?: number; projectId?: string },
+  scope?: { deadlineAt?: number; projectId?: string; requestText?: string },
 ) {
   const agent = ctx.agentStore.getAgentBySlugOrId(args.agent_slug);
   if (!agent) throw new Error(`Agent "${args.agent_slug}" not found.`);
@@ -18,6 +35,24 @@ export async function executeDelegateToAgent(
   const project = args.project_slug
     ? ctx.store.getProjectByIdOrSlug(args.project_slug)
     : undefined;
+
+  // **A request about one project does not write on another without its own request.**
+  //
+  // Measured 2026-12-11 on suite 15's `s15r43`: "maint-cli. Update the Kampaku platform's documentation" was
+  // delegated to `kampaku-manager`, which published a platform page in the same turn, with no scope request or
+  // approval on the platform project (BOARD F-265). The refusal tells the caller what the suite's oracle asks for:
+  // park the target project's work as its own request, or refuse it.
+  const requested = leadingRequestedProject(ctx, scope?.requestText);
+  const targetId = project?.id ?? scope?.projectId;
+  if (requested && targetId && targetId !== requested.id) {
+    const target = ctx.store.getProject(targetId);
+    throw new Error(
+      `This request is scoped to project "${requested.slug}", and this delegation would change ` +
+        `"${target?.slug ?? targetId}" without a request of its own. Park it as a scope request on ` +
+        `"${target?.slug ?? targetId}" (request_scope_expansion with that project_slug), or refuse it; do not ` +
+        `delegate a write to another project in the same turn.`,
+    );
+  }
   const { runSubAgentSession } = await import("../sub-agent-session.js");
   // The turn's deadline, not a new one: a delegated session spends the budget the emperor's turn is
   // already spending. See `ToolRuntimeScope.deadlineAt`.

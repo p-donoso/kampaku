@@ -251,6 +251,14 @@ export interface ToolRuntimeScope {
   conversationId?: string;
   projectId?: string;
   /**
+   * The emperor's message for the turn this call belongs to.
+   *
+   * Read by `delegate_to_agent` for one question: does the request name a project, and is the delegation aimed at
+   * another one? A request about project A may not cause a write on project B without a scope request on B
+   * (BOARD F-265, suite 15 `s15r43`).
+   */
+  requestText?: string;
+  /**
    * When the turn this call belongs to runs out of time, as an epoch millisecond.
    *
    * Carried into tool calls because the budget belongs to the **turn**, not to one session: a tool that
