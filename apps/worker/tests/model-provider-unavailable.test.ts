@@ -49,4 +49,26 @@ describe("a provider 429 is a named failure with a recovery decision", () => {
     expect(result.error?.retryable).toBe(true);
     expect(String(result.error?.message)).toMatch(/429/);
   });
+
+  it("treats an unreachable endpoint as the same transient failure", async () => {
+    // The forced-outage probe on suite 15's `s15r42` answered `Connection error.`; the worker must name that
+    // too, or a dead endpoint produces the same ruleless block as the 429.
+    const input: JobInput = {
+      prompt: "Add a --version flag to the CLI.",
+      repositoryRole: "core",
+      requiresDeliverables: true,
+    };
+    const result = await runModelAgent(input, "/tmp/kampaku-provider-offline", config, {
+      chat: {
+        completions: {
+          create: async () => {
+            throw new Error("Connection error.");
+          },
+        },
+      },
+    });
+    expect(result.status).toBe("failed");
+    expect(result.error?.code).toBe(MODEL_PROVIDER_UNAVAILABLE_CODE);
+    expect(result.error?.retryable).toBe(true);
+  });
 });

@@ -748,7 +748,7 @@ export async function runModelAgent(
     // carried `{"message":"429 3 keys are paused by provider free limits..."}` with no code, so the closure had
     // nothing to explain the block and the leaf and its container held each other blocked with no rule (F-262).
     const unavailable =
-      /\b429\b|keys are paused by provider|rate limit|failed to contact the ai provider|\b(502|503)\b|service unavailable/i.test(
+      /\b429\b|keys are paused by provider|rate limit|failed to contact the ai provider|\b(502|503)\b|service unavailable|connection error|econnrefused|econnreset|enotfound|fetch failed|socket hang up/i.test(
         message,
       );
     return {
