@@ -23,7 +23,7 @@ import { runPhaseCompletionHooks } from "./phase-completion-hook.js";
 import { ensurePhaseAuditorAfterLeafDone, phaseGateOwesNoFiles } from "./phase-auditor-gate.js";
 import { formatAcceptanceCriteriaForWorker } from "./acceptance-criteria.js";
 import { jobConcluded, shouldBlockDishonestSuccess } from "./done-honesty.js";
-import { resolveNamedSymbolFiles } from "./named-symbol-paths.js";
+import { resolveAbsentTestFiles, resolveNamedSymbolFiles } from "./named-symbol-paths.js";
 import { foreignCheckoutPaths } from "./plan-repositories.js";
 import {
   buildClosureRefusal,
@@ -974,14 +974,19 @@ export function declaredScopePaths(workItem: WorkItemRecord, checkoutPath?: stri
         checkoutPath,
       )
     : [];
+  // A leaf that names a test file the checkout does not have (`OrderBook.test.js`) is resolved to the only
+  // test file in that directory (`orders.test.js`); the job's write is then in the leaf's own scope (F-260).
+  const fromTestFiles = checkoutPath
+    ? resolveAbsentTestFiles([...planned, ...fromCriteria], checkoutPath)
+    : [];
   // A plan that freezes a file its own description orders is contradictory, and the deliverable is the half the
   // leaf measures (BOARD F-192). A frozen path that appears only in a criterion — *"package.json still declares…"* —
   // is a fact about the freeze, not a licence. Measured 2026-12-09 on suite 22's `s22r11`: the plan put
   // `src/report.js` and `test/report.test.js` in frozenPaths while the description asked the leaf to edit exactly
   // those two; the job wrote them and closure refused both as out of scope (F-239).
-  const ordered = new Set([...planned, ...fromSymbols]);
+  const ordered = new Set([...planned, ...fromSymbols, ...fromTestFiles]);
   const frozen = workItem.frozenPaths ?? [];
-  return [...new Set([...planned, ...fromCriteria, ...fromSymbols])].filter(
+  return [...new Set([...planned, ...fromCriteria, ...fromSymbols, ...fromTestFiles])].filter(
     (path) => ordered.has(path) || !frozen.some((entry) => freezeCoversPath(entry, path)),
   );
 }
