@@ -34,7 +34,8 @@ export interface DurableStateSnapshot {
    * `null` is rendered explicitly rather than omitted, because "this conversation is not scoped to a
    * project" is a fact the model needs: without it, a pronoun still looks resolvable.
    */
-  activeProject: { slug: string; id: string } | null;
+  /** The project this conversation is about, with the description as it stands **now** (F-244). */
+  activeProject: { slug: string; id: string; description: string | null } | null;
   projects: Array<{ slug: string; status: string; lead: string | null; repositories: number }>;
   /**
    * The staff, by slug, with who they report to.
@@ -256,7 +257,9 @@ export function snapshotForPrompt(
     );
 
   return {
-    activeProject: active ? { slug: active.slug, id: active.id } : null,
+    activeProject: active
+      ? { slug: active.slug, id: active.id, description: active.description?.trim() || null }
+      : null,
     projects: projects.map((project) => ({
       slug: project.slug,
       status: project.status,
@@ -511,6 +514,7 @@ export function renderDurableState(snapshot: DurableStateSnapshot): string {
     // else. When no project is bound the block says so, so "this project" cannot be quietly guessed.
     snapshot.activeProject
       ? `This conversation is about project ${snapshot.activeProject.slug} (id ${snapshot.activeProject.id}). ` +
+        `Its current description: ${snapshot.activeProject.description ?? "(none recorded)"}. ` +
         "A bare \"this project\" or \"the project\" refers to that one."
       : "This conversation is not scoped to a project. If the emperor says \"this project\", ask which one; " +
         "do not pick from the list below.",
