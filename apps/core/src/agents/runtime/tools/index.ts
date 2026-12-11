@@ -559,7 +559,7 @@ const TOOL_HANDLERS: Record<string, ToolHandler> = {
       const actor = ctx.agentStore.getAgentBySlugOrId(scope.agentId);
       const actorSkills = actor ? ctx.skillStore.listAgentSkills(actor.id) : [];
       if (actor?.slug === "kampaku") {
-        return executeCreateSubAgent(ctx.agentStore, ctx.skillStore, args as unknown as CreateSubAgentArgs);
+        return executeCreateSubAgent(ctx.agentStore, ctx.skillStore, args as unknown as CreateSubAgentArgs, ctx.store);
       }
       if (!actor) {
         throw new Error("Authorizing agent was not found.");
@@ -593,7 +593,7 @@ const TOOL_HANDLERS: Record<string, ToolHandler> = {
         : "kampaku";
       assertSubAgentParentScope(ctx.agentStore, actor.id, requestedParent);
     }
-    return executeCreateSubAgent(ctx.agentStore, ctx.skillStore, args as unknown as CreateSubAgentArgs);
+    return executeCreateSubAgent(ctx.agentStore, ctx.skillStore, args as unknown as CreateSubAgentArgs, ctx.store);
   },
   update_sub_agent: (ctx, args) => executeUpdateSubAgent(ctx.agentStore, args as unknown as UpdateSubAgentArgs),
   delete_sub_agent: (ctx, args) => executeDeleteSubAgent(ctx.agentStore, args as unknown as DeleteSubAgentArgs),

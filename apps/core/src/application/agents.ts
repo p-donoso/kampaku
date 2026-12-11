@@ -1,3 +1,4 @@
+import { assignProjectTeamSkills } from "./bootstrap/kampaku-platform-team.js";
 import type { SkillStore } from "../persistence/skill-store.js";
 import type { AgentRecord, AgentTreeNode, CreateSubAgentInput } from "../agents/types.js";
 import { AgentStore, AgentStoreError } from "../persistence/agent-store.js";
@@ -123,6 +124,17 @@ export function provisionSubAgent(
   for (const skillSlug of input.skillSlugs ?? []) {
     if (!skillStore.getSkill(skillSlug)) continue;
     skillStore.assignSkill(agent.id, skillSlug);
+  }
+  // **A seat staffed with no explicit capability gets the capability its role implies.** Measured
+  // 2026-12-11 on suite 03's `s03r20`: `pylib-qa` held only the 13 workflow defaults while the same run's
+  // Next.js seats got authored skills, and the QA station could not do its aspect (BOARD F-246). The role map
+  // is the one the platform team already uses; it only assigns skills the catalog holds, and an explicit
+  // `skill_slugs` remains the caller's choice.
+  // The **lead** keeps the default governance set: its delegation authority is assigned where the project is
+  // opened (`openWorkOrder`/bootstrap), and granting it here changed the shape suite 07 measures. Specialists are
+  // the seats that need an aspect capability (BOARD F-246, the QA half).
+  if ((input.skillSlugs ?? []).length === 0 && !input.slug.endsWith("-lead")) {
+    assignProjectTeamSkills(skillStore, agent.id, input.slug);
   }
 
   // And the appendix, because a skill the agent holds but whose instructions are not in its prompt is a
