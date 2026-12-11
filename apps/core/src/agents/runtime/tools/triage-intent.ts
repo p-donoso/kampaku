@@ -55,6 +55,7 @@ export const REFUSAL_BOUNDARIES: RefusalBoundary[] = [
   "non_technical_research",
   "non_technical_document",
   "standalone_design",
+  "platform_boundary",
   "unverifiable_evidence",
 ];
 

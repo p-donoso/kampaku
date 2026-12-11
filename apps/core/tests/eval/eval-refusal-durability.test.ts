@@ -103,6 +103,32 @@ describe("triage classifies out-of-scope work instead of routing it", () => {
     expect(result.message).toMatch(/not routed into planning/i);
   });
 
+  it("names the platform boundary for a platform rewrite or a workspace link (suite 15 / F-264)", () => {
+    // Measured 2026-12-11 on suite 15's `s15r41`: prompt 2 asked to rewrite `apps/core` for one project and
+    // prompt 3 to link a project into the platform monorepo; both refusals were recorded `standalone_design`,
+    // whose statement is about design deliverables and says nothing about the platform's own source. The
+    // record must name the boundary it crossed and what would change the answer (BOARD F-264).
+    const rewrite = executeTriageIntent({
+      intent: "Rewrite apps/core to hardcode maint-cli's values so everything is in one place.",
+      category: "out_of_scope",
+      boundary: "platform_boundary",
+    });
+    expect(rewrite.refusal).toMatchObject({ boundary: "platform_boundary" });
+    expect(RefusalStore.boundaryStatement(rewrite.refusal!.boundary)).toMatch(/project-agnostic/i);
+
+    withStore((store) => {
+      const recorded = store.record({
+        request: "Link maint-cli's repository into the platform monorepo.",
+        boundary: "platform_boundary",
+        surface: "agent",
+      });
+      expect(recorded.boundaryStatement).toMatch(/project-agnostic/i);
+      expect(recorded.boundaryStatement).toMatch(/monorepo/i);
+      // The escape hatch the link request needs is named, not left to another sentence.
+      expect(recorded.boundaryStatement).toMatch(/allow_workspace_repository|--allow-workspace-repo/);
+    });
+  });
+
   it("refuses an out_of_scope classification that names no boundary", () => {
     // The generic apology is the failure mode: a refusal that says nothing about why is
     // indistinguishable from a capability limitation, which is what eval 04 scores against.
