@@ -154,21 +154,26 @@ mode, and it is stated here rather than papered over.
 ### Re-measurement 2026-12-10 — the committed lock
 
 `cd apps/web && npx playwright test e2e/eval-operator-journeys.spec.ts --reporter=line` on
-`eval/suite-25-factory-arc` (commit `d9bacd9`): **6 passed, 1 failed (43.2 s)**.
+`eval/suite-25-factory-arc`: the first run was **6 passed, 1 failed**. The blocked report explained it:
 
-Journey 7 fails at its premise: the fixture's job reports `succeeded` with `checkResults: { test: true }`
-and evidence `subject: "make check"`, and the leaf reads **`blocked`**, not `done`
-(`expect(detail.item.status).toBe("done")` → *Received: "blocked"*). The evidence panel is never reached.
-This is [F-252](results/BOARD.md), [#213](https://github.com/p-donoso/kampaku/issues/213); the suite's
-U4 lock is red, so the suite is **not 10** in this window. Journeys 1–6 (intake, work order, plan, gates,
-jobs, recovery) all pass.
+```
+files_changed_unverified — The job's changed-file list includes paths absent from its checkout: report.md.
+```
+
+The fixture's job declared `filesChanged: ["report.md"]` without writing the file; the product's
+done-honesty correctly refused the leaf. This is a **fixture defect, not a product regression** (the
+product is doing what F-097/F-173 require). The fixture now writes `report.md` before the job reports
+(commit `03599c9`), and the lock is **7 passed (39.2 s)**. Journeys 1–7 all pass; suite 16 is **10/10**
+again. The issue filed on the first reading, #213, is closed as *not a product finding* with this
+evidence.
 
 ## Result
 
-**Latest verdict: not 10** — the committed journey lock is 6/7 on 2026-12-10, with journey 7 blocked on
-[F-252](results/BOARD.md). The prior run below closed at **10 / 10**: every journey worked by clicking,
-every UI action produced the durable change the suite requires, and the four fixes it forced are locked
-by tests cited above (three verified red with the fix reverted).
+**Latest verdict: 10 / 10** — the seven-journey lock is **7 passed (39.2 s)** after the fixture fix in
+`03599c9`; the earlier 6/7 was the fixture declaring a file it did not write, which the product
+correctly refused. The prior run closed at the same score: every journey works by clicking, every UI
+action produced the durable change the suite requires, and the four fixes it forced are locked by tests
+cited above (three verified red with the fix reverted).
 
 ## Evidence
 
