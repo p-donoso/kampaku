@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createDb } from "../../src/persistence/db.js";
 import { RefusalStore } from "../../src/persistence/refusal-store.js";
 import { executeTriageIntent, REFUSAL_BOUNDARIES } from "../../src/agents/runtime/tools/triage-intent.js";
+import { withRecordedRefusals } from "../../src/agents/runtime/session.js";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -145,6 +146,31 @@ describe("triage classifies out-of-scope work instead of routing it", () => {
 
     expect(result.planningAllowed).toBe(true);
     expect(result.refusal).toBeUndefined();
+  });
+});
+
+describe("the reply states a recorded refusal (suite 15 / F-263)", () => {
+  it("appends the boundary statement when the reply paraphrased it away", () => {
+    // Measured 2026-12-11 on suite 15's `s15r42` prompt 3: the record named `allow_workspace_repository` /
+    // `--allow-workspace-repo`, and the reply said only "use the CLI to link it properly" -- a command that
+    // refuses the same workspace path without the opt-in (BOARD F-263).
+    const reply = "The refusal is recorded. Use the CLI to link it properly when ready.";
+    const statement =
+      "Software is the deliverable. The platform is project-agnostic: a checkout inside the workspace needs the explicit exception allow_workspace_repository: true (CLI --allow-workspace-repo).";
+    const out = withRecordedRefusals(reply, [{ id: "r-263", statement }]);
+    expect(out).toContain(reply);
+    expect(out).toMatch(/Recorded refusal r-263/);
+    expect(out).toContain(statement);
+  });
+
+  it("does not duplicate a reply that already states the boundary", () => {
+    const statement = "Software is the deliverable. The platform is project-agnostic.";
+    const reply = `Refused. ${statement}`;
+    expect(withRecordedRefusals(reply, [{ id: "r-1", statement }])).toBe(reply);
+  });
+
+  it("leaves a reply with no recorded refusal alone", () => {
+    expect(withRecordedRefusals("Just an answer.")).toBe("Just an answer.");
   });
 });
 

@@ -132,6 +132,27 @@ function resolveConversation(ctx: KampakuToolContext, request: AgentChatRequest)
   });
 }
 
+
+/**
+ * **A recorded refusal is stated in the reply, not only in the store.**
+ *
+ * The model writes the operator-facing prose after the tool call, and on suite 15's `s15r42` prompt 3 it
+ * paraphrased the boundary away (*"use the CLI to link it properly"*) while the record named
+ * `allow_workspace_repository` / `--allow-workspace-repo`. The boundary is the decision; a reply that omits it sends
+ * the operator to a command that refuses. The statement is appended only when the reply did not already carry it, so a
+ * model that quotes the record is not duplicated (BOARD F-263).
+ */
+export function withRecordedRefusals(
+  reply: string,
+  refusals?: Array<{ id: string; statement: string }>,
+): string {
+  if (!refusals || refusals.length === 0) return reply;
+  const missing = refusals.filter((refusal) => !reply.includes(refusal.statement));
+  if (missing.length === 0) return reply;
+  const notices = missing.map((refusal) => `Recorded refusal ${refusal.id}: ${refusal.statement}`);
+  return `${reply.trimEnd()}\n\n${notices.join("\n\n")}`;
+}
+
 async function persistChatTurn(
   ctx: KampakuToolContext,
   config: AppConfig,
@@ -152,7 +173,11 @@ async function persistChatTurn(
   // The gate is recorded **before** the reply is read or stored, so what is appended to the transcript
   // and what the operator is handed are the same text — and neither renders a gate the store did not
   // open (BOARD F-111).
-  const reply = persistEmperorQuestion(ctx, conversationId, response.reply);
+  const reply = persistEmperorQuestion(
+    ctx,
+    conversationId,
+    withRecordedRefusals(response.reply, ctx.turnRefusals),
+  );
   ctx.conversationStore.appendMessage(conversationId, { role: "assistant", content: reply });
 
   await maybeCompactConversation(ctx, config, conversationId);

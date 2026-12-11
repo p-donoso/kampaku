@@ -236,6 +236,14 @@ export interface KampakuToolContext extends PlanAndDelegateContext {
    * asked for (suite 12, `s12r1`).
    */
   scopeRequestStore?: ScopeRequestStore;
+  /**
+   * The refusals recorded during **this** chat request, so the reply can state the boundary the record carries.
+   *
+   * A fresh context is built per request (`buildChatContext`), so the list is per turn. The model paraphrased the
+   * boundary away on suite 15's `s15r42` prompt 3 while the record named the opt-in; `session.ts` appends any
+   * statement the reply left out (BOARD F-263).
+   */
+  turnRefusals?: Array<{ id: string; statement: string }>;
 }
 
 export interface ToolRuntimeScope {
@@ -373,6 +381,7 @@ const TOOL_HANDLERS: Record<string, ToolHandler> = {
         surface: "agent",
       });
       result.refusal.statement = recorded.boundaryStatement;
+      ctx.turnRefusals?.push({ id: recorded.id, statement: recorded.boundaryStatement });
       // The model writes the operator-facing reply after this call, and it paraphrased the boundary away on
       // `s15r42` prompt 3 ("use the CLI to link it properly") while the record named the opt-in. The tool hands
       // the sentence back so the reply can state it as recorded (BOARD F-263).
