@@ -18,6 +18,7 @@ import {
 } from "./evidence-review.js";
 import { identifyAcceptanceCriteria } from "./acceptance-criteria.js";
 import { resolveDeclaredCheckCommands } from "./declared-checks.js";
+import { readCheckoutChangedPaths } from "./checkout-status.js";
 import { dependencyHonestyRefusal } from "./dependency-honesty.js";
 import { isIncidentalCheckoutPath } from "./incidental-paths.js";
 import type { JournalStore } from "../../persistence/journal-store.js";
@@ -299,6 +300,14 @@ export interface EvidenceGateInput {
   checkoutPath?: string;
   allowedPaths?: string[];
   baselineChangedPaths?: string[];
+  /**
+   * Paths the checkout already reported changed or untracked **when this job was released**.
+   *
+   * Recorded in the job input at dispatch (`checkout-status.ts`). The closure's `git status` reading subtracts them,
+   * so a fixture that predates the job is not attributed to it — measured 2026-12-10 on suite 13's `s13r20`, where
+   * `tests/test_slow.py` blocked a leaf that wrote only `src/textstats/words.py` (BOARD F-254).
+   */
+  preExistingPaths?: string[];
 }
 
 /**
@@ -559,19 +568,12 @@ export function shouldBlockDishonestSuccess(
     evidenceGate.allowedPaths.length > 0
   ) {
     try {
-      const alreadyChanged = new Set(evidenceGate.baselineChangedPaths ?? []);
-      const status = spawnSync("git", ["-C", evidenceGate.checkoutPath, "status", "--porcelain", "-z", "--untracked-files=all"], {
-        encoding: "buffer", stdio: ["ignore", "pipe", "ignore"], timeout: 10_000,
-      });
-      if (status.status !== 0 || status.error) throw status.error ?? new Error("git status failed");
-      const records = status.stdout.toString("utf8").split("\0").filter(Boolean);
-      const changedPaths: string[] = [];
-      for (let index = 0; index < records.length; index += 1) {
-        const record = records[index]!;
-        const path = record.slice(3);
-        changedPaths.push(path);
-        if (/[RC]/.test(record.slice(0, 2)) && records[index + 1]) changedPaths.push(records[++index]!.slice(3));
-      }
+      const alreadyChanged = new Set([
+        ...(evidenceGate.baselineChangedPaths ?? []),
+        ...(evidenceGate.preExistingPaths ?? []),
+      ]);
+      const changedPaths = readCheckoutChangedPaths(evidenceGate.checkoutPath);
+      if (!changedPaths) throw new Error("git status failed");
       const outsideBaseline = changedPaths.filter((path) => !alreadyChanged.has(path) && !isIncidentalCheckoutPath(path));
       const expanded = outsideBaseline.flatMap((path) => {
         const absolute = resolve(evidenceGate.checkoutPath!, path);

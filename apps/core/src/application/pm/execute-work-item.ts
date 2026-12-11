@@ -1024,6 +1024,13 @@ function decideClosureAgainstJob(
    * stricter reading, which is the safe direction and the one `eval 14/24` states.
    */
   baseline?: BaselineObservation,
+  /**
+   * The store the job lives in, so the closure can read what the checkout held at dispatch.
+   *
+   * F-254: the job input carries `preExistingPaths` taken when it was released; the `git status` scope guard
+   * subtracts them. Absent means the caller cannot read the job and the reading is unchanged.
+   */
+  store?: Store,
 ): { outcome: "closed" } | { outcome: "refused"; block: ClosureBlock } {
   // The checks this leaf must pass, read with the checkout in hand: a leaf whose criteria name a member of the
   // repository's own runner is judged on that member, and the aggregate belongs to the plan's verification leaf
@@ -1042,6 +1049,11 @@ function decideClosureAgainstJob(
   const output = result.output && typeof result.output === "object"
     ? (result.output as Record<string, unknown>)
     : {};
+  // What the checkout already held when this job was released. The dispatch recorded it in the input (F-254).
+  const recordedPreExisting = store?.getJob(result.jobId)?.input?.preExistingPaths;
+  const preExistingPaths = Array.isArray(recordedPreExisting)
+    ? recordedPreExisting.filter((path): path is string => typeof path === "string")
+    : undefined;
   const checkEval = evaluateJobCheckResults(
     requiredChecks,
     output.checkResults as Record<string, unknown> | undefined,
@@ -1072,6 +1084,8 @@ function decideClosureAgainstJob(
     {
       journalStore,
       requiredChecks,
+      // What the checkout already held when this job was released (F-254).
+      ...(preExistingPaths ? { preExistingPaths } : {}),
       // One reading for the exemption, the check requirement and the evidence gate: a leaf that may not write is
       // judged on what it observed.
       // An observation is a leaf that may not write, or one that asks for a check to come out **red** — and the
@@ -1156,6 +1170,7 @@ export function decideWorkItemClosure(
     ctx.completionCtx,
     linkedFileCheckout(ctx.store.getProject(workItem.projectId)?.repositories?.[0]?.url),
     baselineBefore({ store: ctx.store, journalStore: ctx.journalStore }, workItem.projectId, jobId),
+    ctx.store,
   );
 }
 
@@ -1188,6 +1203,7 @@ function attemptWorkItemClosure(
     completionCtx?.store
       ? baselineBefore({ store: completionCtx.store, journalStore }, workItem.projectId, jobId)
       : undefined,
+    completionCtx?.store,
   );
 
   if (decision.outcome === "refused") {

@@ -3,6 +3,7 @@ import type { AppConfig } from "../config.js";
 import { createModelBroker } from "../model-broker/client.js";
 import { planGoal } from "./plan.js";
 import type { ProjectJobContext } from "../application/pm/project-repository.js";
+import { readCheckoutChangedPaths } from "../application/pm/checkout-status.js";
 import { constrainPlanToProject } from "../application/pm/project-repository.js";
 import { inferReadOnlyJob, inferRequiresDeliverables } from "../application/pm/deliverable-requirements.js";
 import { foreignCheckoutPaths } from "../application/pm/plan-repositories.js";
@@ -243,6 +244,9 @@ export async function createGoalWithPlan(
     (request.plannedTask?.frozenPaths?.length ?? 0) > 0
       ? request.plannedTask!.frozenPaths
       : deriveFrozenPaths({ title: taskPlan.title, description: request.objective });
+  // What the checkout already held when this job was released. The closure's `git status` reading subtracts it, so a
+  // fixture that predates the job is not attributed to it (BOARD F-254, suite 13 `s13r20`).
+  const preExistingPaths = readCheckoutChangedPaths(request.projectContext?.repositoryPath);
   const jobInput = {
     globalSystemPrompt: getGlobalSystemPromptSettings(store).prompt,
     prompt,
@@ -314,6 +318,7 @@ export async function createGoalWithPlan(
     },
     filesystemPolicy,
     modelProvider: publicModelProvider,
+    ...(preExistingPaths ? { preExistingPaths } : {}),
   };
 
   store.createTask({
