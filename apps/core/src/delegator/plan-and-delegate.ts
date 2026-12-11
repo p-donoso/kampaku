@@ -555,6 +555,18 @@ export async function planAndDelegate(
     for (const finding of checks.findings) {
       problems.push(finding.detail);
     }
+    // **A checkout with no check cannot be the source of the check its plan is judged by.** Measured 2026-12-11 on
+    // suite 18's `s18r20` scenario B: a README-only checkout produced a plan that established `npm test` in the
+    // manifest the plan itself created — the check came from the plan, not from the repository. The factory must
+    // ask which command proves the change first (BOARD F-255). An apply on such a checkout refuses; the question
+    // stays the operator's to answer.
+    if (checks.declaresNothing) {
+      problems.push(
+        `This checkout declares no check at all: nothing in ${linkedRepositoryUrl ?? linkedCheckout ?? "the repository"} ` +
+          `declares one, and a plan cannot establish the check it is then judged by. Ask the emperor which command ` +
+          `proves this change, record the answer, and apply again. Nothing was persisted.`,
+      );
+    }
     if (
       problems.length === 0 &&
       input.approvalReference &&
