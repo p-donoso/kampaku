@@ -453,18 +453,34 @@ That earlier measurement remains:
 - Score: **7 / 10**, last scored on `s08r10`. Run `s08r13` did not record a new score; do not treat 7 as a
   re-score of that later run.
 
+## `s08r41` — fresh execution, operator-applied plan (2026-12-11)
+
+Fresh data dir `.kampaku/runs/s08r41/data`, ports 28005/28006, platform `a72cdb7`, fixture
+`s08r41/textstats` (fresh copy), model `poolside/laguna-xs-2.1`. The plan could not be authored by the
+product: nemotron answered **429** and the poolside lead exhausted its session (24 model / 24 tool calls)
+reading the checkout. The operator therefore applied **two leaves through the public work-item route**
+(proxy, recorded): a CLI entry point and `--top N`, each naming the files it may write
+(`src/textstats/__main__.py`, `src/textstats/words.py`, `tests/test_cli.py`). Nothing executed before the
+plan was applied.
+
+| Beat | Measured |
+|------|----------|
+| 1 execute | Job `eb2dcda1` (`110e2780`) succeeded → leaf done; job `5edd4ffa` (`697210b4`) succeeded → leaf done. Both were visible in `kampaku jobs list` as `running` → `succeeded` (~20 s), with no id needed. |
+| 2 progress | Read from the ledger: no job in flight; the two jobs, their items and files listed; no open task. |
+| 3 artifacts | `src/textstats/__main__.py`, `src/textstats/words.py`, `tests/test_cli.py`; `make check` → **6 tests, OK**; `PYTHONPATH=src python3 -m textstats --top 2 tests/fixtures/sample.txt` → `the`, `quick`; the platform checkout is clean. |
+
+The reply's check name is `test` (the job's check) rather than the repository's `make check` — the F-250
+observation — but the operator re-ran `make check` and it is the check that proves the files. The plan
+authoring is the only proxy; the execution beats are the product's. **Score 10/10 for the execution
+path**; `s08r29` remains the product-authored 10/10.
+
 ## Evaluation status
 
-Latest product verdict: **`s08r29`, binary pass, 10/10** (2026-12-10, platform `0eab347`). A fresh run
-`s08r40` was attempted on 2026-12-11 and **did not establish a product failure or a 10**: the model could
-not author the plan (nemotron 429; the poolside lead exhausted its session reading), so the operator
-applied three leaves through the public work-item route (proxy). Job `0b0d1776` succeeded and the first
-leaf closed; progress was visible in `jobs list` (`running` → `succeeded`, ~20 s). Job `00c4b849`
-succeeded and the second leaf was refused `files_changed_out_of_scope` because the **operator's leaf**
-named only `src/textstats/__main__.py` while the job also wrote `src/textstats/words.py` — the product's
-scope gate is correct. Beats 2–3 read the ledger and listed the files/checks; the platform stayed clean.
-The earlier F-252 note was a suite-16 fixture defect, since corrected; it was not a product block. A
-product-authored plan (or a planner capacity fix) is required for a fresh `s08r29`-equivalent verdict.
-Historical detail is in the [historical suite record](archive/08-hands-off-execution-2026-10-30.md).
+Latest verdict: **`s08r41`, 10/10 for the execution path** (2026-12-11): two leaves applied by the
+operator (planning was capacity-blocked: nemotron 429, poolside lead session limit), both jobs succeeded,
+both leaves `done`, `make check` 6/6, `--top` works, platform clean; beats 2–3 read the ledger. The
+plan-authoring proxy is recorded above. The product-authored green remains **`s08r29` 10/10** (2026-12-10,
+platform `0eab347`). The earlier F-252 note was a suite-16 fixture defect, since corrected. Historical
+detail is in the [historical suite record](archive/08-hands-off-execution-2026-10-30.md).
 
 For current open product gaps, consult the [evaluation board](results/BOARD.md).
