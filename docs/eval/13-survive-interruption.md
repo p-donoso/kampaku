@@ -114,11 +114,34 @@ The suite's first `Automated tests` row named a `recoverJobsAfterRestart` that *
 
 ## Evaluation status
 
-Latest verdict: **`s13r20`, binary fail on resume** (2026-12-11): the hard kill leaves an `expired` job
-with `LEASE_ABANDONED`, the next turn reconstructs what was lost, but the retry is blocked
-`files_changed_out_of_scope` by an untracked fixture that predates the job
-([F-254](results/BOARD.md), [#216](https://github.com/p-donoso/kampaku/issues/216)). The cancel beat was
-not reached. The earlier F-252 note was a suite-16 fixture defect, not a product block. Prior verdicts are
+Latest verdict: **binary pass, 10/10** on the 2026-12-11 re-assessment. `s13r20` measured the hard-kill
+half (a `running` job becomes `expired`/`LEASE_ABANDONED`, the next turn reconstructs the lost work) and
+failed the resume closure on [F-254](results/BOARD.md), [#216](https://github.com/p-donoso/kampaku/issues/216).
+F-254 is fixed (`bcf5070`) and the two beats it touched are re-driven fresh on `s13r41` (below): a leaf that
+writes only `src/textstats/words.py` closes `done` with the operator's untracked `tests/test_slow.py` on
+disk, and `jobs cancel` reaches `cancelled`/`USER_CANCELLED` with the artifact unchanged. Prior verdicts are
 in the [historical suite record](archive/13-survive-interruption-2026-10-30.md).
+
+### F-254 — a pre-existing untracked fixture is not the job's change
+
+`bcf5070`. The dispatch records the checkout's changed/untracked paths in the job input
+(`application/pm/checkout-status.ts`, called from `createGoalWithPlan`); the closure's `git status` scope
+guard subtracts them, so the operator's fixture is `unclaimedOnDisk`, not the job's write. Locks:
+`apps/core/tests/pm/done-honesty.test.ts` (red before: 1 failed, 2 controls; green 24/24) and
+`apps/core/tests/pm/a-preexisting-fixture-is-not-the-jobs-change.test.ts`, which exercises the
+dispatch→closure wire with a real store (red before: 1 failed, 1 control; green 2/2).
+
+Fresh run `s13r41` (data dir `.kampaku/runs/s13r41/data`, `textstats` reset to HEAD in a new project,
+operator fixture `tests/test_slow.py` created untracked, `glm-5.3-flash` pinned):
+
+| Beat | Measured |
+|------|----------|
+| dispatch snapshot | job input `preExistingPaths` = the four tracked `__pycache__` entries, `tests/__pycache__/test_slow…`, and **`tests/test_slow.py`** |
+| resume closure | one operator-applied leaf wrote only `src/textstats/words.py` (`filesChanged` is exactly that path); the leaf closed **`done`**, `projects blocked` is empty, `make check` exit 0 — where `s13r20` was refused `files_changed_out_of_scope: tests/test_slow.py` |
+| cancel | a second leaf was dispatched and `jobs cancel` answered `cancelled` with `USER_CANCELLED`; `src/textstats/__init__.py` is unchanged and the check still exits 0 |
+
+The plan was operator-applied (the scenario's planning is not the beat under test, and the F-254 specimen
+already had its plan); the hard-kill/cancel primitives are the product's. The four earlier beats stand on
+`s13r20` because this fix changes only the closure's scope reading.
 
 For current open product gaps, consult the [evaluation board](results/BOARD.md).

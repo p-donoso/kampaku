@@ -1,4 +1,4 @@
-# Resume pointer — 25/25 assessed; 01/07/08/09/14/16/19/23/24 green; 15 and the rest have rows
+# Resume pointer — 25/25 assessed; 01/07/08/09/13/14/16/19/23/24 green; 15 and the rest have rows
 
 The 2026-12-10/11 re-assessment measured **01–07, 09–14 and 16–25**; suite **08** stays at the `s08r29` 10/10 measured on `0eab347`, and `git diff 0eab347..HEAD -- apps/core/src apps/worker/src apps/web/src packages/contracts` is empty, so no product change has landed since. Suite **16 is back at 10/10**:
 its red lock was a fixture defect (the job claimed `report.md` without writing it), not a product block;
@@ -18,7 +18,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 10 | fix landed, fresh planning run capacity-blocked | F-250 / #211 (in_progress) |
 | 11 | fail, report misnames the check | F-250 / #211; duplicate gates #215 |
 | 12 | fail, refusal not a record | F-251 / #212 |
-| 13 | fail, resume blocked by attribution | F-254 / #216 |
+| 13 | **10/10 re-assessment** — resume+cancel fresh `s13r41` | F-254/#216 resolved |
 | 15 | not 10: ruleless block, escape hatch, wrong boundary | F-262 / #224, F-263 / #225, F-264 / #226 |
 | 08 | **10/10 execution** on `s08r41` (operator-applied plan); `s08r29` product-authored 10/10 | plan capacity on blacklist |
 | 16 | **10/10** | fixture fix `03599c9`; #213 closed |
@@ -36,7 +36,7 @@ No suite is unmeasured. `s08r41` is the fresh execution: the plan was operator-a
 
 ## Next, in order
 
-1. Fix the remaining closure/path/blocker rows (F-254, F-262, F-263, F-264) before another run of the execution suites; 08 stays current until a product change lands.
+1. Fix the remaining closure/blocker rows (F-262, F-263, F-264) before another run of the execution suites; 08 and 13 stay current until a product change lands.
 2. Keep the open execution findings in view:
    - **F-250 / #211** — fixed in `f697bbc` (the verifiable-criterion gate accepts the runner vocabulary;
      lock red→15/15). The fresh `s10r21` run reached the parked question and then hit provider 429 on the
