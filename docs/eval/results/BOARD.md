@@ -302,6 +302,8 @@ the section name, and a `resolved` row does not mean the suite is scored — see
 | **F-257** | 20 | A cross-repo scope request's blast radius names only the service; the client is prose. | Approval lists every repository and role. | core | [20](../20-multi-repo-and-services.md) | **open** | [#219](https://github.com/p-donoso/kampaku/issues/219) |
 | **F-258** | 21 | A one-line duration fix gets a six-item plan, including a leaf that writes `docs/bug-report-combined-duration.md` into the checkout. | A small fix gets a short plan and the report carries the evidence; no evidence page in the checkout. | core / delegator | [21](../21-maintenance-and-bugfix.md) | **open** | [#220](https://github.com/p-donoso/kampaku/issues/220) |
 | **F-259** | 22 | The dependency audit reports invented latest versions (dotenv 16.4.5 as current, chalk 5.3.0) while claiming registry verification. | Latest/outdated rows come from real registry reads or say unverified per row. | core / worker | [22](../22-dependencies-and-supply-chain.md) | **open** | [#221](https://github.com/p-donoso/kampaku/issues/221) |
+| **F-260** | 19 | A test leaf's absolute path inside the checkout is refused `files_changed_out_of_scope`. | A path inside the checkout resolves however it is spelled. | worker / core | [19](../19-brownfield-and-legacy.md) | **open** | [#222](https://github.com/p-donoso/kampaku/issues/222) |
+| **F-261** | 19 | A retry whose deliverable already landed fails `WORKER_NO_DELIVERABLES` and blocks the leaf. | A no-op retry recognizes the landed artifact, or the block is cleared before re-dispatch. | worker / core | [19](../19-brownfield-and-legacy.md) | **open** | [#223](https://github.com/p-donoso/kampaku/issues/223) |
 
 ## Unverified capabilities (no row yet)
 
