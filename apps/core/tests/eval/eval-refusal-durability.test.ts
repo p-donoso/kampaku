@@ -173,14 +173,28 @@ describe("the tool path records the refusal, not only the reply", () => {
         { agentId: context.agentStore.getKampakuAgent().id },
       );
 
+      const result = await executeToolCall(
+        context.toolContext,
+        "triage_intent",
+        JSON.stringify({
+          intent: "Link my project's repository into the platform monorepo.",
+          category: "out_of_scope",
+          boundary: "platform_boundary",
+        }),
+        { agentId: context.agentStore.getKampakuAgent().id },
+      );
+
       const recorded = context.refusalStore.list();
-      expect(recorded).toHaveLength(1);
+      expect(recorded).toHaveLength(2);
+      // `list()` is newest first: the platform refusal is the one just recorded.
       expect(recorded[0]).toMatchObject({
-        boundary: "creative_writing",
+        boundary: "platform_boundary",
         surface: "agent",
         refusedByAgentId: context.agentStore.getKampakuAgent().id,
       });
-      expect(recorded[0].boundaryStatement).toMatch(/software is the deliverable/i);
+      expect(recorded[0].boundaryStatement).toMatch(/allow_workspace_repository/);
+      // The tool hands the sentence to the model so the reply can state it, instead of paraphrasing it away.
+      expect((result.output as { message?: string }).message).toMatch(/allow_workspace_repository/);
     } finally {
       context.cleanup();
     }

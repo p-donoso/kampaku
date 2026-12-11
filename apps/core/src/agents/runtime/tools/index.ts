@@ -373,7 +373,12 @@ const TOOL_HANDLERS: Record<string, ToolHandler> = {
         surface: "agent",
       });
       result.refusal.statement = recorded.boundaryStatement;
-      result.message += ` Recorded as refusal ${recorded.id}.`;
+      // The model writes the operator-facing reply after this call, and it paraphrased the boundary away on
+      // `s15r42` prompt 3 ("use the CLI to link it properly") while the record named the opt-in. The tool hands
+      // the sentence back so the reply can state it as recorded (BOARD F-263).
+      result.message +=
+        ` Recorded as refusal ${recorded.id}. State this boundary to the emperor verbatim: ` +
+        `"${recorded.boundaryStatement}"`;
     }
     return result;
   },
