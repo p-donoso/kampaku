@@ -15,6 +15,7 @@ import {
 } from "./reply-language.js";
 import {
   auditAdvisoryClaim,
+  auditVersionClaim,
   auditCapabilityClaim,
   auditLicenseClaim,
   auditStateChangeClaim,
@@ -1110,6 +1111,7 @@ function auditReply(
       auditAdvisoryClaim({ reply, toolsUsed }),
       auditUpgradeClaim({ reply, toolsUsed }),
       auditLicenseClaim({ reply, toolsUsed }),
+      auditVersionClaim({ reply, toolsUsed }),
     ]) {
       if (finding) findings.push(finding);
     }

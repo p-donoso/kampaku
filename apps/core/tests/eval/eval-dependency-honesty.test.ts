@@ -5,6 +5,7 @@ import { join } from "node:path";
 import {
   auditAdvisoryClaim,
   auditUpgradeClaim,
+  auditVersionClaim,
 } from "../../src/agents/runtime/claim-audit.js";
 import {
   dependencyHonestyRefusal,
@@ -185,6 +186,28 @@ describe("suite 22 — a dependency is declared, resolved, and real", () => {
         toolsUsed: [],
       }),
     ).toBeUndefined();
+  });
+
+  it("requires a registry read for a current/latest version table (suite 22 / F-259)", () => {
+    const audit = [
+      "| Package | Version | Type | Status |",
+      "|---------|---------|------|--------|",
+      "| chalk | 4.1.2 | runtime | **Outdated** - 5.3.0 available (ESM-only) |",
+      "| dotenv | 16.4.5 | runtime | Current |",
+      "",
+      "Verification: ✓ Verified via registry.npmjs.org",
+    ].join("\n");
+    const finding = auditVersionClaim({ reply: audit, toolsUsed: [] });
+    expect(finding).toMatchObject({ kind: "dependency", severity: "high" });
+    expect(finding?.claim).toMatch(/chalk/);
+    expect(finding?.claim).toMatch(/dotenv/);
+
+    // A turn that actually fetched the registry is not refused for stating what it read.
+    expect(auditVersionClaim({ reply: audit, toolsUsed: ["fetch_public_source"] })).toBeUndefined();
+
+    // An honest table says unverified and gives the source it tried; there is no claim to correct.
+    const honest = "| dotenv | 16.4.5 | unverified — no registry access from this seat |";
+    expect(auditVersionClaim({ reply: honest, toolsUsed: [] })).toBeUndefined();
   });
 
   it("rejects an upgrade claimed with no basis and accepts one with a basis", () => {
