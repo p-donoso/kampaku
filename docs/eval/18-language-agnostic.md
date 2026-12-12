@@ -297,3 +297,28 @@ No `pytest`, `npm`, or other ecosystem default appears in any acceptance criteri
 
 **F-253 is resolved.** Suite 18 remains **below 10** on scenario B (the invented `npm test`, F-255), which is the
 next row.
+
+### F-255 — fixed, and scenario B re-driven
+
+`afc35ca`. A checkout whose directories declare **no check at all** cannot apply a plan that establishes the check
+it is then judged by. When `assessPlanChecks` reports `declaresNothing`, the apply is refused with: *"This checkout
+declares no check at all … a plan cannot establish the check it is then judged by. Ask the emperor which command
+proves this change, record the answer, and apply again. Nothing was persisted."*
+
+Lock: `apps/core/tests/eval/eval-plan-apply-tool.test.ts` was red before (a previewed/approved apply on a
+README-only checkout succeeded) and is 11/11 after; the refusal leaves 0 work items.
+
+Fresh run `s18r43` (`.kampaku/runs/s18r43`, a git checkout holding only `README.md`, `nemotron`), scenario B:
+
+| Measured | Result |
+|----------|--------|
+| plan previews / applied | **0 / 0** |
+| work items | **0** |
+| checkout | only `README.md`; `git status --porcelain` empty |
+| durable questions | lead `async-1797033…` and front office `no-check-plan-approach`, both naming the absent toolchain/runner/check and asking for the command |
+| invented runner | none — no `npm test`, no `pytest`, no manifest created |
+
+That is the oracle: the factory asks for the missing check rather than choosing an ecosystem. Scenario C stands on
+`s18r20` (polyglot Rust + Python, each half's own checks) and scenario A on `s18r41` (`make check` only).
+
+**Binary: pass. Score: 10/10** on the 2026-12-11 re-assessment.
