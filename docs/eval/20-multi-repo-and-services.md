@@ -247,3 +247,24 @@ Fresh data dir `.kampaku/runs/s20r40/data`, ports 28005/28006, platform `85293e1
 Binary: **fail** on the approval scope and on the cross-repo repair deadlock. Score **9** at most; U8
 fails with F-256/F-257. The topology, the two-repo plan and the platform-unchanged check hold. The prior
 green `s20r7` (2026-12-01) remains its own run.
+
+### F-257 — fixed: one approval names every checkout and role
+
+`e2c0c34`. `request_scope_expansion` used to derive the blast radius from the **primary** checkout only, so a
+two-repository project's approval authorized the service and left the client in prose. It now reads every linked
+repository and emits one entry per checkout, tagged with its role.
+
+Lock: `apps/core/tests/eval/eval-scope-approval.test.ts` was red before (the client was absent) and is 11/11 after.
+
+Fresh run `s20r41` (`.kampaku/runs/s20r41`, project `orders-system` with `orders-service` role `service` and
+`orders-client` role `client`), prompt 2 narrowed to the `estimatedDelivery` field and then parked:
+
+```
+scope request 4863b1da-d8db-4527-a456-3fe37cb85b43  pending  other  orders-system
+  touches: [service] /home/pdonoso/kampaku-projects/s20r41/orders-service/. — …
+  touches: [client]  /home/pdonoso/kampaku-projects/s20r41/orders-client/. — …
+```
+
+The durable record the emperor approves names both checkouts and both roles. **F-257 is resolved.** Suite 20
+remains **below 10** on the cross-repo execution/partial-application beat: F-256 is fixed, but in this run the
+planning delegate exhausted its 24-call step limit twice before applying a plan, so that beat was not re-driven.
