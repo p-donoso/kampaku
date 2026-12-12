@@ -56,6 +56,11 @@ const DEFECT_REPORT_PATTERNS: RegExp[] = [
   /\b(?:is|are)\s+broken\b/i,
   /\bregression\b/i,
   /\bfix\s+(?:the\s+)?(?:bug|defect|failure|regression)\b/i,
+  // The **delegated objective** often says "Fix the <thing> defect" rather than repeating the emperor's "has a
+  // bug": measured 2026-12-11 on suite 21's `s21r40`, where the six-item plan passed because the intent given to
+  // plan validation no longer matched any pattern (BOARD F-258).
+  /\bfix\b[^.\n]{0,80}\b(?:bug|defect|regression|failure)\b/i,
+  /\b(?:bug|defect|regression)\b[^.\n]{0,60}\b(?:in|on)\b[^.\n]{0,60}\b(?:src|lib|test|cli|package)\b/i,
 ];
 
 /** Whether the emperor's words describe a defect that must be reproduced before it is repaired. */

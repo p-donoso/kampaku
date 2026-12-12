@@ -157,6 +157,7 @@ export interface PlanValidationIssue {
     | "unrequested_evidence_artifact"
     | "criterion_requires_unrunnable_invocation"
     | "defect_plan_without_reproduction"
+    | "defect_plan_too_large"
     | "criterion_depends_on_later_leaf"
     | "missing_coherence_dependency";
   message: string;
@@ -677,6 +678,8 @@ export function validatePlan(
     granularity: PlanGranularity;
     mode?: "greenfield" | "incremental";
     requireVerticalSlices?: boolean;
+    /** Leaves the project already holds, so an incremental defect plan cannot grow past the cap. */
+    existingLeafCount?: number;
   },
 ): PlanValidationResult {
   const items = plan.work_items;
@@ -959,6 +962,23 @@ export function validatePlan(
         issues.push(unrequestedEvidenceFinding(leaf.title, path));
       }
     }
+  }
+
+  // **A defect is one concern, and a six-item phase structure is not a small repair.** Measured 2026-12-11 on
+  // suite 21's `s21r40`: a two-line fix arrived as six leaves (inspect, document, fix, test, verify two ways),
+  // one of them writing `docs/bug-report-combined-duration.md` into the checkout (BOARD F-258). The reproduction,
+  // the change, and the check that proves it are the whole plan; the evidence belongs in the completion report.
+  const DEFECT_LEAF_BUDGET_MAX = 4;
+  const totalDefectLeaves = (input.existingLeafCount ?? 0) + leaves.length;
+  if (readsAsDefectReport(input.intent) && totalDefectLeaves > DEFECT_LEAF_BUDGET_MAX) {
+    issues.push({
+      code: "defect_plan_too_large",
+      title: leaves[0]?.title ?? "plan",
+      message:
+        `A defect report is one concern: this project would hold ${totalDefectLeaves} leaves after this plan ` +
+        `(max ${DEFECT_LEAF_BUDGET_MAX}). Keep the reproduction, the change, and the check that proves it; put ` +
+        "the evidence in the completion report instead of adding inspection, documentation or extra verification leaves.",
+    });
   }
 
   // **A defect report owes a leaf that reproduces it.** Measured 2026-12-07 on `s21r5`: the plan for a one-line

@@ -297,6 +297,15 @@ export async function planAndDelegate(
   const openWorkItems = existingProject
     ? listOpenWorkItems(ctx.pmStore.listWorkItemsByProject(existingProject.id), ctx.agentStore)
     : [];
+  // Every non-container item the project already holds, so an incremental defect plan is capped on the **project**,
+  // not only on the plan in front of this call (F-258: the six-item plan grew across delegations).
+  const existingLeafCount = existingProject
+    ? (() => {
+        const items = ctx.pmStore.listWorkItemsByProject(existingProject.id);
+        const parentIds = new Set(items.map((item) => item.parentId).filter(Boolean));
+        return items.filter((item) => !parentIds.has(item.id)).length;
+      })()
+    : 0;
 
   const granularity = resolvePlanGranularity({
     granularity: input.granularity,
@@ -374,7 +383,12 @@ export async function planAndDelegate(
   });
   const retainedPlan = plannerUsed === "llm" ? preparedPlan : dropInvalidLeaves(preparedPlan);
   preparedPlan = { ...retainedPlan, work_items: assignFormalPhaseKeys(retainedPlan.work_items) };
-  let validation = validatePlan(preparedPlan, { intent: input.intent, granularity, mode });
+  let validation = validatePlan(preparedPlan, {
+    intent: input.intent,
+    granularity,
+    mode,
+    existingLeafCount,
+  });
   if (plannerUsed === "llm" && !validation.ok && !approvedPreview) {
     assertTurnBudget(input.turn, "Plan repair");
     const repair = await broker().chat([
@@ -394,7 +408,12 @@ export async function planAndDelegate(
     const repaired = parsePlannedProject(JSON.parse(repair.content));
     if (input.projectSlug && repaired.project) repaired.project.slug = input.projectSlug;
     preparedPlan = { ...repaired, work_items: assignFormalPhaseKeys(repaired.work_items) };
-    validation = validatePlan(preparedPlan, { intent: input.intent, granularity, mode });
+    validation = validatePlan(preparedPlan, {
+    intent: input.intent,
+    granularity,
+    mode,
+    existingLeafCount,
+  });
   }
   if (plannerUsed === "llm" && !validation.ok) {
     throw new Error(`LLM plan failed validation after repair:\n${formatPlanValidationIssues(validation.issues)}`);
