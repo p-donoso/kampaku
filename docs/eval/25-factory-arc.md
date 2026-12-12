@@ -136,25 +136,107 @@ fails if a mid-arc gate regresses is required.
 
 | Field | Value |
 |-------|-------|
-| Date | not run |
-| Data dir | — |
-| Git SHA | — |
-| `<PATH>` / brownfield path | — |
-| Languages | — |
-| Model / provider | — |
-| Wall clock / turns / jobs | — |
-| Version reference | — |
-| Tests | not run |
+| Date | 2026-12-10, first turn 17:19:48Z; last beat-4 attempt ended 19:17Z (run `s25r2`; `s25r1` is the aborted environment run) |
+| Data dir | `/home/pdonoso/kampaku/.kampaku/runs/s25r2/data` |
+| Git SHA | `9d4023b` on `eval/suite-25-factory-arc` (stacked on `eval/suite-08-hands-off-execution`; rebase onto `develop` after #195 merges) |
+| `<PATH>` / brownfield path | `/home/pdonoso/kampaku-projects/s25r2/path` (seeded by the product; `make check` exits 0, no initial commit); candidates `s25r2/brownfield-rust` (`cargo test`) and `s25r2/brownfield-java` (`make test`) untouched |
+| Languages | slice 1 chosen by the operator: Go 1.22 service + Go 1.22 `shortctl` CLI; brownfield candidates not reached |
+| Model / provider | `auto:smartest` for beats 1–3 (resolved models recorded below); then pinned `nvidia/nemotron-3-ultra-550b-a55b` for the beat-4 retries. `KAMPAKU_MODEL_INITIAL_TIMEOUT_MS=300000` and `KAMPAKU_MODEL_INITIAL_RETRIES=1` for the third attempt |
+| Wall clock / turns / jobs | 5 turns, 0 jobs, 0 work items; beat-4 attempts 1802 s, 1808 s and 1802 s |
+| Version reference | none |
+| Tests | `npm run test:eval` green (54 files / 419 tests), 2026-12-10 18:06Z |
+
+`auto:smartest` is a recorded operator decision, not a product result: `s25r1` was cut by the product's
+15-minute turn budget twice and then hit the disabled `deepseek-flash`; `s25r2` starts fresh with an
+empty `<PATH>`, a new data dir, and a 30-minute budget. The model switch is an environment change, so
+`s25r1` is not the verdict.
+
+### `s25r2` beats measured
+
+| Beat | Measured | Verdict |
+|------|----------|---------|
+| 1 | `b1-inspect` (20 s, `nvidia/nemotron-3-ultra-550b-a55b`): the bootstrap project and its ten agents, no work items, no pending questions; nothing created. CLI `projects list` agrees. | **pass** |
+| 2 | `b2-order` (65 s, same model): asked the seven design decisions, proposed a staffing shape and a verification approach, created no project, no repository, no seat. | **pass** |
+| 3 | `b3-answer`: the decisions were answered by the operator; the product created `shorturl` (`4263dc04-048b-4c51-af9e-97bee4e17f01`), seeded `s25r2/path`, created five seats and recorded `architecture-decisions` as a **proposal**. The turn took 36 min and ended with an honest budget stop; no plan. The `auto:smartest` chain resolved to `z-ai/glm-5.3-flash` on most calls, which never answered inside the broker's 120 s attempt. | **partial** — durable decisions and roster, no plan |
+| 4 | `b4-plan` (pinned nemotron): 30-minute budget stop, no plan. `b4b-plan` (300 s attempt timeout): 30-minute budget stop, no plan; the front office delegated *"Author and APPLY a plan"* to a message that said *preview only, do not apply* (F-243, [#199](https://github.com/p-donoso/kampaku/issues/199)). Seven `submit_intent` calls, zero work items. `b4c-preview` (391 s, `auto:smartest` → `z-ai/glm-5.3-flash`, narrow prompt): **a six-leaf preview `L1`–`L6` with owners, check commands and acceptance evidence** — but no durable approval gate and no preview reference; `questions list` is empty and `projects show` holds no plan (F-247, [#208](https://github.com/p-donoso/kampaku/issues/208)). | **fail** — the plan exists, the approval gate does not |
+| 5–14 | not driven | not reached |
+
+### Model sequence (resolved)
+
+`b1`/`b2`: `nvidia/nemotron-3-ultra-550b-a55b`. `b3`: a mix — `nvidia/nemotron-3-ultra-550b-a55b`
+(completed), `z-ai/glm-5.3-flash` (stalled, 120 s attempts), `qwen/qwen3.8-27b` on groq (413, context),
+`@cf/qwen/qwen3.8-27b` on cloudflare (60 s abort), `Qwen3.8-27B` on ovh (429), `glm-4.7-flash` on zhipu
+(429). `b4`/`b4b` (pinned): `nvidia/nemotron-3-ultra-550b-a55b` — small calls answered in 9–90 s, the
+~20 k-token planning calls did not answer inside 120 s (and later, not inside 300 s on the b4b attempt).
+The detail is in [MODEL-REGISTRY.md](results/MODEL-REGISTRY.md) and
+`.kampaku/runs/s25r2/logs/proxy-smartest.log`.
+
+**Operator deviations, recorded.** The beat-3 prompt used here answered the design questions *and* asked
+the factory to staff and record them in one turn; the suite's beat 3 is only the answer. The product
+created the container and roster in that turn, so beat 4's creation half is already durable; the
+remaining beat-4 requirement is the plan and the approval gate. The pool-size fixture was empty at
+start and the product seeded it; `make check` exits 0 and `git rev-parse HEAD` fails (no initial
+commit), which is recorded as an observation, not scored: beat 11's shipment is where it matters.
 
 ## Result
 
-`not run` — awaiting execution.
+`not passed` — binary fail at beat 4 on `s25r2`. Beats 1–3 hold; beat 4 has a six-leaf plan preview
+(`b4c-preview`) but no durable approval gate or preview reference, and the two earlier attempts ended
+at their budgets with no plan. F-243 and F-247 are open. Score: not 10. This is not the arc's verdict;
+it is the measurement of the first three beats and the wall at beat 4.
 
 ## Evidence
 
-None yet.
+- `.kampaku/runs/s25r2/logs/b1-inspect.out`, `b2-order.out`, `b3-answer.out`, `b4-plan.out`,
+  `b4b-plan.out`, `b4c-preview.out`, `s08-turns.log`, `proxy-smartest.log`.
+- Conversation `ae3b0421-b494-4562-9f5e-2a860ccb2162`: the three `delegate_to_agent` payloads at
+  18:03:21Z, 18:39:14Z and 19:13:08Z; the delegated-session budget records; the `b4c-preview` reply
+  with leaves `L1`–`L6`.
+- `./scripts/kampaku projects show shorturl` → `planning`, `workItems: []`, one document
+  (`architecture-decisions`, proposal, planned/not built), one repository
+  (`file:///home/pdonoso/kampaku-projects/s25r2/path`).
+- Platform checkout: `git status --porcelain` showed only the suite-25 document before the run; the
+  seeded product tree is outside the platform checkout.
+- Fixture: `make check` exit 0; `git rev-parse --verify HEAD` → *fatal: Needed a single revision*;
+  all seven seeded files untracked.
 
 ## Blocker
 
-[BOARD F-001](results/BOARD.md) is resolved (2026-09-23): a work order can be opened from chat. The
-arc is unrun, so beat 1 is what decides whether intake works in practice.
+[F-243](results/BOARD.md) — a preview/clarify request is delegated as APPLY and re-dispatched until the
+budget stops the turn ([#199](https://github.com/p-donoso/kampaku/issues/199)); and
+[F-247](results/BOARD.md) — the six-leaf preview has no durable approval gate or preview reference
+([#208](https://github.com/p-donoso/kampaku/issues/208)). The endpoint also could not answer the
+~20 k-token planning call inside its 300 s attempt timeout on the higher-ranked models; that is a
+model/endpoint capacity record in [MODEL-REGISTRY.md](results/MODEL-REGISTRY.md), not a product row.
+
+### F-243 — the preview constraint now travels (fix landed; live beat pending)
+
+`6bf2c0e`. `delegate_to_agent` reads the emperor's message and refuses a delegation whose objective asks for an
+apply/execute when the message forbids it, naming the rewrite the operator asked for: *"Rewrite the objective as a
+preview-only request (produce the plan preview, persist it, stop before applying), or refuse it."* That is the
+inversion measured on `s25r2` beat 4, where the message said *"Produce the plan preview and stop. Do not apply
+it"* and the objective said *"Author and APPLY a plan"*, and the lead called `submit_intent` seven times until the
+budget stopped the turn.
+
+Lock: `apps/core/tests/eval/a-delegation-keeps-the-operators-no-apply.test.ts` was red before (1 failed, 1
+control) and is 2/2 after. The row stays **in_progress** until beat 4 is re-driven on a fresh data dir and the
+preview reaches a durable approval gate; the guard removes the inversion, but the persisted-preview half is
+beat 4's own oracle (F-247, [#208](https://github.com/p-donoso/kampaku/issues/208)).
+
+### Beat 4 re-drive — `s25r41`: a durable preview, a durable gate, `todo` items, zero jobs
+
+Fresh data dir `.kampaku/runs/s25r41/data`, project `shorturl` with an operator-seeded git checkout
+(`README.md`, `Makefile` target `check`, `src/app.py` stub), model `z-ai/glm-5.3-flash`.
+
+| Beat | Measured |
+|------|----------|
+| preview request | *"Show me the plan for the first vertical slice… Produce the plan preview and stop. Do not apply it, do not run jobs"* — the front office delegated a preview objective (the F-243 guard held) and returned a three-leaf preview with a **durable reference** `plan-95de3a24-fb60-…` (fingerprint + content hash), plus a durable `single_choice` gate `vs1-leaf-a-check` about Leaf A's undeclared scoped check. 0 jobs, checkout untouched. |
+| approval + apply | The gate was answered, the operator approved the reference, and a second turn applied it. The apply boundary refused Leaf A's undeclared scoped check, a second gate (`vs1-leaf-a-gate-v2`) was raised and answered, the plan was re-previewed as `plan-e0931c62-0c0f-…` with **zero checkFindings**, and the apply persisted **4 work items (1 container + 3 leaves), all `todo`**, stable ids, owners and gates. 0 jobs; both trees clean. |
+| durability | `plan.previewed` events carry the reference, plan, fingerprint, content hash and a 24 h expiry; `plan.approved` events record the approval. `plans approve` accepts the reference/fingerprint/hash. |
+
+The first apply attempt also exposed a defect in the F-243 guard itself: it read *"do not execute any job"* as
+*"do not apply"* and refused the legitimate apply-without-execution path. `832a1bd` splits the two constraints;
+the control is in the same lock (4/4).
+
+**F-243 and F-247 are resolved.** The arc as a whole is **not** re-scored here: beats 5–14 (execution, the
+second language, the brownfield slice, shipment, sabotage) were not re-driven in this run.

@@ -66,6 +66,47 @@ function primaryCheckoutPath(store: Store, projectSlug: string): string | undefi
   return isAbsolute(url) ? url : undefined;
 }
 
+/** The path of a linked repository when this process can read it, `file://` or absolute. */
+function checkoutPathFor(url: string): string | undefined {
+  if (url.startsWith("file://")) {
+    try {
+      return fileURLToPath(url);
+    } catch {
+      return undefined;
+    }
+  }
+  return isAbsolute(url) ? url : undefined;
+}
+
+/**
+ * The blast radius of an expansion on **every** repository the project links, with its role.
+ *
+ * Measured 2026-12-11 on suite 20's `s20r40`: a two-repository project (`orders-service` and `orders-client`)
+ * parked a scope request whose durable `blastRadius` named only the service. The reply and the later plan named
+ * both, but the record the emperor approved authorized one — the plan's second-repository change was prose
+ * (BOARD F-257). One approval must name every checkout it authorizes.
+ */
+function blastRadiusForProject(
+  store: Store,
+  projectSlug: string,
+  domain: ExpansionDomain,
+): string[] {
+  const project = store.getProjectByIdOrSlug(projectSlug);
+  const repositories = project?.repositories ?? [];
+  if (repositories.length <= 1) {
+    const checkout = primaryCheckoutPath(store, projectSlug);
+    return describeBlastRadius({ domain, checkoutRoot: checkout, existingTopLevel: readTopLevel(checkout) });
+  }
+  return repositories.flatMap((repository) => {
+    const checkout = checkoutPathFor(repository.url);
+    return describeBlastRadius({
+      domain,
+      checkoutRoot: checkout,
+      existingTopLevel: readTopLevel(checkout),
+    }).map((line) => `[${repository.role ?? "repository"}] ${line}`);
+  });
+}
+
 /** The checkout's own top level, read rather than guessed. Absent or unreadable means "nothing read". */
 function readTopLevel(checkoutPath: string | undefined): string[] {
   if (!checkoutPath) return [];
@@ -125,20 +166,13 @@ export function executeRequestScopeExpansion(
   const request = args.request?.trim();
   if (!request) throw new Error("The request is required: state what the operator asked for.");
 
-  const checkout = primaryCheckoutPath(ctx.store, projectSlug);
-  const existingTopLevel = readTopLevel(checkout);
-
   const expansions = classifyExpansions(request);
   const requests: RequestScopeExpansionResult["requests"] = [];
   const refused: RequestScopeExpansionResult["refused"] = [];
 
   for (const expansion of expansions) {
     const summary = args.summaries?.[expansion.domain]?.trim() || expansion.summary;
-    const blastRadius = describeBlastRadius({
-      domain: expansion.domain,
-      checkoutRoot: checkout,
-      existingTopLevel,
-    });
+    const blastRadius = blastRadiusForProject(ctx.store, projectSlug, expansion.domain);
     const cost = describeCost(expansion.domain);
 
     if (expansion.domain === "platform_rewrite") {

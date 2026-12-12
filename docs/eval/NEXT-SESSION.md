@@ -1,54 +1,67 @@
-# Resume pointer — suite 24 closed, suite 25 next
+# Resume pointer — 25/25 assessed; 01/02/07/08/09/10/13/14/15/16/19/23/24 green; the rest have rows
 
-Current focus: suite **25** (factory arc) has not started. Suite **24** (execution assurance) closed at
-**10 / 10** on `s24r5` (`9431ad0`); its run log, evidence and the five fixes it forced are in
-[24-execution-assurance.md](24-execution-assurance.md). Suite **23** closed at **10 / 10** on `s23r5`;
-suite **22** on `s22r12`; suite **21** on `s21r18`.
+The 2026-12-10/11 re-assessment measured **01–07, 09–14 and 16–25**; suite **08** stays at the `s08r29` 10/10 measured on `0eab347`, and `git diff 0eab347..HEAD -- apps/core/src apps/worker/src apps/web/src packages/contracts` is empty, so no product change has landed since. Suite **16 is back at 10/10**:
+its red lock was a fixture defect (the job claimed `report.md` without writing it), not a product block;
+the fixture now writes it (`03599c9`) and the 7 journeys pass. F-252 was closed as *not a product
+finding*. The execution/closure path is open, and the remaining suites can be run.
 
-This file is a navigation pointer; the suite protocol owns its verdict and the evaluation board owns
-open gaps.
+## Current verdicts (measured this window)
 
-## Before starting 25
+| Suite | Verdict | Row / issue |
+|---|---|---|
+| 01, 07, 09, 14 | **10/10** | — |
+| 02 | **10/10 re-assessment** — `s02r41` reads the CLI value | F-244/#202 resolved |
+| 03 | **10/10 re-assessment** — `s03r41` nests 3 seats, all covered | F-246/#205,#206 resolved |
+| 04 | **10/10 re-assessment** — `s04r41` two boundaries, two records | F-245/#204 resolved |
+| 05 | fail, clarify re-dispatched | F-243 / #199 |
+| 06 | fail, no seed commit + neutral Python | F-248 / #209, F-249 / #210 |
+| 10 | **10/10 re-assessment** — `s10r21` plan applied, `todo` | F-250/#211 resolved |
+| 11 | fail, report misnames the check | F-250 / #211; duplicate gates #215 |
+| 12 | **10/10 re-assessment** — `s12r42` 1 record, 0 gates, approve 400 | F-251/#212 resolved |
+| 13 | **10/10 re-assessment** — resume+cancel fresh `s13r41` | F-254/#216 resolved |
+| 15 | **10/10 re-assessment** — prompts 1–4 measured; F-265 parked on `s15r44` | F-265/#227 resolved |
+| 08 | **10/10 execution** on `s08r41` (operator-applied plan); `s08r29` product-authored 10/10 | plan capacity on blacklist |
+| 16 | **10/10** | fixture fix `03599c9`; #213 closed |
+| 17 | not 10 (F2): B 6/6, A fails p4 | model scope |
+| 18 | **10/10 re-assessment** — A `s18r41`, B `s18r43` asks, C `s18r20` | F-253/#214, F-255/#217 resolved |
+| 19 | **10/10 re-assessment** — L `s19l42`, M `s19m42` | F-256/#218, F-260/#222, F-261/#223 all resolved |
+| 20 | approval scope green (`s20r41` both roles); execution beat not re-driven | F-257/#219 resolved; F-256 fixed |
+| 21 | fix+lock landed; live re-run stalled in the planning delegate | F-258 / #220 in_progress |
+| 22 | fail beat 3, invented registry versions | F-259 / #221 |
+| 23 | **10/10** | tag `2eca05a`, clean-clone reproduction, sabotage |
+| 24 | **10/10** | cuts 1–6 re-driven; 7–8 unchanged code, `s24r5` |
+| 25 | beat 4 green: durable preview+gate, 4 items todo, 0 jobs; beats 5–14 not re-driven | F-243/#199, F-247/#208 resolved |
 
-- Run `python3 ~/openwebui/.agents/skills/suite-loop/suite-loop.py blockers --suite 25`. A suite starts
-  only when no `open` row blocks it.
-- Read [suite 25](25-factory-arc.md), [the run protocol](00-protocol.md), and the
-  [board](results/BOARD.md). `F-019` (battery-wide locks, `#22`) stays open for the suites that still
-  lack locks; suite 24's locks are committed and cited in its table.
-- `F-131` is `in_progress` for suite **15**: its 24-side behavior was re-measured green on `s24r5`
-  (a container with a done child reads `done` on the overview and `release` returns `done`), while the
-  live 15 re-measure remains on `#77`. Treat it as not-open for 24 and as outstanding for 15.
+No suite is unmeasured. `s08r41` is the fresh execution: the plan was operator-applied (429 / lead session limit) and correctly scoped, both jobs succeeded, both leaves closed, `make check` 6/6. `s08r29` remains the product-authored 10/10 on the same tree.
 
-## Facts suite 24 established (use them, do not re-learn them)
+## Next, in order
 
-- **A rejection names its cause.** Closure refuses `checks_not_run: test`, `evidence_failed: test`, and
-  `invalid evidence record: "<subject>" references no acceptance criterion`; blocker resolve/retry name
-  the active job id and status.
-- **A plan's omissions are a public decision.** `POST /api/v1/plans/validate` and `kampaku plans validate`
-  refuse `uncovered_requirement` and `scope_decision_without_reason` by requirement id. The plan schema
-  carries `scope_decisions` (`requirement_id`, `decision`, `reason`).
-- **An empty job is not proof.** A manual criterion with no decision is `criteria_without_evidence`; the
-  gate opens and an accepted decision closes it. A job that recorded at least one check keeps the legacy
-  check-result path.
-- **A requeue has a precondition.** `blockers resolve` and `work-items retry` refuse while a job holds the
-  item; a retry the gate refuses restores `blocked`, never leaves `todo`.
-- **The public evidence read is part of the record.** `GET /api/v1/jobs/:jobId/evidence` accepts the
-  current `subjectType` shape (and the legacy `kind`); a Python `make check` and a Rust `cargo test` job
-  produce the same `subjectType` / `format` / `verificationMethod` fields.
-- **A directory named `tests` is not a language.** A foreign manifest outranks the Python `tests/` guess
-  in both toolchain readers.
+1. F-257 is resolved; F-258 has fix+locks (`3ddb5be`) but its live suite 21 plan is still blocked by delegate latency. Continue with F-259, then re-drive suite 21 beat 1 when a planning turn completes, and the remaining suites 05, 06, 11, 17, 20 (execution beat), 22, and suite 25 beats 5–14.
+2. Keep the open execution findings in view:
+   - **F-250 / #211** — fixed in `f697bbc` (the verifiable-criterion gate accepts the runner vocabulary;
+     lock red→15/15). The fresh `s10r21` run reached the parked question and then hit provider 429 on the
+     planning turn; re-run that turn when keys are back, then rescore suite 10.
+   - **F-254 / #216** — an untracked fixture that predates a job is attributed to it and blocks the leaf
+     `files_changed_out_of_scope`.
+   - **F-256 / #218** — **resolved** (`22f3470` dispatch + `bb69a9f` closure; `s19l42` L green).
+   - **F-257 / #219** — a cross-repo approval names only the service.
+   - **F-258 / #220** — a one-line fix gets a six-item plan with a bug report in the checkout.
+3. F-244 (stale chat read), F-251 (refusal record), F-245/F-246/F-253/F-255 as capacity allows.
 
-## Runner
+## Operator lesson (harness)
 
-With the local `suite-loop` harness (`~/openwebui/.agents/skills/suite-loop/`):
+`suite-loop.py gates answer` arms a **checkbox**; `single_choice` gates render **radios**. The product UI
+is answerable (select the radio, press Answer); `gates auto` is the other path. Record it in the
+suite-loop skill when touched.
+
+## Commands
 
 ```bash
-python3 ~/openwebui/.agents/skills/suite-loop/suite-loop.py blockers --suite 25
-python3 ~/openwebui/.agents/skills/suite-loop/suite-loop.py new s25r1 --suite 25 --project <project> --fixture file://<checkout>
-# pin KAMPAKU_AGENT_MODEL=deepseek-flash and KAMPAKU_PLANNER_MODEL=deepseek-flash in run.env before up
-python3 ~/openwebui/.agents/skills/suite-loop/suite-loop.py --run s25r1 up
-python3 ~/openwebui/.agents/skills/suite-loop/suite-loop.py --run s25r1 seed
+cd /home/pdonoso/kampaku
+gh issue view 211
+python3 ~/openwebui/.agents/skills/suite-loop/suite-loop.py blockers --suite 19
+# one suite at a time, fresh data dir + fixture, pin a safe model id
 ```
 
-Without it, `./scripts/runs.sh new s25r1` and the same beats through `./scripts/kampaku` and the suite
-document. See the [evals skill](../../.agents/skills/kampaku-evals/SKILL.md) for the full workflow.
+The model registry, including the paid-fallback warning for `auto:smartest`, is
+[results/MODEL-REGISTRY.md](results/MODEL-REGISTRY.md).

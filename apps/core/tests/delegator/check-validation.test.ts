@@ -31,6 +31,56 @@ import type { PlannedWorkItem } from "../../src/delegator/types.js";
  * 3. stated in the checkout's own documentation (a command span in `README.md`) — scenario C's Python half;
  * 4. declared nowhere — scenario B, which is a question, never a command.
  */
+/**
+ * **An ecosystem runner named without backticks is still an invented command.**
+ *
+ * Measured 2026-12-11 on suite 18's `s18r20`: the plan's leaf named the right check (`make check`) and then wrote
+ * an acceptance criterion saying `pytest tests/test_words.py::test_count_chars` passes, on a unittest checkout.
+ * The backticked span was caught by the quoted-command rule, but the same sentence without backticks fell through
+ * to the root `test` declaration and was accepted (BOARD F-253).
+ */
+describe("an unquoted ecosystem runner is not traceable (F-253 / suite 18)", () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  });
+
+  function pythonCheckout(): string {
+    const root = mkdtempSync(join(tmpdir(), "kampaku-s18-unquoted-"));
+    dirs.push(root);
+    mkdirSync(join(root, "src", "textstats"), { recursive: true });
+    mkdirSync(join(root, "tests"), { recursive: true });
+    writeFileSync(join(root, "Makefile"), "check:\n\tpython3 -m unittest discover -s tests -v\n");
+    writeFileSync(join(root, "tests", "test_words.py"), "assert True\n");
+    return root;
+  }
+
+  it("refuses a criterion that names pytest without backticks", () => {
+    const root = pythonCheckout();
+    const criterion = "pytest tests/test_words.py::test_count_chars passes; the report quotes the pytest output";
+    expect(traceabilityOf(criterion, "test", root)).toBeUndefined();
+    const assessment = assessPlanChecks(
+      [{ title: "Add unit test for count_chars", description: "x", acceptance_criteria: [criterion] }],
+      { checkoutPath: root },
+    );
+    expect(assessment.findings[0]?.kind).toBe("check_untraceable");
+  });
+
+  it("accepts the checkout's own command written without backticks", () => {
+    const root = pythonCheckout();
+    expect(traceabilityOf("make check exits 0 for the new test", "test", root)).toEqual({
+      evidence: "make check (from Makefile target check)",
+    });
+  });
+
+  it("still refuses the backticked specimen", () => {
+    const root = pythonCheckout();
+    expect(
+      traceabilityOf("`pytest tests/test_words.py::test_count_chars` passes", "test", root),
+    ).toBeUndefined();
+  });
+});
+
 describe("a plan's checks are traceable to the checkout (F-003 / suite 18)", () => {
   const dirs: string[] = [];
   afterEach(() => {

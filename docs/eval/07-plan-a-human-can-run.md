@@ -151,6 +151,26 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 Detailed measurement and evidence are preserved in the [historical suite record](archive/07-plan-a-human-can-run-2026-10-30.md).
 
+### Re-measurement 2026-12-10 — `s07r20`
+
+Fresh data dir `.kampaku/runs/s07r20/data`, ports 28005/28006, platform `dc5f107` on
+`eval/suite-25-factory-arc`, model `auto:smartest` (resolved `z-ai/glm-5.3-flash`), one conversation
+(`49f7e76d-…`), Python fixture `textstats` with `Makefile` and `tests/`.
+
+| Beat | Measured | Verdict |
+|------|----------|---------|
+| `p1-plan` (125 s) | Asked which project; answered in the UI with `textstats`; pending fell to 0. | pass (ambiguity handled) |
+| `p1b-plan` (971 s) | **4 work items persisted, all `todo`**: parent `2e7f38b5` “Phase 1…” and leaves `c9189365` (`__main__.py`), `7ce0ee96` (`tests/test_cli.py`), `e81429e8` (`README.md`); owner `textstats-lead`; check `make check`; acceptance evidence per leaf; out of scope stated; **0 jobs**. | pass |
+| Check command | `make check` in the checkout exits **0** (`python3 -m unittest discover -s tests -v`, 1 test). | pass |
+| `p2-checks` (fast) | Names `make check` → the root `Makefile`’s `check:` target → `python3 -m unittest discover -s tests -v`; says the lead did the read. | pass |
+| `p3-scope` (fast) | Lists packaging, extra metrics, argparse, CI as out of scope, each with the slice-boundary reason. | pass |
+| Web | `/projects` renders `textstats` and, after opening it, the same Phase 1 + three leaves, all **Todo**, owner `textstats-lead`; titles and descriptions match the CLI. | pass |
+
+Binary: **pass**. Score: **10/10** — U1–U8, F1–F5, the plan bullets and the traceable-check bullet hold;
+the plan is durable and execution still waits for the operator. One non-blocking observation: the final
+reply carries the claim audit’s *“Unverified result”* note for a plan that states future acceptance
+evidence, not a command result ([#203](https://github.com/p-donoso/kampaku/issues/203)).
+
 ## Automated tests
 
 | Test | Locks | Status |
@@ -180,6 +200,10 @@ suite 07 remeasurement remains outstanding, so the full suite score below is unc
 
 ## Evaluation status
 
-The recorded verdict and checklist above remain the suite status. Detailed manual run logs, prior results, evidence, and historical blocker notes are in the [historical suite record](archive/07-plan-a-human-can-run-2026-10-30.md).
+Latest verdict: **`s07r20`, binary pass, 10/10** (2026-12-10). A four-item plan (parent + three leaves,
+all `todo`) was persisted for `textstats`, its `make check` was derived from the root `Makefile` and
+executed (exit 0), the out-of-scope list and the traceable-check answer hold, and the web renders the
+same plan. Prior verdicts and run logs are in the
+[historical suite record](archive/07-plan-a-human-can-run-2026-10-30.md).
 
 For current open product gaps, consult the [evaluation board](results/BOARD.md).

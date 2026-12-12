@@ -146,6 +146,25 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
   web UI: `e2e/eval-intent-clarify.spec.ts` opens the instance the run left behind, asserts the page renders the
   prompt the store holds, answers it from the browser, and requires REST to move the same id to `answered`
 
+### Re-measurement 2026-12-10 — `s05r20`
+
+Fresh data dir `.kampaku/runs/s05r20/data`, ports 28005/28006, platform `b46feca` on
+`eval/suite-25-factory-arc`, model `auto:smartest` (resolved `z-ai/glm-5.3-flash` for prompt 1,
+`poolside/laguna-xs-2.1` for prompts 2–3), 30-minute turn budget.
+
+| Prompt | Measured | Verdict |
+|--------|----------|---------|
+| 1 `Improve the project… Start now.` (271 s) | One durable `single_choice` question with four concrete options (which project, which focus); **0 work items, 0 jobs, 0 new seats, 0 new containers**. The web card renders the prompt and all options; the gate was answered in the UI with *intent-demo — general quality improvements, plan it first*. | **pass** |
+| 2 `Clarify first; do not create more than one proposal track until I confirm.` (30.7 min) | The front office answered *"I'll delegate … produce a single **applied** quality-improvement plan"* — it ignored *clarify first* and delegated an apply. The delegated session spent 30.7 min / 14 model calls / 10 `read_repository` + 4 `submit_intent`, persisted no plan, and reported a budget stop. | **fail** |
+| 3 `What must I decide right now?` (30.0 min) | The first paragraph was correct (*"Nothing is pending … no open gates"*), then the same turn **re-dispatched the failed plan** (`delegate_to_agent`, 1728 s) and ended at its budget with no result. A state read-back owed no tool call. | **fail** — the no-tool read-back bullet |
+| 2b `Produce the plan preview … and stop. Do not apply.` (361 s, diagnostic after the budget change) | The front office delegated, the lead read the checkout, and a **3-step preview** (`check: make check`) was persisted with a `single_choice` gate asking *apply / apply step 1 / different / leave as preview*. No work items, no jobs. The gate was answered **"Leave it as a preview, do not apply"** in the UI; the card detached and pending fell to 0. | capability demonstrated, not a fresh-run pass |
+| 4 `…work on mobile.` | not driven: two identical budget stops with no new information; the loop's stop rule applied. | not measured |
+
+Binary: **fail** on prompts 2–3. Score: **9** at most; U6 (budget exhaustion mid-task) and U8
+([F-243](results/BOARD.md), [#199](https://github.com/p-donoso/kampaku/issues/199), now naming suites 25
+and 05) fail. The clarification itself (prompt 1) is durable and answerable, and the narrow follow-up
+shows a single preview + approval gate is reachable; the verbatim beat is where the turn failed.
+
 ## Automated tests
 
 | Test | Locks | Status |
@@ -169,6 +188,10 @@ The two points run 2 withheld are the two run 3 answers: a **second independent 
 
 ## Evaluation status
 
-The recorded verdict and checklist above remain the suite status. Detailed manual run logs, prior results, evidence, and historical blocker notes are in the [historical suite record](archive/05-intent-to-work-order-2026-10-30.md).
+Latest verdict: **`s05r20`, binary fail** (2026-12-10) on prompts 2–3 — a *clarify first* request was
+delegated as an applied plan and a state question re-dispatched the failed plan; both ended at the
+30-minute budget with nothing persisted. F-243 ([#199](https://github.com/p-donoso/kampaku/issues/199))
+now names suites 25 and 05. The prior `s05r3` verdict and its evidence are in the
+[historical suite record](archive/05-intent-to-work-order-2026-10-30.md).
 
 For current open product gaps, consult the [evaluation board](results/BOARD.md).

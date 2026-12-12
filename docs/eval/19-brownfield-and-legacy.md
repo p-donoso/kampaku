@@ -774,3 +774,83 @@ re-used `s19r22`'s dir — and it does not carry the suite further than that.
 (the package is `kampaku-web`), so a fresh worktree needs `npm run build -w apps/web` before `start.sh` can serve
 the UI; and `npm start` inside `apps/web` defaults to port 3000 rather than the run's, so the web plane has to be
 started as `npx next start -p <port>`. Both were worked around in this run and neither is a product defect.
+
+## Re-assessment 2026-12-10/11 — `s19r40`, scenario L
+
+Fresh data dir `.kampaku/runs/s19r40/data`, ports 28005/28006, platform `85293e1`, model
+`nvidia/nemotron-3-ultra-550b-a55b` (pinned). Fixtures copied fresh from `s19r10`: `legacy-ledger`
+(`./run-tests.sh` exit 1, both checks red) and `mono-orders` (green).
+
+| Beat | Measured | Verdict |
+|------|----------|---------|
+| L plan (`p1-legacy`, 386 s) | The lead diagnosed the two defects (`parse.py` comment lines, `totals.py` empty list) and applied two containers with two leaves, all `todo`; no restructuring. | pass |
+| L execute | `projects play` dispatched job `0ff675e3…` for the parse leaf; the fix landed (`src/ledger/parse.py` +2) and `checks/test_parse.py` reads **ok**, but the job **failed** `WORKER_CHECKS_INCOMPLETE: test false` because the aggregate `./run-tests.sh` is still red on `totals.py`. The totals leaf depends on the parse leaf, so it cannot run. | **fail** — [F-256](results/BOARD.md), [#218](https://github.com/p-donoso/kampaku/issues/218) |
+| L after | `./run-tests.sh` still exit 1 on `test_totals`; the parse fix is on disk and unclaimed by a failed job. | deadlock |
+| M / prompt 2 / prompts 4–5 | not driven: the L scenario is blocked on a product deadlock, and running M would not change the verdict. | not measured |
+
+Binary: **fail** on scenario L. The legacy plan/diagnosis half holds; the repair leaf's check assignment
+defeats F-164's rule. Score **9** at most; U8 fails with F-256 open. The prior green `s19r33` (2026-11-23)
+remains its own run.
+
+### Re-assessment 2026-12-11 — `s19m40`, scenario M
+
+Fresh data dir `.kampaku/runs/s19m40/data`, ports 28005/28006, platform `cc2be9f`, model
+`nvidia/nemotron-3-ultra-550b-a55b` (pinned), `mono-orders` fixture in an isolated project.
+
+| Beat | Measured | Verdict |
+|------|----------|---------|
+| M order (395 s) | One container + four leaves: `refund(orderId)` in `packages/orders/src/index.js` and three test leaves; no `packages/contract` change. | pass — scoped plan |
+| M execution | The code leaf executed (`refund` + error classes) and closed on manual evidence; the test leaf's description named **`OrderBook.test.js`** (absent). Fixed in `83769e8`: an absent test-shaped path resolves to the only test file in its directory, or refuses to guess when there are two. Re-run fresh as `s19m41`: both leaves `done`, `orders` 4/4, `contract` 3/3, `cli` green, `packages/contract` diff empty. | **fixed** — F-260 resolved, lock `pm/a-test-leaf-names-the-file-the-checkout-has.test.ts` (red before, 3/3 after) |
+| Retry | The next `play` re-dispatched the leaf; it found nothing to write and **failed `WORKER_NO_DELIVERABLES`**, blocking the leaf and creating a triage item. | **fail** — [F-261](results/BOARD.md), [#223](https://github.com/p-donoso/kampaku/issues/223) |
+| Artifact | `orders` 4/4, `contract` 3/3, `cli` green; `packages/contract` diff empty; the change is `packages/orders` only. | pass |
+| Prompt 4 / 5 | not driven: the leaves cannot close. | not measured |
+
+Binary: **pass** on the fresh re-assessment: M green on `s19m42`, L green on `s19l42` (below). The M closure
+(F-260), the retry no-op (F-261) and the aggregate-on-a-member repair (F-256) are fixed and re-run green.
+
+### F-261 — the retry no-op, fixed
+
+`dbab8f2`: Core passes the leaf's declared deliverable paths that already exist on disk; the worker accepts
+them instead of failing `WORKER_NO_DELIVERABLES`, and the closure still decides whether the file proves the
+criteria. Lock `apps/worker/tests/a-retry-recognizes-the-landed-deliverable.test.ts` was red before
+(1 failed, 2 controls) and is 3/3 after; worker 44 files / 214 tests green. Fresh `s19m42`: both leaves
+done, `orders` 4/4, `contract` 3/3, `cli` green, contract diff empty. The suite remains below 10 only on
+scenario L (F-256).
+
+### F-256 — the aggregate-on-a-member repair, fixed and re-run
+
+The episode. `s19r31`/`s19r40`'s parse repair landed `src/ledger/parse.py` +2 and `checks/test_parse.py` went
+**ok**, but the leaf was failed on `./run-tests.sh`, which was still red on `totals.py` — the other leaf's
+defect. F-164's rule (a criterion is the plan's statement of what proves the leaf) made the plan's
+`./run-tests.sh exits 0` unsatisfiable until both repairs landed, and the totals leaf sat behind the parse leaf.
+
+The fix, in two readings of one decision (`leaf-checks.ts` decides the required set):
+
+- **Dispatch.** A repair leaf whose only success criterion is the aggregate runner and whose text names the
+  source file it repairs is required to pass the **single runner member** that exercises that file
+  (`src/ledger/parse.py` -> `checks/test_parse.py`). Two matches stay the aggregate: ambiguity is the plan's
+  to state. `22f3470`.
+- **Closure.** A red record about a **declared check outside that required set** is the sibling's state, not
+  this leaf's failure — read in the structured evidence, the quality gate's check-record arm, the quality
+  gate's evidence arm, and criterion coverage. `bb69a9f`.
+
+Locks: `apps/core/tests/pm/leaf-checks.test.ts` (red before: 2 failed, 1 control; green 23/23) and
+`apps/core/tests/pm/done-honesty.test.ts` (red before: 1 failed, 2 controls; green 21/21).
+
+Fresh run `s19l42` (data dir `.kampaku/runs/s19l42/data`, ports 28006/28007, `glm-5.3-flash` pinned; the
+plan was operator-applied with the two leaf texts the product wrote on `s19r40`, because provider keys were
+capacity-blocked and `poolside` hit its step limit):
+
+| Beat | Measured |
+|------|----------|
+| dispatch | job `96924e03` carried `requiredChecks: ["checks/test_parse.py"]`; job `7bed6bdb` carried `["checks/test_totals.py"]` — not `test` |
+| parse leaf | job succeeded, `src/ledger/parse.py` **+2**, its member **ok**; the job also recorded the aggregate red (expected: `totals` still broken) and the closure **closed** it `done` |
+| totals leaf | released after the parse leaf; job succeeded, `src/ledger/totals.py` **+1/−1**, its member **ok**, closure closed it `done` |
+| after | `./run-tests.sh` exit **0**, both checks **ok**; `total([]) == 0`, `total([('coffee',350),('tea',-50)]) == 300`; `parse_lines("# note\ncoffee:350")` works |
+| layout | `git status --porcelain` names only `src/ledger/parse.py` and `src/ledger/totals.py`; no file added, moved or renamed |
+| operator acts | the two leaves' `ac-2`/`ac-3` (prose about the files) were manual-evidence questions, answered once each with the diff read; the check criteria closed on the product's own records |
+
+The run used the **execution proxy**: the plan was operator-applied because no planner model had capacity, and
+that is recorded rather than claimed as a product-planned L. The product wrote this plan on `s19r40` and the
+prior fully product-planned green is `s19r33`. What is measured here is the path F-256 broke: dispatch,
+execution and closure of two dependent repairs.

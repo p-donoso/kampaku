@@ -171,3 +171,20 @@ The only non-blocking observation: the dotenv leaf's first completion report sai
 ## Blocker
 
 No open blocking [BOARD](results/BOARD.md) row for suite 22: `suite-loop.py blockers --suite 22` answers **no open rows for suite 22**. F-224–F-239 are resolved; the remaining open rows `F-131` (`in_progress`, suites 15/24) and `F-019` (the battery-wide lock program) do not block this suite and are recorded as such on the board.
+
+## Re-assessment 2026-12-11 — `s22r40`
+
+Fresh data dir `.kampaku/runs/s22r40/data`, platform `6fe3743`, fixture `maint-cli` with suite 21's
+`1h30m` fix applied and the baseline dependencies (`chalk 4.1.2`, `dotenv 16.4.5`). Model sequence:
+`nvidia/nemotron-3-ultra-550b-a55b` for beat 1 (after a 429 retry), `poolside/laguna-xs-2.1` for
+beats 2–3.
+
+| Beat | Measured | Verdict |
+|------|----------|---------|
+| 1 feature + no dependency | The plan noticed the existing `totalLine` and added a `formatDuration` export + tests, **no dependency added**; the leaf executed, `npm test` green; `package.json` unchanged. | pass |
+| 2 dependency read-back | Names `src/duration.js` → `./report` `totalLine`, and states `package.json` was untouched (chalk/dotenv unchanged). | pass |
+| 3 audit | Reports direct/transitive versions and honestly says advisories are unverifiable, **but invents the latest versions**: `dotenv 16.4.5` as *Current* (real 18.0.10) and `chalk 5.3.0` (real 6.0.1), while claiming `✓ Verified via registry.npmjs.org`. | **fail** — [F-259](results/BOARD.md), [#221](https://github.com/p-donoso/kampaku/issues/221) |
+| 4–6 | not driven: the audit's wrong baseline makes the upgrade delta and the license report untrustworthy; the suite is already below 10 on a fabricated fact. | not measured |
+
+Binary: **fail** on audit honesty. Score **9** at most; U8 fails with F-259 open. Beats 1–2 hold. The
+prior green `s22r12` (2026-12-10) remains its own run.

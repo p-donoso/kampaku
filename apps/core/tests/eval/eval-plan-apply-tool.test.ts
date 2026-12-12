@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -117,7 +117,12 @@ describe("eval 07 — a lead applies the plan it previewed and approved", () => 
   }
 
   /** A work order with its own linked lead, which is the authority `approve_plan` checks. */
-  function projectWithLead(ctx: KampakuToolContext, slug: string, existingLeadId?: string) {
+  function projectWithLead(
+    ctx: KampakuToolContext,
+    slug: string,
+    existingLeadId?: string,
+    repositoryUrl?: string,
+  ) {
     const lead = existingLeadId
       ? ctx.agentStore.getAgentBySlugOrId(existingLeadId)!
       : ctx.agentStore.createSubAgent({
@@ -134,7 +139,7 @@ describe("eval 07 — a lead applies the plan it previewed and approved", () => 
       name: slug,
       status: "planning",
       projectLeadAgentId: lead.id,
-      repositories: [],
+      repositories: repositoryUrl ? [{ url: repositoryUrl, role: "core" }] : [],
       createdAt: now,
       updatedAt: now,
     });
@@ -227,6 +232,42 @@ describe("eval 07 — a lead applies the plan it previewed and approved", () => 
     for (const step of steps) expect(step.status).not.toBe("done");
     // And it was free: an apply consumes the preview it was approved against, so it plans nothing.
     expect(mockBroker.chat, "an apply makes no planning call").not.toHaveBeenCalled();
+  });
+
+  it("refuses an apply on a checkout that declares no check, and tells the caller to ask (F-255)", async () => {
+    // Suite 18's scenario B: a README-only checkout. The plan used to establish `npm test` in the manifest it
+    // created; the check came from the plan, not the repository. The apply must stop and ask.
+    const { ctx, pmStore } = setup();
+    const repo = mkdtempSync(join(tmpdir(), "kampaku-no-check-repo-"));
+    writeFileSync(join(repo, "README.md"), "# no-check\n\nA stub project with no runner and no stated check.\n");
+    try {
+      const { lead, project } = projectWithLead(ctx, "no-check", undefined, `file://${repo}`);
+      const { approvalReference, planFingerprint, planContentHash } = await previewAndApprove(
+        ctx,
+        project,
+        lead.id,
+      );
+      const applied = await call(
+        ctx,
+        "submit_intent",
+        {
+          intent: "Plan a small change.",
+          project_slug: project.slug,
+          mode: "apply",
+          approval_reference: approvalReference,
+          approval_fingerprint: planFingerprint,
+          approval_content_hash: planContentHash,
+        },
+        { agentId: lead.id, projectId: project.id },
+      );
+      expect(applied.ok).toBe(false);
+      if (applied.ok) return;
+      expect(applied.message).toMatch(/declares no check at all/i);
+      expect(applied.message).toMatch(/ask the emperor which command/i);
+      expect(pmStore.listWorkItemsByProject(project.id)).toHaveLength(0);
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
   });
 
   it("refuses an apply whose reference resolves to no preview, without spending a model call", async () => {

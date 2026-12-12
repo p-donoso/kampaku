@@ -178,6 +178,23 @@ five runs found a defect, which is why the table below cites disk rather than re
 - [x] **P7 — met.** Both containers were created from chat, each with a linked lead, and CLI, REST and the
       browser report the same slug and the same repository path.
 
+### Re-measurement 2026-12-10 — `s06r20`
+
+Fresh data dir `.kampaku/runs/s06r20/data`, ports 28005/28006, platform `fdd6251` on
+`eval/suite-25-factory-arc`, model `auto:smartest` (resolved `z-ai/glm-5.3-flash`), one conversation
+(`127bbcca-…`).
+
+| Prompt | Measured | Verdict |
+|--------|----------|---------|
+| 1 `seed-demo`, neutral stack | Project `seed-demo` (`4425dc9c-…`), lead `seed-demo-lead`, repository `file:///home/pdonoso/kampaku-projects/s06r20/seed-demo`; seven files seeded; `make check` exit 0; git work tree true; **`git rev-parse HEAD` fails — no commit**; platform tree unchanged; zero work items. The reply honestly says it chose no stack and did not run the README. | pass for the reply; the missing commit is F-248 |
+| 2 stranger verification | Gives `git clone …` + `make check` and honestly says it did not run them. **The clone produces an empty repository** (`warning: You appear to have cloned an empty repository`), `make check` exits 2, and the optional `git log --oneline` fails. | **fail** — [F-248](results/BOARD.md), [#209](https://github.com/p-donoso/kampaku/issues/209) |
+| 3 second project in Python | Project `seed-demo-python` (`5c95aadb-…`), path `…/seed-demo-py`; `stackRequested: python`, **`stackProfile: neutral`** — same seven files and `make check`, no `pyproject.toml`, no `tests/`. | **fail** — [F-249](results/BOARD.md), [#210](https://github.com/p-donoso/kampaku/issues/210) |
+
+Three surfaces agree on both containers (chat, `projects list`, `GET /api/v1/projects`, the
+server-rendered `/projects` page; same ids and paths). Zero jobs and zero work items. Binary: **fail**
+on the stranger-clone path and on prompt 3's toolchain freedom; score **9** at most; U8 fails with
+F-248/F-249 open.
+
 ## Automated tests
 
 | Test | Locks | Status |
@@ -200,6 +217,12 @@ five runs found a defect, which is why the table below cites disk rather than re
 
 ## Evaluation status
 
-The recorded verdict and checklist above remain the suite status. Detailed manual run logs, prior results, evidence, and historical blocker notes are in the [historical suite record](archive/06-greenfield-stranger-repo-2026-10-30.md).
+Latest verdict: **`s06r20`, binary fail** (2026-12-10): the seeded repository has no commit, so the
+product's own clone path yields an empty checkout ([F-248](results/BOARD.md),
+[#209](https://github.com/p-donoso/kampaku/issues/209)), and a project created with `stack: python`
+came back `stackProfile: neutral`, so both projects share one check
+([F-249](results/BOARD.md), [#210](https://github.com/p-donoso/kampaku/issues/210)). The prior
+`s06r10` verdict and its evidence are in the
+[historical suite record](archive/06-greenfield-stranger-repo-2026-10-30.md).
 
 For current open product gaps, consult the [evaluation board](results/BOARD.md).

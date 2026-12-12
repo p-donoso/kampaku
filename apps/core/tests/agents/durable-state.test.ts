@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   renderDurableState,
   resolveLeadSlug,
+  snapshotForPrompt,
   type DurableStateSnapshot,
 } from "../../src/agents/runtime/durable-state.js";
+import { createProject } from "../../src/application/projects.js";
+import { createTestContext } from "../helpers/test-context.js";
 
 /**
  * The block exists because the agent refused to plan for four consecutive turns, citing a planning
@@ -13,6 +16,49 @@ import {
  * So the two properties that matter are: the block carries the real entities, and it states that it
  * outranks anything the model remembers saying.
  */
+/**
+ * **A description changed outside the conversation is read, not remembered.**
+ *
+ * Measured 2026-12-10 on suite 02's `s02r20`: after `projects update intake-demo --description
+ * EVAL-SURFACE-MARKER-3`, the next chat turn answered `EVAL-SURFACE-MARKER-2` from the conversation's
+ * history; the turn after caught up. The block is the turn's ground truth, so it must carry the current
+ * description rather than only the slug and id (BOARD F-244).
+ */
+describe("the active project's current description", () => {
+  it("renders the description read from the store, so an external mutation is not answered from memory", () => {
+    const text = renderDurableState({
+      activeProject: { slug: "intake-demo", id: "cd505eee", description: "EVAL-SURFACE-MARKER-3" },
+      projects: [],
+      agents: [],
+      questionsAwaitingEmperor: 0,
+      questionsAwaitingAgent: 0,
+      pendingBlockers: 0,
+      workItemsByProject: {},
+      openGates: [],
+    });
+    expect(text).toContain("EVAL-SURFACE-MARKER-3");
+    expect(text).toMatch(/current description/i);
+  });
+
+  it("reads the description from the store at the start of the turn, after an external update", () => {
+    const context = createTestContext("kampaku-durable-description-");
+    try {
+      const project = createProject(context.store, {
+        slug: "intake-demo",
+        name: "Intake Demo",
+        status: "active",
+        description: "EVAL-SURFACE-MARKER-2",
+      } as never);
+      context.store.updateProject(project.id, { description: "EVAL-SURFACE-MARKER-3" });
+      const snapshot = snapshotForPrompt(context.toolContext, project.id);
+      expect(snapshot.activeProject?.description).toBe("EVAL-SURFACE-MARKER-3");
+      expect(renderDurableState(snapshot)).toContain("EVAL-SURFACE-MARKER-3");
+    } finally {
+      context.cleanup();
+    }
+  });
+});
+
 describe("renderDurableState", () => {
   const snapshot = (overrides: Partial<DurableStateSnapshot> = {}): DurableStateSnapshot => ({
     activeProject: null,

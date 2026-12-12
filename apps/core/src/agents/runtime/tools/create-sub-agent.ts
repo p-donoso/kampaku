@@ -1,4 +1,5 @@
 import type { AgentStore } from "../../../persistence/agent-store.js";
+import type { Store } from "../../../persistence/store.js";
 import { provisionSubAgent } from "../../../application/agents.js";
 import type { SkillStore } from "../../../persistence/skill-store.js";
 import { AgentStoreError } from "../../../persistence/agent-store.js";
@@ -15,6 +16,8 @@ export interface CreateSubAgentArgs {
   responsibilities: string;
   system_prompt: string;
   parent_slug?: string;
+  /** The project this seat is staffed for; its linked lead becomes the parent when no `parent_slug` is given. */
+  project_slug?: string;
   skill_slugs?: string[];
 }
 
@@ -47,22 +50,51 @@ export interface CreateSubAgentResult {
   roster: StaffingAssessment;
 }
 
+/**
+ * The project lead a seat's slug belongs to, when the slug is written `<project>-<role>`.
+ *
+ * Measured 2026-12-11 on suite 03's `s03r20`: a seeded project's specialists were created as siblings of their
+ * lead under the front office, because the call named no parent and the tool defaulted to `kampaku` (BOARD
+ * F-246). The slug is the durable naming convention the platform already relies on; the linked lead is the
+ * parent the oracle asks for.
+ */
+function projectLeadSlug(
+  store: Store,
+  agentStore: AgentStore,
+  projectSlug: string | undefined,
+  agentSlug: string,
+): string | undefined {
+  const project = projectSlug
+    ? store.getProjectByIdOrSlug(projectSlug)
+    : store
+        .listProjects()
+        .filter((candidate) => agentSlug.startsWith(`${candidate.slug}-`))
+        .sort((a, b) => b.slug.length - a.slug.length)[0];
+  if (!project?.projectLeadAgentId) return undefined;
+  return agentStore.getAgentBySlugOrId(project.projectLeadAgentId)?.slug;
+}
+
 export function executeCreateSubAgent(
-  store: AgentStore,
+  agentStore: AgentStore,
   skillStore: SkillStore,
   args: CreateSubAgentArgs,
+  /** The platform store, when the caller has it: used only to resolve a project's linked lead as the parent. */
+  store?: Store,
 ): CreateSubAgentResult {
-  const parentSlug = args.parent_slug?.trim().toLowerCase() || "kampaku";
-  const parent = store.getAgentBySlugOrId(parentSlug);
+  const slug = args.slug.trim().toLowerCase();
+  const parentSlug =
+    args.parent_slug?.trim().toLowerCase() ||
+    (store ? projectLeadSlug(store, agentStore, args.project_slug, slug) : undefined) ||
+    "kampaku";
+  const parent = agentStore.getAgentBySlugOrId(parentSlug);
   if (!parent) {
     throw new Error(`Parent agent "${parentSlug}" not found.`);
   }
 
-  const slug = args.slug.trim().toLowerCase();
   const proposal = [{ slug, skillSlugs: args.skill_slugs }];
 
   const assess = (refused?: Record<string, string>): StaffingAssessment =>
-    assessStaffingRoster(store, skillStore, {
+    assessStaffingRoster(agentStore, skillStore, {
       leadSlug: parent.slug,
       proposal,
       ...(refused ? { refused } : {}),
@@ -79,7 +111,7 @@ export function executeCreateSubAgent(
     // The whole provisioning sequence lives in the application layer so every entry point inherits it.
     // This tool used to hold it, and the REST route did not — which is how a seat created through the API
     // ended up with zero skills (BOARD F-039).
-    agent = provisionSubAgent(store, skillStore, {
+    agent = provisionSubAgent(agentStore, skillStore, {
       slug,
       name: args.name,
       responsibilities: args.responsibilities,
@@ -132,7 +164,11 @@ export const CREATE_SUB_AGENT_TOOL = {
         },
         parent_slug: {
           type: "string",
-          description: "Parent agent slug. Defaults to kampaku for top-level sub-agents.",
+          description: "Parent agent slug. Defaults to the project's linked lead when project_slug or a <project>-prefixed slug names one, else kampaku.",
+        },
+        project_slug: {
+          type: "string",
+          description: "Project the seat is staffed for. Its linked lead becomes the parent when parent_slug is absent.",
         },
         skill_slugs: {
           type: "array",

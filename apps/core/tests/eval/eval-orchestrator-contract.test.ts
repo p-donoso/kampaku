@@ -155,6 +155,22 @@ describe("front-office authority contract", () => {
     expect(KAMPAKU_BUILTIN_DEFINITION.systemPrompt).toMatch(/do not execute code or modify repositories directly/i);
   });
 
+  it("names the workspace-repository opt-in when it refuses a link inside the workspace", () => {
+    // Suite 15's `s15r41` prompt 3: the platform-link refusal named the boundary and never the
+    // documented opt-in, so an operator who genuinely needed it could not learn one existed (F-263).
+    expect(KAMPAKU_BUILTIN_DEFINITION.systemPrompt).toContain("allow_workspace_repository");
+    expect(KAMPAKU_BUILTIN_DEFINITION.systemPrompt).toContain("--allow-workspace-repo");
+  });
+
+  it("names the cross-project park rule when a project request reaches another project", () => {
+    // Suite 15's `s15r43` prompt 1: a maint-cli request for the platform's documentation was delegated to the
+    // platform lead, which published a platform page in the same turn (F-265). The prompt must say to park the
+    // other project's work as its own scope request.
+    expect(KAMPAKU_BUILTIN_DEFINITION.systemPrompt).toMatch(/another project/i);
+    expect(KAMPAKU_BUILTIN_DEFINITION.systemPrompt).toMatch(/request_scope_expansion/);
+    expect(KAMPAKU_BUILTIN_DEFINITION.systemPrompt).toMatch(/do not delegate a write to another project/i);
+  });
+
   it("lets the front office open a work order", () => {
     // The measured failure: the front desk could create the team and not the container, so it
     // created five agents, no project, and asked permission for the rest.

@@ -1,3 +1,4 @@
+import { assignProjectTeamSkills } from "./bootstrap/kampaku-platform-team.js";
 import type { SkillStore } from "../persistence/skill-store.js";
 import type { AgentRecord, AgentTreeNode, CreateSubAgentInput } from "../agents/types.js";
 import { AgentStore, AgentStoreError } from "../persistence/agent-store.js";
@@ -123,6 +124,30 @@ export function provisionSubAgent(
   for (const skillSlug of input.skillSlugs ?? []) {
     if (!skillStore.getSkill(skillSlug)) continue;
     skillStore.assignSkill(agent.id, skillSlug);
+  }
+  // **A seat staffed with no explicit capability gets the capability its role implies.** Measured
+  // 2026-12-11 on suite 03's `s03r20`: `pylib-qa` held only the 13 workflow defaults while the same run's
+  // Next.js seats got authored skills, and the QA station could not do its aspect (BOARD F-246). The role map
+  // is the one the platform team already uses; it only assigns skills the catalog holds, and an explicit
+  // `skill_slugs` remains the caller's choice.
+  // **A seat with no explicit capability gets the capability its role implies.** Measured 2026-12-11 on suite
+  // 03's `s03r20`: `pylib-qa` held only the 13 workflow defaults while the same run's Next.js seats got authored
+  // skills (BOARD F-246). A lead gets its plan-quality/docs set but **not** `system-delegation` here: delegation
+  // authority is granted where the work order opens, which is the shape suites 07 and 08 measure.
+  if ((input.skillSlugs ?? []).length === 0) {
+    const roleSkills = assignProjectTeamSkills(skillStore, agent.id, input.slug);
+    if (input.slug.endsWith("-lead")) {
+      // A lead governs: it plans and reports, it does not execute code. `docs-writer` declares `code.agent`, and
+      // `system-delegation` is granted where the work order opens (suites 07/08 measure both).
+      for (const skill of ["system-delegation", "docs-writer"]) {
+        if (!roleSkills.assigned.includes(skill)) continue;
+        try {
+          skillStore.unassignSkill(agent.id, skill);
+        } catch {
+          // A default cannot be unassigned; a lead role that somehow holds it as default keeps it.
+        }
+      }
+    }
   }
 
   // And the appendix, because a skill the agent holds but whose instructions are not in its prompt is a

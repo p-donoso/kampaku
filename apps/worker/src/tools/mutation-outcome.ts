@@ -55,8 +55,9 @@ export function shouldFailIncompleteMutations(failedMutations: number, successfu
 export function shouldFailMissingDeliverables(
   requiresDeliverables: boolean,
   successfulMutations: number,
+  declaredDeliverables: readonly string[] = [],
 ): boolean {
-  return requiresDeliverables && successfulMutations === 0;
+  return requiresDeliverables && successfulMutations === 0 && declaredDeliverables.length === 0;
 }
 
 /**
@@ -86,6 +87,15 @@ export function evaluateWorkerCompletion(input: {
    * (suite 19 run `s19r22`, F-155). The operator's one sentence said the leaf had not tried.
    */
   policyRefusals?: readonly string[];
+  /**
+   * Declared deliverable paths Core found **already on disk** at dispatch.
+   *
+   * A retry of a leaf whose first job landed the file and whose closure refused it can finish without writing
+   * anything: the deliverable is there. Measured 2026-12-11 on suite 19's `s19m40`: job `180087c2` wrote
+   * `orders.test.js`, the closure refused it on a wrong plan path, and the retry `e9122103` failed
+   * `WORKER_NO_DELIVERABLES` for writing nothing (BOARD F-261). An existing declared deliverable is not silence.
+   */
+  declaredDeliverables?: readonly string[];
 }): WorkerCompletionFailure | undefined {
   const refusals = input.policyRefusals ?? [];
   /**
@@ -122,7 +132,7 @@ export function evaluateWorkerCompletion(input: {
     };
   }
 
-  if (shouldFailMissingDeliverables(resolveRequiresDeliverables(input), input.successfulMutations)) {
+  if (shouldFailMissingDeliverables(resolveRequiresDeliverables(input), input.successfulMutations, input.declaredDeliverables ?? [])) {
     return {
       code: WORKER_NO_DELIVERABLES_CODE,
       message: "The task finished without writing or updating any files in the repository.",

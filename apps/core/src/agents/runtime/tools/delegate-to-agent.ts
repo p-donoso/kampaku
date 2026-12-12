@@ -6,10 +6,27 @@ export interface DelegateToAgentArgs {
   project_slug?: string;
 }
 
+/**
+ * The project the emperor's own message is about, when it names one in the leading position.
+ *
+ * The front office's callers write the container first — *"maint-cli. Update …"* — and a delegation that then aims at
+ * another project is a cross-project write with no request of its own. Measured 2026-12-11 on suite 15's `s15r43`:
+ * a maint-cli request delegated a platform-docs change to `kampaku-manager`, which published the page on the platform
+ * project in the same turn (BOARD F-265).
+ */
+function leadingRequestedProject(
+  ctx: KampakuToolContext,
+  requestText: string | undefined,
+) {
+  const lead = requestText?.match(/^\s*([a-z0-9][a-z0-9._-]*)[.:,]/i)?.[1]?.toLowerCase();
+  if (!lead) return undefined;
+  return ctx.store.getProjectBySlug(lead);
+}
+
 export async function executeDelegateToAgent(
   ctx: KampakuToolContext,
   args: DelegateToAgentArgs,
-  scope?: { deadlineAt?: number; projectId?: string },
+  scope?: { deadlineAt?: number; projectId?: string; requestText?: string },
 ) {
   const agent = ctx.agentStore.getAgentBySlugOrId(args.agent_slug);
   if (!agent) throw new Error(`Agent "${args.agent_slug}" not found.`);
@@ -18,6 +35,77 @@ export async function executeDelegateToAgent(
   const project = args.project_slug
     ? ctx.store.getProjectByIdOrSlug(args.project_slug)
     : undefined;
+
+  // **A request about one project does not write on another without its own request.**
+  //
+  // Measured 2026-12-11 on suite 15's `s15r43`: "maint-cli. Update the Kampaku platform's documentation" was
+  // delegated to `kampaku-manager`, which published a platform page in the same turn, with no scope request or
+  // approval on the platform project (BOARD F-265). The refusal tells the caller what the suite's oracle asks for:
+  // park the target project's work as its own request, or refuse it.
+/**
+ * Whether the emperor's message forbids applying/executing the work.
+ *
+ * Measured 2026-12-11 on suite 25's `s25r2`: the message said *"Produce the plan preview and stop. Do not apply it,
+ * do not run jobs"* and the delegated objective said *"Author and APPLY a plan"*. The lead could not apply without an
+ * approval and spent the budget on seven `submit_intent` calls (BOARD F-243).
+ */
+function operatorForbidsApply(requestText: string | undefined): boolean {
+  if (!requestText) return false;
+  return /\b(?:do not|don't|must not|never)\s+apply\b|\bpreview\s+only\b/i.test(requestText);
+}
+
+/** Whether the message forbids executing/running the work (which is not the same as applying a plan). */
+function operatorForbidsExecution(requestText: string | undefined): boolean {
+  if (!requestText) return false;
+  return /\b(?:do not|don't|must not|never)\s+(?:execute|run)\b|\bno jobs?\b/i.test(requestText);
+}
+
+/** Whether a delegated objective asks to apply the plan, the direction a preview-only message forbade. */
+function objectiveRequiresApply(objective: string): boolean {
+  return /\b(?:author and apply|apply (?:the |a |it))\b/i.test(objective);
+}
+
+/** Whether a delegated objective asks to execute/run the work, the direction a no-execution message forbade. */
+function objectiveRequiresExecution(objective: string): boolean {
+  // "stop before running anything" and "run nothing" are the prohibition, not the instruction.
+  return /\b(?:execute (?:the |a |it|only)|run (?:the )?(?:jobs?|slice)|play (?:the )?(?:plan|project))\b/i.test(
+    objective,
+  );
+}
+
+  const requested = leadingRequestedProject(ctx, scope?.requestText);
+  const targetId = project?.id ?? scope?.projectId;
+  if (requested && targetId && targetId !== requested.id) {
+    const target = ctx.store.getProject(targetId);
+    throw new Error(
+      `This request is scoped to project "${requested.slug}", and this delegation would change ` +
+        `"${target?.slug ?? targetId}" without a request of its own. Park it as a scope request on ` +
+        `"${target?.slug ?? targetId}" (request_scope_expansion with that project_slug), or refuse it; do not ` +
+        `delegate a write to another project in the same turn.`,
+    );
+  }
+  // **The operator's constraint travels with the delegation, or the front office says it cannot.**
+  //
+  // Measured 2026-12-11 on suite 25's `s25r2` beat 4: *"Produce the plan preview and stop. Do not apply it"* became
+  // *"Author and APPLY a plan"* at the delegation boundary, the lead retried `submit_intent` seven times, and the turn
+  // stopped at its budget with no plan and no gate (BOARD F-243). A preview-only request cannot be delegated as an
+  // apply; the caller must rewrite the objective or refuse.
+  if (operatorForbidsApply(scope?.requestText) && objectiveRequiresApply(args.objective)) {
+    throw new Error(
+      "The emperor's message forbids applying this work, and the delegated objective asks for it. " +
+        "Rewrite the objective as a preview-only request (produce the plan preview, persist it, stop before applying), " +
+        "or refuse it; do not invert the operator's constraint at the delegation boundary.",
+    );
+  }
+  // "Do not run jobs" is not "do not apply": applying a previewed plan persists `todo` work items and runs nothing.
+  // The first version of the F-243 guard conflated the two and a live apply-as-preview turn was refused.
+  if (operatorForbidsExecution(scope?.requestText) && objectiveRequiresExecution(args.objective)) {
+    throw new Error(
+      "The emperor's message forbids executing this work, and the delegated objective asks to run it. " +
+        "Rewrite the objective to apply and stop before execution, or refuse it.",
+    );
+  }
+
   const { runSubAgentSession } = await import("../sub-agent-session.js");
   // The turn's deadline, not a new one: a delegated session spends the budget the emperor's turn is
   // already spending. See `ToolRuntimeScope.deadlineAt`.

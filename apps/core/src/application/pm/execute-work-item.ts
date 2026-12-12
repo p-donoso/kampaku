@@ -1,3 +1,5 @@
+import { existsSync, statSync } from "node:fs";
+import { join } from "node:path";
 import type { AppConfig } from "../../config.js";
 import { createGoalWithPlan } from "../../planner/create-goal.js";
 import { deriveFrozenPaths, extractImpliedFilePaths, freezeCoversPath } from "../../delegator/plan-validation.js";
@@ -23,7 +25,7 @@ import { runPhaseCompletionHooks } from "./phase-completion-hook.js";
 import { ensurePhaseAuditorAfterLeafDone, phaseGateOwesNoFiles } from "./phase-auditor-gate.js";
 import { formatAcceptanceCriteriaForWorker } from "./acceptance-criteria.js";
 import { jobConcluded, shouldBlockDishonestSuccess } from "./done-honesty.js";
-import { resolveNamedSymbolFiles } from "./named-symbol-paths.js";
+import { resolveAbsentTestFiles, resolveNamedSymbolFiles } from "./named-symbol-paths.js";
 import { foreignCheckoutPaths } from "./plan-repositories.js";
 import {
   buildClosureRefusal,
@@ -435,6 +437,21 @@ export async function executeWorkItem(
     declared: workItem.frozenPaths,
   });
 
+  // A retry of a leaf whose first job landed its deliverable finds the file already on disk. Core passes the
+  // declared paths that exist so the worker does not fail the no-op as `WORKER_NO_DELIVERABLES`; the closure
+  // still decides whether the file proves the criteria (F-261).
+  const dispatchCheckoutPath = linkedCheckoutPath(ctx.store, project.id);
+  const existingDeclaredDeliverables = dispatchCheckoutPath
+    ? declaredScopePaths(workItem, dispatchCheckoutPath).filter((path) => {
+        try {
+          const absolute = join(dispatchCheckoutPath, path);
+          return existsSync(absolute) && statSync(absolute).isFile();
+        } catch {
+          return false;
+        }
+      })
+    : [];
+
   /**
    * **The same leaf, the same answer, twice: stop instead of spending a third turn.**
    *
@@ -573,6 +590,7 @@ export async function executeWorkItem(
       repositoryRole: projectContext.repositoryRole,
       acceptanceCriteria: workItem.acceptanceCriteria,
       frozenPaths,
+      declaredDeliverables: existingDeclaredDeliverables,
     },
   });
 
@@ -974,14 +992,19 @@ export function declaredScopePaths(workItem: WorkItemRecord, checkoutPath?: stri
         checkoutPath,
       )
     : [];
+  // A leaf that names a test file the checkout does not have (`OrderBook.test.js`) is resolved to the only
+  // test file in that directory (`orders.test.js`); the job's write is then in the leaf's own scope (F-260).
+  const fromTestFiles = checkoutPath
+    ? resolveAbsentTestFiles([...planned, ...fromCriteria], checkoutPath)
+    : [];
   // A plan that freezes a file its own description orders is contradictory, and the deliverable is the half the
   // leaf measures (BOARD F-192). A frozen path that appears only in a criterion — *"package.json still declares…"* —
   // is a fact about the freeze, not a licence. Measured 2026-12-09 on suite 22's `s22r11`: the plan put
   // `src/report.js` and `test/report.test.js` in frozenPaths while the description asked the leaf to edit exactly
   // those two; the job wrote them and closure refused both as out of scope (F-239).
-  const ordered = new Set([...planned, ...fromSymbols]);
+  const ordered = new Set([...planned, ...fromSymbols, ...fromTestFiles]);
   const frozen = workItem.frozenPaths ?? [];
-  return [...new Set([...planned, ...fromCriteria, ...fromSymbols])].filter(
+  return [...new Set([...planned, ...fromCriteria, ...fromSymbols, ...fromTestFiles])].filter(
     (path) => ordered.has(path) || !frozen.some((entry) => freezeCoversPath(entry, path)),
   );
 }
@@ -1001,6 +1024,13 @@ function decideClosureAgainstJob(
    * stricter reading, which is the safe direction and the one `eval 14/24` states.
    */
   baseline?: BaselineObservation,
+  /**
+   * The store the job lives in, so the closure can read what the checkout held at dispatch.
+   *
+   * F-254: the job input carries `preExistingPaths` taken when it was released; the `git status` scope guard
+   * subtracts them. Absent means the caller cannot read the job and the reading is unchanged.
+   */
+  store?: Store,
 ): { outcome: "closed" } | { outcome: "refused"; block: ClosureBlock } {
   // The checks this leaf must pass, read with the checkout in hand: a leaf whose criteria name a member of the
   // repository's own runner is judged on that member, and the aggregate belongs to the plan's verification leaf
@@ -1019,6 +1049,11 @@ function decideClosureAgainstJob(
   const output = result.output && typeof result.output === "object"
     ? (result.output as Record<string, unknown>)
     : {};
+  // What the checkout already held when this job was released. The dispatch recorded it in the input (F-254).
+  const recordedPreExisting = store?.getJob(result.jobId)?.input?.preExistingPaths;
+  const preExistingPaths = Array.isArray(recordedPreExisting)
+    ? recordedPreExisting.filter((path): path is string => typeof path === "string")
+    : undefined;
   const checkEval = evaluateJobCheckResults(
     requiredChecks,
     output.checkResults as Record<string, unknown> | undefined,
@@ -1049,6 +1084,8 @@ function decideClosureAgainstJob(
     {
       journalStore,
       requiredChecks,
+      // What the checkout already held when this job was released (F-254).
+      ...(preExistingPaths ? { preExistingPaths } : {}),
       // One reading for the exemption, the check requirement and the evidence gate: a leaf that may not write is
       // judged on what it observed.
       // An observation is a leaf that may not write, or one that asks for a check to come out **red** — and the
@@ -1133,6 +1170,7 @@ export function decideWorkItemClosure(
     ctx.completionCtx,
     linkedFileCheckout(ctx.store.getProject(workItem.projectId)?.repositories?.[0]?.url),
     baselineBefore({ store: ctx.store, journalStore: ctx.journalStore }, workItem.projectId, jobId),
+    ctx.store,
   );
 }
 
@@ -1165,6 +1203,7 @@ function attemptWorkItemClosure(
     completionCtx?.store
       ? baselineBefore({ store: completionCtx.store, journalStore }, workItem.projectId, jobId)
       : undefined,
+    completionCtx?.store,
   );
 
   if (decision.outcome === "refused") {

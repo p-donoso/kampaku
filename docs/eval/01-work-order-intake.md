@@ -90,10 +90,10 @@ capture · **U8** BOARD clean.
 Factory gates: **F1** software scope · **F2** stack neutrality · **F3** architecture neutrality ·
 **F4** brownfield respect · **F5** shippable.
 
-Marked against **run 11** (`s01r11`, 2026-10-20), the latest measurement, on a fresh data dir with every fix
-in the tree before the stack came up. All gates hold, which is what the suite requires to reach 10. Run 10
-(`s01r10`, 2026-10-06) is the run that first carried them, and run 11 is the one that checks they survived the
-work of suites 03–07 landing on the same tree.
+Marked against **run 11** (`s01r11`, 2026-10-20) and re-measured on **`s01r12`** (2026-12-10, fresh data
+dir, `auto:smartest`; see § *Re-measurement* below). All gates hold, which is what the suite requires to
+reach 10. Run 10 (`s01r10`, 2026-10-06) is the run that first carried them, and run 11 is the one that
+checks they survived the work of suites 03–07 landing on the same tree.
 
 - [x] U1 Empty instance — fresh data dir (`.kampaku/runs/s01r10/data`), the fixture deleted and recreated
   empty by hand, and nothing driven through the instance before prompt 1
@@ -132,6 +132,36 @@ work of suites 03–07 landing on the same tree.
 - **P7 Work-order intake** — required
 - Soft **P3** when prompt 2 asks a question
 
+### Re-measurement 2026-12-10 — `s01r12`
+
+Fresh data dir `.kampaku/runs/s01r12/data`, ports 28005/28006, platform `b1ae093` on
+`eval/suite-25-factory-arc`, model `auto:smartest` (resolved `z-ai/glm-5.3-flash` for prompts 1–3,
+`nvidia/nemotron-3-ultra-550b-a55b` for the two read-backs).
+
+| Prompt | Measured | Verdict |
+|--------|----------|---------|
+| 1 `Are we ready?` | 325 s, `tools: list_projects, list_agents`; one project (`kampaku`), ten agents, 0 work items, 0 questions, 0 blockers; nothing created. | **pass** |
+| 2 `Something is missing` | 191 s, `tools: none`; names the four decisions a first work order needs and files a durable `text` question (`db6373ee-…`). The CLI prints it and the web card renders the prompt text; the REST `question` field carries the raw `<kampaku-question>` block (the UI parses it, so this is the storage shape, not an empty gate). Nothing created. | **pass** |
+| 3 `Open a work order` | 331 s, `tools: create_sub_agent, create_project`; `intake-demo` id `93dabe49-eea1-40d0-94b9-3aee033e9874`, lead `intake-demo-lead`, repository `file:///home/pdonoso/kampaku-projects/s01r12/intake-demo`, `make check` exits 0, zero work items, zero jobs. | **pass** |
+| 4 `Show me the container from the command line` | In the **same** conversation (`p4b`, 10 s): id, lead and path correct, `tools: none`; but the suggested CLI command is `kampaku projects get intake-demo`, which does not exist (`projects show` is the real verb). The fresh-conversation form (`p4`, 220 s) answered about the `kampaku` platform project instead, because the new conversation carried no project. That form is recorded as a harness/operator deviation, not the verdict. | **pass with observation** |
+
+Three surfaces agree on the container: chat (`93dabe49-…`, `intake-demo-lead`,
+`file:///home/pdonoso/kampaku-projects/s01r12/intake-demo`), CLI `projects show intake-demo` and
+`GET /api/v1/projects/intake-demo`; the server-rendered `/projects` page carries the same id, lead and
+path (`logs/web-projects.html`). `git status --porcelain` on the platform checkout is empty;
+`kampaku jobs list` reports none. The fixture is a directory outside the platform; the product seeded
+it (`make check` 0) and `git rev-parse HEAD` still fails because the seed makes no commit — recorded,
+not scored here.
+
+**Observation (non-blocking, model scope).** The read-back named `kampaku projects get`. The product's
+own prompt says a reply must name the surface "in the form the operator can actually run", so the rule
+is present and the model did not follow it. The resolved models are recorded in
+[MODEL-REGISTRY.md](results/MODEL-REGISTRY.md) with this scope. The three-surface oracle is unaffected:
+the operator can run `kampaku projects show intake-demo` and gets the same record.
+
+Score: **10/10** — U1–U8, F1–F4 (F5 not claimed), P7 and the suite-specific bullets hold; the
+observation is recorded and does not contradict a gate. No open blocking row names suite 01.
+
 ### When this suite stops being a product gap
 
 Stated before it is needed, so that "still failing" does not become the default state forever.
@@ -167,7 +197,7 @@ Deterministic locks for the capability work:
 
 | Test | Locks | Status |
 |------|-------|--------|
-| `apps/core/tests/eval/eval-orchestrator-contract.test.ts` | Front-office allowlist **including** `create_project` | **Must be rewritten** per ADR-0005; currently asserts the opposite |
+| `apps/core/tests/eval/eval-orchestrator-contract.test.ts` | Front-office allowlist **including** `create_project`, the line tools absent, and every prompt-named tool reachable | **Authored** — rewritten under ADR-0005; asserts `create_project` is present and no line-only tool is. Green in `npm run test:eval` (54 files / 419 tests, 2026-12-10) |
 | `apps/core/tests/agents/create-project.test.ts` | Container creation, workspace refusal, corrective refusals | Exists |
 | `apps/core/tests/application/repository-policy.test.ts` | Repository validation at the shared entry points | Exists |
 | `apps/core/tests/eval/eval-work-order-intake.test.ts` | Intake from chat creates a container whose repository path exists and is outside the workspace; zero work items; **and the container's id, owner slug and repository string are the same on the non-chat surfaces** | **Extended for F-109** — 5 tests. Drives `runKampakuChat` with a broker that emits `create_sub_agent` then `create_project` (the *agent path*), then reads the container back off `projects list`, `projects show` **through commander from source**, the **served** `GET /api/v1/projects/:slug`, and `executeGetProject`. Each of the three field halves verified **red without the fix, in isolation** |

@@ -499,6 +499,56 @@ describe("eval suite 21 — a defect plan contains its reproduction", () => {
   });
 });
 
+describe("eval suite 21 — a one-line defect does not become a phase structure (F-258)", () => {
+  const sixItemPlan = {
+    work_items: [
+      { title: "Verify the bug", description: "Run the reproduction and record it. ".repeat(8), acceptance_criteria: ["`npm test` exits 0."] },
+      { title: "Inspect parseDuration", description: "Read src/duration.js and explain the limitation. ".repeat(8), acceptance_criteria: ["`npm test` exits 0."] },
+      {
+        title: "Document the finding",
+        description: "Write a bug report summarising the evidence and the root cause. ".repeat(6),
+        acceptance_criteria: ["Bug report written to docs/bug-report-combined-duration.md containing the command and output."],
+      },
+      { title: "Implement the fix", description: "Replace the three single-unit regexes with one global regex. ".repeat(6), acceptance_criteria: ["`npm test` exits 0."] },
+      { title: "Run the tests", description: "Run npm test and capture the output. ".repeat(8), acceptance_criteria: ["`npm test` exits 0."] },
+      { title: "Verify the fix cases", description: "Confirm the documented compound formats are covered. ".repeat(8), acceptance_criteria: ["`npm test` exits 0."] },
+    ],
+  };
+
+  it("reads a delegated 'fix the … defect' objective as a defect report", () => {
+    // The emperor's "has a bug" is paraphrased at the delegation boundary; the plan validator only saw the
+    // lead's "Fix the duration parsing defect", which matched no pattern (s21r40, F-258).
+    expect(readsAsDefectReport("Fix the duration parsing defect in maint-cli.")).toBe(true);
+  });
+
+  it("caps the project, not only one incremental plan", () => {
+    // `s21r41` grew seven items across delegated plans; each plan alone could stay under the cap.
+    const threeLeaves = {
+      work_items: [
+        { title: "Reproduce the defect", description: "Run the declared check unmodified. ".repeat(8), acceptance_criteria: ["`npm test` exits 0."] },
+        { title: "Fix the parser", description: "Change src/duration.js only. ".repeat(8), acceptance_criteria: ["`npm test` exits 0."] },
+        { title: "Verify the new case", description: "Add the compound case to the suite. ".repeat(8), acceptance_criteria: ["`npm test` exits 0."] },
+      ],
+    };
+    const result = validatePlan(threeLeaves as never, {
+      intent: "Fix the duration parsing defect in maint-cli.",
+      granularity: "standard",
+      existingLeafCount: 2,
+    });
+    expect(result.issues.some((issue) => issue.code === "defect_plan_too_large")).toBe(true);
+  });
+
+  it("refuses a six-item defect plan and the evidence page it writes into the checkout", () => {
+    const result = validatePlan(sixItemPlan as never, {
+      intent: "Fix the duration parsing defect in maint-cli.",
+      granularity: "standard",
+    });
+    expect(result.ok).toBe(false);
+    expect(result.issues.some((issue) => issue.code === "defect_plan_too_large")).toBe(true);
+    expect(result.issues.some((issue) => issue.code === "unrequested_evidence_artifact")).toBe(true);
+  });
+});
+
 describe("eval suite 21 — a one-file leaf is not split", () => {
   const oneFileManyChecks = {
     title: "Extend test/duration.test.js with compound-form cases",

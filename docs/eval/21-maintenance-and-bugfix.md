@@ -814,3 +814,41 @@ assertion, and it fails at that commit.
 No [BOARD F-001](results/BOARD.md) blocker remains (resolved 2026-09-23). If the workflow cannot
 express "fix this bug" without a
 greenfield ceremony, that is a roadmap-blocking finding for the brownfield-first phase.
+
+## Re-assessment 2026-12-11 — `s21r40`, beat 1
+
+Fresh data dir `.kampaku/runs/s21r40/data`, platform `1573ea3`, fixture `maint-cli` at the broken
+baseline (`node src/cli.js 1h30m` throws; `npm test` green).
+
+| Attempt | Measured | Verdict |
+|---------|----------|---------|
+| `b1-defect` (nemotron) | Provider **429** — *"3 keys are paused by provider free limits"*; the turn failed before planning. | capacity, not product |
+| `b1b-defect` (poolside) | Read the code, named the single-unit regex, then emitted a malformed `<question …>` (no durable gate) and did not reproduce or plan. | model failure |
+| `b1c-defect` (nemotron, narrow prompt) | Applied a **six-item plan**: `wi-verify-bug`, `wi-inspect-parse-duration`, **`wi-document-finding` → `docs/bug-report-combined-duration.md`**, `wi-implement-fix`, `wi-run-tests`, `wi-verify-fix-cases`, all `todo`. | **fail** — [F-258](results/BOARD.md), [#220](https://github.com/p-donoso/kampaku/issues/220) |
+
+Binary: **fail** on *"smallest fix"* / *"one small work item"* before execution. Score **9** at most;
+U8 fails with F-258 open. Beats 2–5 were not driven: the plan shape is the measured failure, and the
+execution would spend the day on a two-line fix. The 429 and the poolside malformed question are model
+records, not product rows. The prior green `s21r18` (2026-12-09) remains its own run.
+
+### F-258 — the defect-plan rules now fire on the delegated objective (live re-run stalled)
+
+`3ddb5be`. Three readings, all locked:
+
+- **The delegated objective is a defect too.** The plan validator only saw the lead's *"Fix the duration parsing
+  defect"*, which matched no pattern — the emperor's *"has a bug"* was paraphrased away at the delegation boundary.
+  It is now read as a defect, so the small-plan budget and the evidence rule apply.
+- **A defect plan is at most four leaves, across the project.** `s21r41` grew seven items across delegated plans;
+  the cap now counts the project's existing non-container items plus the plan, so an incremental plan cannot slip
+  under it.
+- **No evidence page in the checkout.** The `docs/bug-report-…` leaf is refused by the existing
+  `unrequested_evidence_artifact` rule, which now fires because the intent is recognized.
+
+Locks: `apps/core/tests/eval/eval-maintenance-scale.test.ts` was red before on the pattern (2 failed) and on the
+cap (1 failed), and is 30/30 after.
+
+Live re-run: `s21r41` (built before the project cap) applied 7 items including two phase containers and a
+`docs/bug-report` leaf; `s21r42` (with the cap) spent its 60-minute budget inside the planning delegate
+(23 model calls) and produced one cancelled triage item — **no plan**, so the cap was not exercised against a
+live plan. The row stays `in_progress` until a planning turn finishes; the validator locks are the evidence that
+the six-item shape is now refused.

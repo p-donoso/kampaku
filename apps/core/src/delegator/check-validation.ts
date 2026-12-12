@@ -226,6 +226,29 @@ export function sameDeclaredCommand(declared: string, quoted: string): boolean {
  * Returns the evidence sentence when traceable, `undefined` when it is not — so the caller reports what it read
  * rather than only that it failed.
  */
+/** Command invocations a criterion can name without backticks, mapped to the runner they ask for. */
+const COMMAND_MENTIONS: RegExp[] = [
+  /\bpytest\s+[-\w./]+/i,
+  /\bpython3?\s+-m\s+pytest\b[^\n`]*/i,
+  /\bpython3?\s+-m\s+unittest\b[^\n`]*/i,
+  /\bnpm\s+(?:run\s+)?test\b/i,
+  /\bcargo\s+test\b/i,
+  /\bgo\s+test\b/i,
+  /\bmix\s+test\b/i,
+  /\bmake\s+(?:test|check)\b/i,
+  /\bjust\s+(?:test|check)\b/i,
+  /(?:^|[\s`"'(])(?:\.\/)?[\w./-]*(?:run[-_]?tests?|checks?|verify)\.(?:sh|bash)\b/i,
+];
+
+function commandMentions(criterion: string): string[] {
+  const found: string[] = [];
+  for (const pattern of COMMAND_MENTIONS) {
+    const match = criterion.match(pattern);
+    if (match?.[0]) found.push(match[0].trim().replace(/^[`"'(\s]+/, ""));
+  }
+  return found;
+}
+
 export function traceabilityOf(
   criterion: string,
   check: string,
@@ -266,6 +289,30 @@ export function traceabilityOf(
       (command) => criterion.includes(command) && documentedCommandCheckName(command, root) === check,
     );
     if (documentedPrefix) return { evidence: `documented command \`${documentedPrefix}\`` };
+    return undefined;
+  }
+
+  // **A runner named without backticks is still a claim about the command.** Measured 2026-12-11 on suite 18's
+  // `s18r20`: the plan's acceptance criterion named `pytest tests/...` on a unittest checkout. The quoted span was
+  // caught, but the same sentence without backticks fell through to the root declaration (`make check`, also the
+  // `test` check) and was accepted — an ecosystem default the repository does not have (BOARD F-253).
+  const unquotedMentions = commandMentions(criterion).filter(
+    (mention) => !/(?:not|never|without|no)\s+(?:\w+\s+){0,2}$/i.test(criterion.slice(0, criterion.indexOf(mention))),
+  );
+  if (unquotedMentions.length > 0) {
+    const matchesDeclared = declared.some(
+      (declaration) =>
+        declaration.name === check &&
+        unquotedMentions.some((mention) => sameDeclaredCommand(declaration.command, mention)),
+    );
+    if (matchesDeclared) {
+      const match = declared.find((declaration) => declaration.name === check)!;
+      return { evidence: `${match.command} (from ${match.evidence})` };
+    }
+    const documentedHere = documentedCommands(root).find((command) =>
+      unquotedMentions.some((mention) => sameDeclaredCommand(command, mention)),
+    );
+    if (documentedHere) return { evidence: `documented command \`${documentedHere}\`` };
     return undefined;
   }
 

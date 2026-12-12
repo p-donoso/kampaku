@@ -8,6 +8,7 @@ execution log.
 | [`BOARD.md`](BOARD.md) | Open product gaps found while running suites or probes — one-line rows, detail in the row's issue |
 | [`LEARNINGS.md`](LEARNINGS.md) | Current evaluation learnings and dispositions |
 | [`HANDOVER.md`](HANDOVER.md) | Where the lab stands right now — open rows, the plan, and the commands to resume in a clean session |
+| [`MODEL-REGISTRY.md`](MODEL-REGISTRY.md) | Which resolved model served which beat: whitelist, blacklist, and untested catalog entries |
 
 ## Where execution evidence lives
 

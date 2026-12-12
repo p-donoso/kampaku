@@ -14,6 +14,9 @@ import {
   InitialResponseTimeoutError,
   isTimeoutLikeError,
 } from "./openai-compatible-chat.js";
+/** The provider itself is unavailable (429/5xx), not a defect in the checkout or the plan. */
+export const MODEL_PROVIDER_UNAVAILABLE_CODE = "MODEL_PROVIDER_UNAVAILABLE";
+
 import type { JobControl } from "../job-runner/control.js";
 import { assertJobContinuing, JobCancelledError, JobPausedError } from "../job-runner/control.js";
 import {
@@ -414,6 +417,7 @@ export async function runModelAgent(
       failedMutations,
       successfulMutations,
       policyRefusals: policyRefusalMessages,
+      declaredDeliverables: input.declaredDeliverables,
     });
     if (completionFailure) {
       log(`Job failed: ${completionFailure.message}`);
@@ -740,10 +744,20 @@ export async function runModelAgent(
 
     const message = error instanceof Error ? error.message : "Unknown executor error";
     log(`Job failed: ${message}`);
+    // **A provider outage is a named, transient failure.** Measured 2026-12-11 on suite 15's `s15r40`: the job
+    // carried `{"message":"429 3 keys are paused by provider free limits..."}` with no code, so the closure had
+    // nothing to explain the block and the leaf and its container held each other blocked with no rule (F-262).
+    const unavailable =
+      /\b429\b|keys are paused by provider|rate limit|failed to contact the ai provider|\b(502|503)\b|service unavailable|connection error|econnrefused|econnreset|enotfound|fetch failed|socket hang up/i.test(
+        message,
+      );
     return {
       status: "failed",
       output: { executor: "model" },
-      error: { message },
+      error: {
+        ...(unavailable ? { code: MODEL_PROVIDER_UNAVAILABLE_CODE, retryable: true } : {}),
+        message,
+      },
     };
   }
 }

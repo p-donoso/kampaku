@@ -297,6 +297,15 @@ export async function planAndDelegate(
   const openWorkItems = existingProject
     ? listOpenWorkItems(ctx.pmStore.listWorkItemsByProject(existingProject.id), ctx.agentStore)
     : [];
+  // Every non-container item the project already holds, so an incremental defect plan is capped on the **project**,
+  // not only on the plan in front of this call (F-258: the six-item plan grew across delegations).
+  const existingLeafCount = existingProject
+    ? (() => {
+        const items = ctx.pmStore.listWorkItemsByProject(existingProject.id);
+        const parentIds = new Set(items.map((item) => item.parentId).filter(Boolean));
+        return items.filter((item) => !parentIds.has(item.id)).length;
+      })()
+    : 0;
 
   const granularity = resolvePlanGranularity({
     granularity: input.granularity,
@@ -374,7 +383,12 @@ export async function planAndDelegate(
   });
   const retainedPlan = plannerUsed === "llm" ? preparedPlan : dropInvalidLeaves(preparedPlan);
   preparedPlan = { ...retainedPlan, work_items: assignFormalPhaseKeys(retainedPlan.work_items) };
-  let validation = validatePlan(preparedPlan, { intent: input.intent, granularity, mode });
+  let validation = validatePlan(preparedPlan, {
+    intent: input.intent,
+    granularity,
+    mode,
+    existingLeafCount,
+  });
   if (plannerUsed === "llm" && !validation.ok && !approvedPreview) {
     assertTurnBudget(input.turn, "Plan repair");
     const repair = await broker().chat([
@@ -394,7 +408,12 @@ export async function planAndDelegate(
     const repaired = parsePlannedProject(JSON.parse(repair.content));
     if (input.projectSlug && repaired.project) repaired.project.slug = input.projectSlug;
     preparedPlan = { ...repaired, work_items: assignFormalPhaseKeys(repaired.work_items) };
-    validation = validatePlan(preparedPlan, { intent: input.intent, granularity, mode });
+    validation = validatePlan(preparedPlan, {
+    intent: input.intent,
+    granularity,
+    mode,
+    existingLeafCount,
+  });
   }
   if (plannerUsed === "llm" && !validation.ok) {
     throw new Error(`LLM plan failed validation after repair:\n${formatPlanValidationIssues(validation.issues)}`);
@@ -554,6 +573,18 @@ export async function planAndDelegate(
     // asks for evidence the repository cannot produce, and applying it would persist a promise nobody can keep.
     for (const finding of checks.findings) {
       problems.push(finding.detail);
+    }
+    // **A checkout with no check cannot be the source of the check its plan is judged by.** Measured 2026-12-11 on
+    // suite 18's `s18r20` scenario B: a README-only checkout produced a plan that established `npm test` in the
+    // manifest the plan itself created — the check came from the plan, not from the repository. The factory must
+    // ask which command proves the change first (BOARD F-255). An apply on such a checkout refuses; the question
+    // stays the operator's to answer.
+    if (checks.declaresNothing) {
+      problems.push(
+        `This checkout declares no check at all: nothing in ${linkedRepositoryUrl ?? linkedCheckout ?? "the repository"} ` +
+          `declares one, and a plan cannot establish the check it is then judged by. Ask the emperor which command ` +
+          `proves this change, record the answer, and apply again. Nothing was persisted.`,
+      );
     }
     if (
       problems.length === 0 &&

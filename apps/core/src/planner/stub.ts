@@ -16,6 +16,8 @@ export const plannedTaskSchema = z.object({
   acceptanceCriteria: z.array(z.string()).default([]),
   /** Paths this job must not write; the plan's freeze, already derived where it could be. */
   frozenPaths: z.array(z.string()).default([]),
+  /** Declared deliverable paths that already exist at dispatch (a retry of landed work, F-261). */
+  declaredDeliverables: z.array(z.string()).optional(),
 });
 
 export const plannerOutputSchema = z.object({

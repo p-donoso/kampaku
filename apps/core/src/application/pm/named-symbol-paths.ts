@@ -1,5 +1,5 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { basename, dirname, join, relative } from "node:path";
 
 /**
  * Files a plan orders by naming a symbol rather than a path.
@@ -92,4 +92,47 @@ export function resolveNamedSymbolFiles(text: string, checkoutPath: string): str
 
   walk(checkoutPath);
   return [...new Set(matches)].sort();
+}
+
+/**
+ * An absent test file a leaf names, resolved to the test file the checkout actually has.
+ *
+ * Measured 2026-12-11 on suite 19's `s19m40` (scenario M): the leaf said *"In the OrderBook test file
+ * (`packages/orders/test/OrderBook.test.js` or create if missing) …"*, the checkout's test file is
+ * `packages/orders/test/orders.test.js`, the job wrote the real file, and the closure refused it
+ * `files_changed_out_of_scope` because the allowed set held only the invented path (BOARD F-260).
+ *
+ * Narrow on purpose: only a test-shaped path that does **not** exist is considered, and it resolves only
+ * when its directory holds exactly one test file. A directory with two test files is an ambiguity the plan
+ * has to state; the scope is never widened by a guess.
+ */
+function isTestFileName(name: string): boolean {
+  return /\.(?:test|spec)\.[a-z0-9]+$/i.test(name) || /^(?:test_.*|.*_test)\.[a-z0-9]+$/i.test(name);
+}
+
+export function resolveAbsentTestFiles(paths: string[], checkoutPath: string): string[] {
+  const found = new Set<string>();
+  for (const raw of paths) {
+    const path = raw.replace(/^\.\//, "");
+    if (!isTestFileName(basename(path))) continue;
+    if (existsSync(join(checkoutPath, path))) continue;
+    const directory = dirname(path);
+    if (directory === ".") continue;
+    let entries: string[];
+    try {
+      entries = readdirSync(join(checkoutPath, directory));
+    } catch {
+      continue;
+    }
+    const tests = entries.filter((entry) => {
+      if (!isTestFileName(entry)) return false;
+      try {
+        return statSync(join(checkoutPath, directory, entry)).isFile();
+      } catch {
+        return false;
+      }
+    });
+    if (tests.length === 1) found.add(join(directory, tests[0]!).split("\\").join("/"));
+  }
+  return [...found];
 }
