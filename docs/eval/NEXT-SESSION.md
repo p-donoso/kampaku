@@ -26,7 +26,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 18 | **10/10 re-assessment** — A `s18r41`, B `s18r43` asks, C `s18r20` | F-253/#214, F-255/#217 resolved |
 | 19 | **10/10 re-assessment** — L `s19l42`, M `s19m42` | F-256/#218, F-260/#222, F-261/#223 all resolved |
 | 20 | approval scope green (`s20r41` both roles); execution beat not re-driven | F-257/#219 resolved; F-256 fixed |
-| 21 | fail beat 1, six-item plan | F-258 / #220 |
+| 21 | fix+lock landed; live re-run stalled in the planning delegate | F-258 / #220 in_progress |
 | 22 | fail beat 3, invented registry versions | F-259 / #221 |
 | 23 | **10/10** | tag `2eca05a`, clean-clone reproduction, sabotage |
 | 24 | **10/10** | cuts 1–6 re-driven; 7–8 unchanged code, `s24r5` |
@@ -36,7 +36,7 @@ No suite is unmeasured. `s08r41` is the fresh execution: the plan was operator-a
 
 ## Next, in order
 
-1. F-257 is resolved (`s20r41` names both roles); F-243–F-247, F-250, F-251, F-253–F-257 are resolved. Continue with F-258 (suite 21: a one-line fix gets a six-item plan), then F-259 and the suites 05, 06, 11, 17, 20 (execution beat), 21, 22, and suite 25 beats 5–14.
+1. F-257 is resolved; F-258 has fix+locks (`3ddb5be`) but its live suite 21 plan is still blocked by delegate latency. Continue with F-259, then re-drive suite 21 beat 1 when a planning turn completes, and the remaining suites 05, 06, 11, 17, 20 (execution beat), 22, and suite 25 beats 5–14.
 2. Keep the open execution findings in view:
    - **F-250 / #211** — fixed in `f697bbc` (the verifiable-criterion gate accepts the runner vocabulary;
      lock red→15/15). The fresh `s10r21` run reached the parked question and then hit provider 429 on the
