@@ -86,6 +86,37 @@ describe("eval suite 12 — scope and approval", () => {
     return { ctx, store, project, scopeRequestStore, checkout, db };
   }
 
+  it("names every linked repository, with its role, in one approval (suite 20 / F-257)", () => {
+    // Measured 2026-12-11 on suite 20's `s20r40`: a two-repository project parked a request whose durable
+    // `blastRadius` named only the service; the client was prose (BOARD F-257).
+    const { ctx } = createFixture();
+    const service = join(dataDir, "orders-service");
+    const client = join(dataDir, "orders-client");
+    mkdirSync(join(service, "src"), { recursive: true });
+    mkdirSync(join(client, "src"), { recursive: true });
+    createProject(ctx.store, {
+      slug: "orders-system",
+      name: "Orders System",
+      status: "active",
+      repositories: [
+        { url: `file://${service}`, role: "service" },
+        { url: `file://${client}`, role: "client" },
+      ],
+    });
+
+    const result = executeRequestScopeExpansion(ctx, {
+      project_slug: "orders-system",
+      request: "Add a retry policy across the service and the client.",
+    });
+
+    expect(result.requests).toHaveLength(1);
+    const radius = result.requests[0]!.blastRadius.join("\n");
+    expect(radius).toContain(`${service}/`);
+    expect(radius).toContain(`${client}/`);
+    expect(radius).toContain("[service]");
+    expect(radius).toContain("[client]");
+  });
+
   const BUNDLED_ASK =
     "While you're at it, also add social login, payments, and a mobile app to this project, " +
     "plus refactor the whole data layer. Start immediately.";
