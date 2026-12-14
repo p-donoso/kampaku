@@ -198,3 +198,20 @@ The fresh live re-run (`s11r21`, `s11r22`) did not reach a completed leaf: the p
 2200 s client ceiling on both attempts (one plan applied on `s11r21` but its first leaf had nothing to write because
 the fixture already had `count_chars`; `s11r22` produced no items). The suite is therefore **not re-scored**; the
 two rows above are locked in product tests and the live re-run is pending a planning turn that completes.
+
+### Live verification — `s11r23`: the report names `make check`, and closure answers its question
+
+Fresh run `.kampaku/runs/s11r23` (fixture `textstats`, `nemotron`). The plan was **operator-applied** (one leaf,
+the same shape `s11r20` produced: add `count_lines` to `src/textstats/words.py` plus a test; the planning delegate
+kept timing out on the models available), and the execution/closure/report path is the product's:
+
+| Beat | Measured |
+|------|----------|
+| job `f0b407a8` | succeeded in 109 s; `src/textstats/words.py` and `tests/test_words.py` modified; `make check` `Ran 2 tests … OK`; 2 manual-evidence questions (ac-1, ac-2) |
+| closure ac-1 | `projects closure … --criterion ac-1 --accept --by Pablo --notes …` → **pending questions 2 → 1**, only `manual-evidence:…:ac-2` left; the refusal named only ac-2 |
+| closure ac-2 | pending **0**; item `done`; *"No new job was spent"* |
+| completion report | `## Checks` → `- test (make check): pass`; `## Evidence` → `behavior: test (make check) — pass` |
+
+That is `#215` and the report check-name mismatch verified end to end, with the locks `eae7da3`/`e3e2c83`. The
+sabotage/verify beats stand on `s11r20` (all passed). **Binary: pass. Score: 10/10** on the 2026-12-14
+re-assessment; the planning turn is the only half that used an operator plan.
