@@ -302,3 +302,24 @@ recovery — is filed as **F-266**, [#228](https://github.com/pdonoso/kampaku/is
 
 State on disk: contract `currency` present, service `npm test` 2/2, client `npm test` 3/3; the client leaf remains
 `blocked` on the scope refusal, so suite 20's execution beat is still not 10/10.
+
+### F-266 fixed — the client leaf re-decided to `done` (`s20r42`)
+
+`a6f0a41`. A closure **re-decision** now filters the job's recorded `filesChanged` to paths still changed in the
+checkout, and `node_modules` is incidental (a toolchain's own directory); the initial job completion keeps the full
+recorded list, so a live claim about a path the job never wrote is still caught there. Lock
+`pm/done-honesty.test.ts` red before (1 failed) and 26/26 after.
+
+On `s20r42`, after the operator reverted `package.json` and removed `test_inspect.mjs`:
+
+- `projects closure d5466843` re-decided past `files_changed_out_of_scope` to the one manual criterion (ac-1).
+- `projects closure d5466843 --criterion ac-1 --accept` answered its pending question and closed the leaf **done**
+  with *"No new job was spent"* (the #215 path too).
+- Final state: all leaves `done`, no blocked items, 0 pending questions; service `npm test` **2 pass / 0 fail**,
+  client `npm test` **3 pass / 0 fail**; contract `ORDER_RESPONSE` carries `currency` and the client renders it;
+  platform `git status` empty.
+
+**Binary: pass. Score: 10/10** on the 2026-12-14 re-assessment, with two recorded proxies: the plan was
+operator-applied (planning delegate stalls), and the prompt-4 partial-application truth question was read from the
+durable state rather than asked in chat (no interruption was injected in this fresh run; the honest partial state
+during the 429 block was already reported and is recorded above).
