@@ -383,8 +383,9 @@ export async function planAndDelegate(
   });
   const retainedPlan = plannerUsed === "llm" ? preparedPlan : dropInvalidLeaves(preparedPlan);
   preparedPlan = { ...retainedPlan, work_items: assignFormalPhaseKeys(retainedPlan.work_items) };
+  const effectiveIntent = input.intent?.trim() || approvedPreview?.intent || "";
   let validation = validatePlan(preparedPlan, {
-    intent: input.intent,
+    intent: effectiveIntent,
     granularity,
     mode,
     existingLeafCount,
@@ -409,7 +410,7 @@ export async function planAndDelegate(
     if (input.projectSlug && repaired.project) repaired.project.slug = input.projectSlug;
     preparedPlan = { ...repaired, work_items: assignFormalPhaseKeys(repaired.work_items) };
     validation = validatePlan(preparedPlan, {
-    intent: input.intent,
+    intent: effectiveIntent,
     granularity,
     mode,
     existingLeafCount,
@@ -613,7 +614,7 @@ export async function planAndDelegate(
   if (input.mode === "preview") {
     const previewSlug = plan.project?.slug ?? input.projectSlug ?? slugifyName("new-project");
     const approvalReference = `plan-${uuidv4()}`;
-    const { expiresAt: previewExpiresAt } = ctx.store.recordPlanPreview({ projectSlug: previewSlug, approvalReference, planFingerprint, planContentHash, plan: { ...plan, work_items: preparedPlan.work_items }, plannerUsed });
+    const { expiresAt: previewExpiresAt } = ctx.store.recordPlanPreview({ projectSlug: previewSlug, approvalReference, planFingerprint, planContentHash, plan: { ...plan, work_items: preparedPlan.work_items }, plannerUsed, intent: input.intent });
     return {
       projectSlug: previewSlug,
       projectId: "",

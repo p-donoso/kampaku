@@ -270,6 +270,34 @@ describe("eval 07 — a lead applies the plan it previewed and approved", () => 
     }
   });
 
+  it("applies an approved preview when the apply call carries no intent (F-258 live)", async () => {
+    // `s21r43`: the lead called the apply with the approved reference and no `intent`; `countIntentFeatures`
+    // called `undefined.split` and the apply crashed ("Cannot read properties of undefined (reading 'split')").
+    const { ctx, pmStore } = setup();
+    const { lead, project } = projectWithLead(ctx, "no-intent-apply");
+    const { approvalReference, planFingerprint, planContentHash } = await previewAndApprove(
+      ctx,
+      project,
+      lead.id,
+    );
+
+    const applied = await call(
+      ctx,
+      "submit_intent",
+      {
+        project_slug: project.slug,
+        mode: "apply",
+        approval_reference: approvalReference,
+        approval_fingerprint: planFingerprint,
+        approval_content_hash: planContentHash,
+      },
+      { agentId: lead.id, projectId: project.id },
+    );
+
+    expect(applied.ok, `applies without repeating the intent: ${applied.ok ? "" : applied.message}`).toBe(true);
+    expect(pmStore.listWorkItemsByProject(project.id).length).toBeGreaterThan(0);
+  });
+
   it("refuses an apply whose reference resolves to no preview, without spending a model call", async () => {
     // A refusal must cost nothing, because a refused apply that re-plans is as expensive as a preview and can
     // be killed by anything planning can raise. Measured in run 16: four applies re-planned, and one of them
