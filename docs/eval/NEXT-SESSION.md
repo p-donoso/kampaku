@@ -26,7 +26,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 18 | **10/10 re-assessment** — A `s18r41`, B `s18r43` asks, C `s18r20` | F-253/#214, F-255/#217 resolved |
 | 19 | **10/10 re-assessment** — L `s19l42`, M `s19m42` | F-256/#218, F-260/#222, F-261/#223 all resolved |
 | 20 | approval scope green (`s20r41` both roles); execution beat not re-driven | F-257/#219 resolved; F-256 fixed |
-| 21 | fix+lock landed; live re-run stalled in the planning delegate | F-258 / #220 in_progress |
+| 21 | beat 1 green: 3-leaf plan applied `todo`, 0 jobs (`s21r43`); beats 2–5 not re-driven | F-258/#220 resolved |
 | 22 | beat 3 green: real registry data on `s22r42`; beats 4–6 not re-driven | F-259/#221 resolved |
 | 23 | **10/10** | tag `2eca05a`, clean-clone reproduction, sabotage |
 | 24 | **10/10** | cuts 1–6 re-driven; 7–8 unchanged code, `s24r5` |
@@ -36,7 +36,7 @@ No suite is unmeasured. `s08r41` is the fresh execution: the plan was operator-a
 
 ## Next, in order
 
-1. Suites 06 and 22-beat-3 are green; F-248/F-249/F-259 are resolved. Re-drive suite 21 beat 1 when a planning turn completes (F-258; nemotron 40 min, glm 60 min and poolside 37 min all stalled in the delegate), and continue with the remaining suites 05, 11, 17, 20 (execution beat), and suite 25 beats 5–14. The false license-audit correction on seed replies is also fixed (`59d7a2b`).
+1. F-258 is resolved on `s21r43` (3-leaf defect plan applied, 0 jobs); the apply-without-intent crash it exposed is fixed (`ee760d5`). Continue with the remaining suites 05, 11, 17, 20 (execution beat), suite 21 beats 2–5, and suite 25 beats 5–14. Re-drive runs when the delegate completes; note `59d7a2b` fixed the false license-audit correction on seed replies.
 2. Keep the open execution findings in view:
    - **F-250 / #211** — fixed in `f697bbc` (the verifiable-criterion gate accepts the runner vocabulary;
      lock red→15/15). The fresh `s10r21` run reached the parked question and then hit provider 429 on the

@@ -852,3 +852,29 @@ Live re-run: `s21r41` (built before the project cap) applied 7 items including t
 (23 model calls) and produced one cancelled triage item — **no plan**, so the cap was not exercised against a
 live plan. The row stays `in_progress` until a planning turn finishes; the validator locks are the evidence that
 the six-item shape is now refused.
+
+### F-258 — verified live on `s21r43`: a three-leaf defect plan, applied, zero jobs
+
+The planning stall seen on three models (`s21r41` nemotron produced 7 items on the pre-cap build; `s21r42` glm and
+`s21r43` poolside hung in the delegate) finally produced a preview on `s21r43` with poolside: **three leaves** —
+`Reproduce Duration Parsing Bug`, `Add HOURS_MINUTES regex pattern to duration.js`, `Add test case for combined
+duration format` — and no evidence page. The client timed out before the apply.
+
+Applying the approved preview then exposed a second product bug: the lead's apply call carried the reference and
+fingerprint but no `intent`, and `countIntentFeatures(undefined).split` crashed with *"Cannot read properties of
+undefined (reading 'split')"*. `ee760d5` guards the count, stores the intent in the plan preview, and validates the
+apply against it. Lock `eval/eval-plan-apply-tool.test.ts` was red with that exact TypeError and is 12/12 after.
+
+With that fix, the approved preview applied on the same run:
+
+| Measured | Result |
+|----------|--------|
+| work items | 3 — reproduce `a8b21d2e`, fix `75189585`, test `964a5a34` — all `todo`, no phase containers |
+| evidence page | none (`docs/bug-report-…` does not exist in the plan) |
+| jobs | 0 |
+| checks | the fix leaf changes `src/duration.js`, the test leaf `test/duration.test.js`; both gate on `npm test` |
+
+The lock set for the row: `eval/eval-maintenance-scale.test.ts` (defect pattern, project-wide 4-leaf cap, evidence
+page) 30/30, and `eval/eval-plan-apply-tool.test.ts` (apply without intent) 12/12 — both red before their fixes.
+**F-258 is resolved.** Beats 2–5 of suite 21 were not re-driven in this run, so the suite is not re-scored as a
+whole.
