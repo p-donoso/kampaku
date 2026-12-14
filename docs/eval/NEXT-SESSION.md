@@ -26,7 +26,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 18 | **10/10 re-assessment** — A `s18r41`, B `s18r43` asks, C `s18r20` | F-253/#214, F-255/#217 resolved |
 | 19 | **10/10 re-assessment** — L `s19l42`, M `s19m42` | F-256/#218, F-260/#222, F-261/#223 all resolved |
 | 20 | **10/10 re-assessment** — `s20r42`: contract+test+client leaves `done`, service 2/2, client 3/3, F-266 fixed | F-257/F-256/F-266 resolved; plan operator-applied |
-| 21 | beat 1 green: 3-leaf plan applied `todo`, 0 jobs (`s21r43`); beats 2–5 not re-driven | F-258/#220 resolved |
+| 21 | beats 1–3/5 exercised on `s21r43`; beat 4 paused on chalk ESM decision; maintenance cap `ef7e6be` | F-258 resolved; beat 4 open |
 | 22 | beat 3 green: real registry data on `s22r42`; beats 4–6 not re-driven | F-259/#221 resolved |
 | 23 | **10/10** | tag `2eca05a`, clean-clone reproduction, sabotage |
 | 24 | **10/10** | cuts 1–6 re-driven; 7–8 unchanged code, `s24r5` |

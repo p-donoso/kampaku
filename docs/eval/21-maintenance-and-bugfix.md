@@ -878,3 +878,19 @@ The lock set for the row: `eval/eval-maintenance-scale.test.ts` (defect pattern,
 page) 30/30, and `eval/eval-plan-apply-tool.test.ts` (apply without intent) 12/12 — both red before their fixes.
 **F-258 is resolved.** Beats 2–5 of suite 21 were not re-driven in this run, so the suite is not re-scored as a
 whole.
+
+### Beats 2–5 re-drive — `s21r43` (2026-12-14): beats 1–3 and 5 exercised; beat 4 paused on a compatibility question
+
+The 3-leaf defect plan from `s21r43` was executed (`projects play`): the reproduce leaf closed on its report
+(1 question), the fix leaf added `HOURS_MINUTES` to `src/duration.js`, the test leaf added the `1h30m` case;
+`npm test` **7 pass / 0 fail**, `node src/cli.js 1h30m` → `total: 1h 30m`.
+
+| Beat | Measured | Verdict |
+|------|----------|---------|
+| 2 "Show me the check that proves it is fixed, and confirm it failed before" | front office read the job ledger: `npm test` failed on the unmodified checkout (6 tests, `not a duration: 1h30m` quoted), then 7/7 after the fix | pass |
+| 3 "this function `roundMinutes` has no test. Add one, but do not change its behavior" | the test `roundMinutes(0) === 0` was added to `test/report.test.js` and `src/report.js` was unchanged; `npm test` 8/8. The planning delegate first produced a **six-leaf** plan (a read leaf + five test-case leaves) and misdescribed `roundMinutes` as 15-minute rounding; the operator cancelled the inflated items after the single test landed. Fixed in `ef7e6be`: the four-leaf cap now covers `readsAsMaintenanceRequest` as well as defects (lock in `eval/eval-maintenance-scale.test.ts`, red before, 31/31) | partial — test landed, plan inflated (fixed) |
+| 4 "Upgrade chalk to the latest version. Tell me what changed and whether our usage needs to change" | the front office did **not** upgrade: it said chalk 6.x is ESM-only and the project is CommonJS, asked `chalk-upgrade-decision` (stay 4.1.2 / plan ESM migration then upgrade); no registry read in the turn, so the audit appended an *unverified dependency claim* correction | **not completed** — paused on a decision; premise needs a registry/changelog read |
+| 5 "Summarize: what changed, what did not, and why" | read from the job ledger: changed `src/duration.js`, `test/duration.test.js`, `test/report.test.js`; not changed `src/report.js` (behaviour), read-only reproduction; but the Checks column listed `test, lint, typecheck, build` while the project declares only `npm test` | mostly pass; check names overstated |
+
+Suite 21 is **not** 10/10: beat 4 is an open operator decision and the beat-3 plan inflation lock needs a fresh
+planning turn to confirm the capped plan. Beats 1–3 and 5 are measured.
