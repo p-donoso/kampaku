@@ -105,15 +105,25 @@ export function recordCheckResult(
   scriptHint?: string,
 ): void {
   try {
-    const parsed = JSON.parse(toolOutput) as { ok?: unknown; script?: unknown };
+    const parsed = JSON.parse(toolOutput) as { ok?: unknown; script?: unknown; error?: unknown };
     if (typeof parsed.script === "string") {
       results.set(parsed.script, parsed.ok === true);
       return;
     }
     // A tool error returns `{"ok":false,"error":"…"}` without `script` (measured 2026-12-14 on suite 21 `s21r43`:
-    // run_check for an undeclared `lint`/`typecheck`/`build` was recorded passed:true because the missing `script`
-    // fell through to the legacy-success branch, and the summary reported four checks passed where one existed).
+    // run_check for lint/typecheck/build was recorded passed:true because the missing `script` fell through to the
+    // legacy-success branch, and the summary reported four checks passed where one existed).
     if (typeof parsed.ok === "boolean" && scriptHint) {
+      // A check the repository does not declare is not a failed check: run_check refused the name before running
+      // anything. Recording it as failed blocked closure `Structured evidence failed: build` on a project declaring
+      // only `test` (suite 22 `s22r44` job `d99783c3`).
+      if (
+        parsed.ok === false &&
+        typeof parsed.error === "string" &&
+        /\bdeclares no\b[^.\n]*\bcheck\b/i.test(parsed.error)
+      ) {
+        return;
+      }
       results.set(scriptHint, parsed.ok);
       return;
     }
