@@ -25,7 +25,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 17 | **10/10 re-assessment** — `s17r42` all six (nemotron), `s17r43` p4 (poolside) | prompt note=description `5c26ed5` |
 | 18 | **10/10 re-assessment** — A `s18r41`, B `s18r43` asks, C `s18r20` | F-253/#214, F-255/#217 resolved |
 | 19 | **10/10 re-assessment** — L `s19l42`, M `s19m42` | F-256/#218, F-260/#222, F-261/#223 all resolved |
-| 20 | approval scope green; execution half green (`s20r42`: contract+test leaves done), client leaf blocked by provider 429 | F-257/F-256 fixed; `a6b655d` repetition guard excludes provider failures |
+| 20 | approval scope green; execution: service leaves done, client change landed + 3/3 tests but leaf blocked (scope refusal + retry guard) | F-257/F-256 fixed; F-266/#228 open |
 | 21 | beat 1 green: 3-leaf plan applied `todo`, 0 jobs (`s21r43`); beats 2–5 not re-driven | F-258/#220 resolved |
 | 22 | beat 3 green: real registry data on `s22r42`; beats 4–6 not re-driven | F-259/#221 resolved |
 | 23 | **10/10** | tag `2eca05a`, clean-clone reproduction, sabotage |

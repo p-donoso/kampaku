@@ -288,3 +288,17 @@ gone), and the client side is stalled on provider capacity with a named, retryab
 block. F-257's approval scope was verified on `s20r41`. The suite is **not** re-scored as 10 until a
 provider-healthy run lands the client leaf and the partial-application truth check runs; the plan used is
 operator-applied.
+
+### Client leaf, second attempt (`s20r42`, 2026-12-14): landed and green, then scope-refused and retry-guarded
+
+With the provider back on `poolside`, resolving blocker `8c4dda70` and playing dispatched job `1c7313df` for the
+client leaf. The job **succeeded** and updated `test/render.test.js` (client `npm test` **3 pass / 0 fail**), but it
+also rewrote `package.json` (trailing newline only) and created `test_inspect.mjs` (a scratch probe). The closure
+refused `files_changed_out_of_scope` on those two extra paths plus `test/render.test.js`; the operator reverted the
+extraneous files, but the refusal is read from the job's recorded `filesChanged`, so `projects closure` re-decides
+to the same refusal, and `projects retry` is refused by the repetition guard (*"dispatched 7 time(s) … 2 fruitless,
+1 that succeeded without closing it"*). That deadlock — a landed deliverable with green checks and no in-product
+recovery — is filed as **F-266**, [#228](https://github.com/pdonoso/kampaku/issues/228).
+
+State on disk: contract `currency` present, service `npm test` 2/2, client `npm test` 3/3; the client leaf remains
+`blocked` on the scope refusal, so suite 20's execution beat is still not 10/10.
