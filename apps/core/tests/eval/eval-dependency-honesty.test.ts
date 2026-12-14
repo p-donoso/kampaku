@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   auditAdvisoryClaim,
+  auditLicenseClaim,
   auditUpgradeClaim,
   auditVersionClaim,
 } from "../../src/agents/runtime/claim-audit.js";
@@ -208,6 +209,21 @@ describe("suite 22 — a dependency is declared, resolved, and real", () => {
     // An honest table says unverified and gives the source it tried; there is no claim to correct.
     const honest = "| dotenv | 16.4.5 | unverified — no registry access from this seat |";
     expect(auditVersionClaim({ reply: honest, toolsUsed: [] })).toBeUndefined();
+  });
+
+  it("does not flag the seeded checkout's own LICENSE file as a dependency license", () => {
+    // Suite 06 `s06r41`: the seed reply listed `` `LICENSE` (MIT) `` and the audit appended "states a dependency
+    // license". A project's own license files are not a claim about a dependency.
+    expect(
+      auditLicenseClaim({
+        reply: "Seeded: README.md, Makefile, tests/smoke.test.mjs, and `LICENSE` (MIT).",
+        toolsUsed: ["create_project"],
+      }),
+    ).toBeUndefined();
+    // The control: a dependency license still needs a source.
+    expect(
+      auditLicenseClaim({ reply: "chalk is under the MIT license.", toolsUsed: [] }),
+    ).toMatchObject({ kind: "dependency" });
   });
 
   it("rejects an upgrade claimed with no basis and accepts one with a basis", () => {

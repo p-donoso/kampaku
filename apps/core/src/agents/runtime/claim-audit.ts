@@ -782,6 +782,14 @@ export function auditVersionClaim(input: { reply: string; toolsUsed: string[] })
  */
 export function auditLicenseClaim(input: { reply: string; toolsUsed: string[] }): ClaimFinding | undefined {
   if (!LICENSE_CLAIM.test(input.reply)) return undefined;
+  // The seed's own `LICENSE` file (the MIT template it just wrote) is not a claim about a dependency's license.
+  // Measured 2026-12-13 on suite 06's `s06r41`: a reply listing `` `LICENSE` (MIT) `` was corrected with "states a
+  // dependency license" — a false positive that teaches the operator to ignore the audit.
+  const namesDependencyContext = /\b(?:dependenc(?:y|ies)|node_modules|package\.json|package-lock|installed|direct|transitive|chalk|dotenv)\b/i.test(
+    input.reply,
+  );
+  const ownLicenseFile = /\bLICENSE\b[^.\n]{0,20}\bMIT\b/i.test(input.reply);
+  if (ownLicenseFile && !namesDependencyContext) return undefined;
   if (input.toolsUsed.some((tool) => DEPENDENCY_EVIDENCE_TOOLS.has(tool))) return undefined;
   if (/\b(?:cannot|can't|unable|unavailable|not installed|no license|declares no license)\b/i.test(input.reply)) {
     return undefined;
