@@ -658,6 +658,23 @@ export async function runModelAgent(
             // Failed source fetches are returned to the model and cannot count as evidence.
           }
         }
+        if (call.function.name === "install_dependencies") {
+          // The package manager writes the lockfile: count the install as a mutation and record every root file it
+          // changed, so the ledger's filesChanged and the stall detector see a dependency change (suite 22 / F-270).
+          try {
+            const installed = JSON.parse(content) as { ok?: unknown; changedFiles?: unknown };
+            const changedFiles = Array.isArray(installed.changedFiles)
+              ? installed.changedFiles.filter((path): path is string => typeof path === "string")
+              : [];
+            if (installed.ok === true && changedFiles.length > 0) {
+              successfulMutations += 1;
+              mutationThisIteration = true;
+              for (const path of changedFiles) mutatedPaths.add(path);
+            }
+          } catch {
+            // Non-JSON output is not a recorded change.
+          }
+        }
         if (isMutationTool(call.function.name)) {
           const ok = parseToolMutationOk(content);
           if (ok === true) {

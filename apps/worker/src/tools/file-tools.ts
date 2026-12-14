@@ -167,6 +167,31 @@ export const WORKER_CODING_TOOLS: OpenAI.Chat.Completions.ChatCompletionTool[] =
 ];
 
 /**
+ * Root-level files (name -> size:mtime) so a package-manager install can name the lockfile it changed.
+ *
+ * The install tool is not a `write_file`: it mutates through the project's own package manager. Measured 2026-12-14
+ * on suite 22's `s22r43`: `package-lock.json` changed on disk while `filesChanged` named only `package.json`
+ * (BOARD F-270).
+ */
+async function snapshotRootFiles(root: string): Promise<Map<string, string>> {
+  const snapshot = new Map<string, string>();
+  try {
+    for (const entry of await readdir(root, { withFileTypes: true })) {
+      if (!entry.isFile()) continue;
+      try {
+        const info = await stat(join(root, entry.name));
+        snapshot.set(entry.name, `${info.size}:${info.mtimeMs}`);
+      } catch {
+        // A file removed or unreadable mid-scan is not a changed file we can name.
+      }
+    }
+  } catch {
+    // An unreadable root yields no names; the install itself still reports its own result.
+  }
+  return snapshot;
+}
+
+/**
  * Resolves a check name against the commands this repository actually declares.
  *
  * Order matters. A package script wins when it exists, because that is the project's own entry
@@ -325,11 +350,19 @@ export async function executeCodingTool(
           `This repository declares no dependency manifest this tool can install from. Looked for: ${TOOLCHAIN_MARKERS.join(", ")}.`,
         );
       }
-      const result = await runToolchainCommand(await realpath(root), install);
+      const installRoot = await realpath(root);
+      const before = await snapshotRootFiles(installRoot);
+      const result = await runToolchainCommand(installRoot, install);
+      const after = await snapshotRootFiles(installRoot);
+      const changedFiles = [...after.entries()]
+        .filter(([name, signature]) => before.get(name) !== signature)
+        .map(([name]) => name)
+        .sort();
       return JSON.stringify({
         ok: result.ok,
         command: [install.command, ...install.args].join(" "),
         evidence: install.evidence,
+        changedFiles,
         output: truncate(result.output),
       });
     }
