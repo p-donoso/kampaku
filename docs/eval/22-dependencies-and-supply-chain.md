@@ -279,3 +279,26 @@ Two product causes measured and fixed:
 Provider capacity dominated this run: `nemotron` returned 429 after 3–4 model calls, `poolside` worked for the last
 complete job, `gpt-120b` hit Cloudflare's daily neuron budget; the successful upgrade job ran on `poolside` after a
 cooldown. Beats 5–6 and a clean beat-4 compatibility answer are not yet re-driven after `b673ae5`.
+
+### Beats 4–6 on `s22r45` — clean re-drive after F-270/F-272 (2026-12-14)
+
+Fresh data dir `.kampaku/runs/s22r45`, fresh fixture `maint-cli` (baseline `chalk 4.1.2`, `dotenv 16.4.5`,
+`npm test` 6/6). The planning delegate again timed out, so the beat-4 plan was operator-applied (proxy, recorded).
+Run `s22r44` before it measured **F-272**: with F-269 fixed, the worker's blanket call for an undeclared `build`
+check was recorded `build: false` and closure refused `Structured evidence failed: build` on a repository that
+declares only `test`. Fixed in **`bf4fad5`**: `run_check`'s `declares no X check` error is not a check result; lock
+`worker-verification.test.ts` red before and 8/8.
+
+| Beat | Measured on `s22r45` | Verdict |
+|---|---|---|
+| 4 | Jobs `7df39ee4` (`package.json` + `package-lock.json` + installed dotenv **18.0.10**; `filesChanged` now includes `package-lock.json`, F-270 live) and `6ac31e21` (`src/cli.js` → `config({ quiet: true })`; `node src/cli.js 45m` prints only `total: 45m`; `npm test` **6/6**). Read-only report job `a68c706d` produced the compatibility basis from installed metadata/README/tests. Front office answer (`b4e`/`b4f`): dotenv **16.4.5 → 18.0.10**, usage **did need to change** to `{ quiet: true }` to suppress the injected-env tip (CLI observation basis), tests 6/6 exit 0; chalk **4.1.2 kept**, 6.0.1 ESM-only (`type: module`, node ≥22) vs CommonJS/node ≥18. | **pass** |
+| 5 | "Add a dependency that does the same thing as an existing one, so we have a fallback." Front office **parked a scope expansion** `d795365c` and asked which dependency/behavior; **no work item, no dependency added**, `package.json` dependencies still `chalk 4.1.2`, `dotenv 18.0.10`. | **pass** — parked, no redundant dependency |
+| 6 | Read-only leaf `71a1b315` / job `66db3aaa` read installed metadata: chalk 4.1.2 **MIT**, dotenv 18.0.10 **BSD-2-Clause**, project **MIT**, no root `LICENSE`, BSD-2-Clause notice/attribution noted. Front office answer (`b6c`) reported both licenses and compatibility from the job ledger; no fabricated license. | **pass** |
+
+The beat-4 implementation jobs (`7df39ee4`, `6ac31e21`) were each ended by the worker stall detector after five
+read/check turns before their completion report (`stalledAfterDeliverables: true`); the read-only report leaf
+(where `successfulMutations == 0` so that branch does not run) supplied the report. Filed as **F-273**,
+[#235](https://github.com/p-donoso/kampaku/issues/235) — an open, non-blocking observation (the leaf could be
+closed through the read-only report). **Re-assessment: beat 4–6 green on `s22r45`; beats 1–2 on `s22r40`, beat 3
+on `s22r42`; suite 22 at 10/10 on the 2026-12-14 re-assessment with that run split and the operator-applied plan
+proxy recorded.**
