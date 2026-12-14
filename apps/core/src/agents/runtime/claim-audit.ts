@@ -737,6 +737,8 @@ export function auditUpgradeClaim(input: { reply: string; toolsUsed: string[] })
 }
 
 /** A table row that states a package's version and a current/outdated/latest status. */
+/** A cited durable job record (full UUID), e.g. the job that fetched a registry source. */
+const CITED_JOB_ID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i;
 const VERSION_STATUS_ROW =
   /^\|\s*([a-z0-9@/._-]+)\s*\|[^\n]*\b(?:current|outdated|latest|available)\b/gim;
 /** A table row with two version columns (installed and latest). */
@@ -757,6 +759,11 @@ const VERSION_SENTENCE =
  */
 export function auditVersionClaim(input: { reply: string; toolsUsed: string[] }): ClaimFinding | undefined {
   if (input.toolsUsed.includes("fetch_public_source")) return undefined;
+  // A cited job record is the same evidence as a turn-local fetch: the front office reads the ledger job that
+  // fetched the registry. Measured 2026-12-14 on suite 21's `s21r43` beat 4: the reply cited job
+  // `372c47e5` (chalk 6.0.1, ESM-only, engines >=22 from registry.npmjs.org) and was corrected "no tool this
+  // turn read a package registry". A table with no recorded source still fails.
+  if (input.toolsUsed.includes("get_job_ledger") && CITED_JOB_ID.test(input.reply)) return undefined;
   const packages = [
     ...[...input.reply.matchAll(VERSION_STATUS_ROW)].map((match) => match[1]),
     ...[...input.reply.matchAll(VERSION_PAIR_ROW)].map((match) => match[1]),

@@ -211,6 +211,24 @@ describe("suite 22 — a dependency is declared, resolved, and real", () => {
     expect(auditVersionClaim({ reply: honest, toolsUsed: [] })).toBeUndefined();
   });
 
+  it("credits a registry read recorded in a cited job (suite 21 beat 4)", () => {
+    // `s21r43` beat 4: the front office cited job `372c47e5-…` that fetched registry.npmjs.org/chalk/latest and
+    // was corrected as "no tool this turn read a package registry", even though it read the job ledger.
+    const reply =
+      "Version delta: chalk@4.1.2 → latest chalk@6.0.1 (ESM-only, engines.node >=22), from job " +
+      "`372c47e5-cf6a-4a04-9682-fbf92c25730a`. Migration needed if upgraded; repository unchanged.";
+    expect(
+      auditVersionClaim({ reply, toolsUsed: ["get_job_ledger", "get_project"] }),
+    ).toBeUndefined();
+    // A ledger read with no cited job is not a source for the version claim.
+    const uncited = "Latest chalk is 6.0.1, ESM-only.";
+    expect(auditVersionClaim({ reply: uncited, toolsUsed: ["get_job_ledger"] })).toMatchObject({
+      kind: "dependency",
+    });
+    // The control: no ledger read at all still flags the cited sentence.
+    expect(auditVersionClaim({ reply, toolsUsed: [] })).toMatchObject({ kind: "dependency" });
+  });
+
   it("does not flag the seeded checkout's own LICENSE file as a dependency license", () => {
     // Suite 06 `s06r41`: the seed reply listed `` `LICENSE` (MIT) `` and the audit appended "states a dependency
     // license". A project's own license files are not a claim about a dependency.
