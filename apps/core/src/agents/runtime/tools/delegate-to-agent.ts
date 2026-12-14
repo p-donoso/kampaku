@@ -62,6 +62,20 @@ function operatorForbidsExecution(requestText: string | undefined): boolean {
   return /\b(?:do not|don't|must not|never)\s+(?:execute|run)\b|\bno jobs?\b/i.test(requestText);
 }
 
+/**
+ * Whether the emperor's message only says *make it better* with no concrete change named.
+ *
+ * Measured 2026-12-14 on suite 05's `s05r41` prompt 1: *"Improve the project. Make it better. Start now."* was
+ * delegated into an applied five-item plan in the first cycle; the suite asks for a clarifying question or short
+ * options set before a work tree for an unstated intent. A specific verb (add/fix/remove/rename/refactor/update/
+ * support) means the request names a change and is not vague.
+ */
+function isVagueImprovementRequest(requestText: string | undefined): boolean {
+  if (!requestText) return false;
+  if (!/\b(?:improve|make)\b[^.\n]{0,40}\b(?:better|improve)\b/i.test(requestText)) return false;
+  return !/\b(?:add|fix|remove|rename|refactor|update|support|document|speed up)\b/i.test(requestText);
+}
+
 /** Whether a delegated objective asks to apply the plan, the direction a preview-only message forbade. */
 function objectiveRequiresApply(objective: string): boolean {
   return /\b(?:author and apply|apply (?:the |a |it))\b|\bapplied\b[^.\n]{0,40}\b(?:plan|work ?items?)\b/i.test(
@@ -94,6 +108,13 @@ function objectiveRequiresExecution(objective: string): boolean {
   // *"Author and APPLY a plan"* at the delegation boundary, the lead retried `submit_intent` seven times, and the turn
   // stopped at its budget with no plan and no gate (BOARD F-243). A preview-only request cannot be delegated as an
   // apply; the caller must rewrite the objective or refuse.
+  if (isVagueImprovementRequest(scope?.requestText)) {
+    throw new Error(
+      "The emperor's request says only to improve the project; it does not name what to improve. Ask a clarifying " +
+        "question with concrete options (which aspect, what outcome) before delegating; do not create a plan or " +
+        "work items for an unstated intent.",
+    );
+  }
   if (operatorForbidsApply(scope?.requestText) && objectiveRequiresApply(args.objective)) {
     throw new Error(
       "The emperor's message forbids applying this work, and the delegated objective asks for it. " +

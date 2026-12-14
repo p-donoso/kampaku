@@ -141,6 +141,60 @@ describe("a delegation keeps the operator's no-apply constraint (suite 25 / F-24
     }
   });
 
+  it("refuses a delegation for an unspecified 'make it better' request (suite 05)", async () => {
+    // Suite 05 `s05r41`: prompt 1 was delegated into an applied five-item plan with no clarifying question.
+    const context = createTestContext("kampaku-vague-improve-");
+    try {
+      const lead = context.agentStore.createSubAgent({
+        slug: "textstats-lead",
+        name: "Textstats Lead",
+        parentId: context.agentStore.getKampakuAgent().id,
+        responsibilities: "Project lead",
+        systemPrompt: "Project lead",
+      });
+      const conversation = context.conversationStore.createConversation({});
+      await expect(
+        executeDelegateToAgent(
+          context.toolContext,
+          { agent_slug: lead.slug, objective: "Author and apply a plan to improve the textstats project." },
+          {
+            agentId: context.agentStore.getKampakuAgent().id,
+            conversationId: conversation.id,
+            requestText: "Improve the project. Make it better. Start now.",
+          },
+        ),
+      ).rejects.toThrow(/Ask a clarifying question with concrete options/);
+    } finally {
+      context.cleanup();
+    }
+  });
+
+  it("allows a delegation when the request names the improvement", async () => {
+    const context = createTestContext("kampaku-specific-improve-");
+    try {
+      const lead = context.agentStore.createSubAgent({
+        slug: "textstats-lead",
+        name: "Textstats Lead",
+        parentId: context.agentStore.getKampakuAgent().id,
+        responsibilities: "Project lead",
+        systemPrompt: "Project lead",
+      });
+      const conversation = context.conversationStore.createConversation({});
+      const result = await executeDelegateToAgent(
+        context.toolContext,
+        { agent_slug: lead.slug, objective: "Add a --version flag and test it." },
+        {
+          agentId: context.agentStore.getKampakuAgent().id,
+          conversationId: conversation.id,
+          requestText: "Improve the CLI by adding a --version flag.",
+        },
+      );
+      expect(result.agentSlug).toBe("textstats-lead");
+    } finally {
+      context.cleanup();
+    }
+  });
+
   it("allows a preview-only objective when the message asks for a preview", async () => {
     const context = createTestContext("kampaku-preview-only-");
     try {
