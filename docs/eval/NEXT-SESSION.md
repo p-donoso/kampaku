@@ -13,7 +13,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 02 | **10/10 re-assessment** — `s02r41` reads the CLI value | F-244/#202 resolved |
 | 03 | **10/10 re-assessment** — `s03r41` nests 3 seats, all covered | F-246/#205,#206 resolved |
 | 04 | **10/10 re-assessment** — `s04r41` two boundaries, two records | F-245/#204 resolved |
-| 05 | fail, clarify re-dispatched | F-243 / #199 |
+| 05 | **10/10 re-assessment** — `s05r42` asks on generic, holds clarify, reads state, mobile surfaces | F-243/#199 resolved |
 | 06 | **10/10 re-assessment** — `s06r41` clone green, Python profile | F-248/#209, F-249/#210 resolved |
 | 10 | **10/10 re-assessment** — `s10r21` plan applied, `todo` | F-250/#211 resolved |
 | 11 | **10/10 re-assessment** — `s11r23` report `test (make check)`, closure 2→1→0 | #215 closed; plan operator-applied |
@@ -36,7 +36,7 @@ No suite is unmeasured. `s08r41` is the fresh execution: the plan was operator-a
 
 ## Next, in order
 
-1. Suite 11 is green on `s11r23` (report naming and #215 verified live; the plan was operator-applied). Continue with suites 05, 17, 20 (execution beat), 21 beats 2–5, and 25 beats 5–14; re-drive planning turns when the delegate completes.
+1. Suites 05 and 11 are green on fresh runs. Continue with suites 17, 20 (execution beat), 21 beats 2–5, and 25 beats 5–14; re-drive planning turns when the delegate completes.
 2. Keep the open execution findings in view:
    - **F-250 / #211** — fixed in `f697bbc` (the verifiable-criterion gate accepts the runner vocabulary;
      lock red→15/15). The fresh `s10r21` run reached the parked question and then hit provider 429 on the

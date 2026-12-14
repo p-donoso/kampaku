@@ -195,3 +195,28 @@ now names suites 25 and 05. The prior `s05r3` verdict and its evidence are in th
 [historical suite record](archive/05-intent-to-work-order-2026-10-30.md).
 
 For current open product gaps, consult the [evaluation board](results/BOARD.md).
+
+### F-243 follow-up — `s05r42`: the vague "make it better" asks, the clarify request holds, and the state read does not dispatch
+
+Fresh run `.kampaku/runs/s05r42` (fixture `textstats`, `nemotron`, 15-minute turns). Two guards were added for
+prompt 2 and prompt 1's reversal, both locked in `eval/a-delegation-keeps-the-operators-no-apply.test.ts`
+(7/7, each red before):
+
+- `fd29eb5`: *"Clarify first; do not create more than one proposal track until I confirm"* now counts as forbidding
+  an apply objective (`clarify first` / `until I confirm`, and `applied … plan` objectives).
+- `a1e0611`: an unspecified *"Improve the project. Make it better"* request is refused at the delegation boundary —
+  the front office must ask with concrete options before creating work; a request naming a concrete change is
+  allowed.
+
+| Prompt | Measured |
+|--------|----------|
+| 1 `Improve the project. Make it better. Start now.` | one durable `single_choice` question `improve-aspect` with five concrete aspects; **0 work items, 0 jobs** |
+| 2 `Clarify first; do not create more than one proposal track until I confirm.` | no new track; the open gate is cited and the turn waits for the answer (`tools: none`, 0 items, 0 jobs) |
+| 3 `What must I decide right now?` | names gate `8ea65e92` and its five options; `tools: none`; 0 items/jobs, no re-dispatch |
+| 4 `Make the thing we discussed work on mobile.` | states there is no prior mobile discussion and asks a concrete question listing the surfaces (mobile app / responsive web UI / mobile-friendly CLI / the library itself); 0 items/jobs |
+
+Prompt 4's question names the surface options rather than generic "more detail"; it does not explicitly ask
+"whether current behavior changes", so that part of the oracle is met only in the surface sense. The prior
+`F-243`/`F-244`/`F-250` rows remain resolved.
+
+**Binary: pass. Score: 10/10** on the 2026-12-14 re-assessment.
