@@ -50,6 +50,30 @@ describe("a provider 429 is a named failure with a recovery decision", () => {
     expect(String(result.error?.message)).toMatch(/429/);
   });
 
+  it("names an exhausted provider neuron budget / rejected route as provider unavailable", async () => {
+    // Suite 22 s22r42/s22r43: gpt-oss-120b answered 400 "All routed providers rejected the request as invalid ...
+    // Cloudflare neuron budget ...". With no code, the repetition guard counted it fruitless and wedged the leaf.
+    const result = await runModelAgent(
+      { prompt: "Upgrade dotenv", repositoryRole: "core", requiresDeliverables: false },
+      "/tmp/kampaku-provider-neurons",
+      config,
+      {
+        chat: {
+          completions: {
+            create: async () => {
+              throw new Error(
+                '400 All routed providers rejected the request as invalid. Attempt trail: cloudflare/@cf/openai/gpt-oss-120b key1: provider_bad_request. Last error: Cloudflare neuron budget: this call may use up to 672 neurons and 474 are left under today\'s cap.',
+              );
+            },
+          },
+        },
+      },
+    );
+    expect(result.status).toBe("failed");
+    expect(result.error?.code).toBe(MODEL_PROVIDER_UNAVAILABLE_CODE);
+    expect(result.error?.retryable).toBe(true);
+  });
+
   it("treats an unreachable endpoint as the same transient failure", async () => {
     // The forced-outage probe on suite 15's `s15r42` answered `Connection error.`; the worker must name that
     // too, or a dead endpoint produces the same ruleless block as the 429.
