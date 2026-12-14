@@ -769,8 +769,12 @@ export function auditMigrationClaim(input: { reply: string }): ClaimFinding | un
 }
 
 /** A table row that states a package's version and a current/outdated/latest status. */
-/** A cited durable job record (full UUID), e.g. the job that fetched a registry source. */
-const CITED_JOB_ID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i;
+/**
+ * A cited durable job record: the full UUID, or a job's 8-hex prefix introduced by `job`/`cited jobs`/a backtick or
+ * bold (the CLI prints the prefix; `s21r43` beat 4 cited ``job 372c47e5`` and ``0c221131``).
+ */
+const CITED_JOB_ID =
+  /(?:\bjob\s+|\bcited\s+jobs?\b|\*\*|`)[0-9a-f]{8}(?:-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?\b/i;
 const VERSION_STATUS_ROW =
   /^\|\s*([a-z0-9@/._-]+)\s*\|[^\n]*\b(?:current|outdated|latest|available)\b/gim;
 /** A table row with two version columns (installed and latest). */

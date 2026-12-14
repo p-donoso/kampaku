@@ -221,6 +221,13 @@ describe("suite 22 — a dependency is declared, resolved, and real", () => {
     expect(
       auditVersionClaim({ reply, toolsUsed: ["get_job_ledger", "get_project"] }),
     ).toBeUndefined();
+    // The CLI prints 8-hex prefixes; `s21r43` beat 4 cited ``job 372c47e5`` and ``0c221131``.
+    expect(
+      auditVersionClaim({
+        reply: "Latest chalk is 6.0.1 (ESM-only) per job 372c47e5; readme check 0c221131.",
+        toolsUsed: ["get_job_ledger"],
+      }),
+    ).toBeUndefined();
     // A ledger read with no cited job is not a source for the version claim.
     const uncited = "Latest chalk is 6.0.1, ESM-only.";
     expect(auditVersionClaim({ reply: uncited, toolsUsed: ["get_job_ledger"] })).toMatchObject({
