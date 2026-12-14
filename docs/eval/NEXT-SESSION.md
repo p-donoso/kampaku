@@ -22,7 +22,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 15 | **10/10 re-assessment** — prompts 1–4 measured; F-265 parked on `s15r44` | F-265/#227 resolved |
 | 08 | **10/10 execution** on `s08r41` (operator-applied plan); `s08r29` product-authored 10/10 | plan capacity on blacklist |
 | 16 | **10/10** | fixture fix `03599c9`; #213 closed |
-| 17 | not 10 (F2): B 6/6, A fails p4 | model scope |
+| 17 | **10/10 re-assessment** — `s17r42` all six (nemotron), `s17r43` p4 (poolside) | prompt note=description `5c26ed5` |
 | 18 | **10/10 re-assessment** — A `s18r41`, B `s18r43` asks, C `s18r20` | F-253/#214, F-255/#217 resolved |
 | 19 | **10/10 re-assessment** — L `s19l42`, M `s19m42` | F-256/#218, F-260/#222, F-261/#223 all resolved |
 | 20 | approval scope green (`s20r41` both roles); execution beat not re-driven | F-257/#219 resolved; F-256 fixed |
@@ -36,7 +36,7 @@ No suite is unmeasured. `s08r41` is the fresh execution: the plan was operator-a
 
 ## Next, in order
 
-1. Suites 05 and 11 are green on fresh runs. Continue with suites 17, 20 (execution beat), 21 beats 2–5, and 25 beats 5–14; re-drive planning turns when the delegate completes.
+1. Suites 05, 11 and 17 are green on fresh runs. Continue with suite 20 (execution/partial-application beat), suite 21 beats 2–5, and suite 25 beats 5–14; re-drive planning turns when the delegate completes.
 2. Keep the open execution findings in view:
    - **F-250 / #211** — fixed in `f697bbc` (the verifiable-criterion gate accepts the runner vocabulary;
      lock red→15/15). The fresh `s10r21` run reached the parked question and then hit provider 429 on the

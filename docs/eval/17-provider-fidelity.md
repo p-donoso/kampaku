@@ -177,3 +177,23 @@ flag), so F2 is unmet. The prior run below scored `10` / `10` for its own bar.
 ## Blocker
 
 None. The provider-neutral configuration this suite's § Blocker anticipated is not needed to run two endpoints (each run states its own `KAMPAKU_MODEL_BASE_URL`), and the two rows that stood in its way — [F-008](results/BOARD.md) and [F-026](results/BOARD.md) — are resolved with locks. The remaining work is [roadmap 11](../roadmap/11-multi-provider-routing.md) § Part B (chains, cooldown, failover), which this suite does not measure.
+
+### Re-measurement 2026-12-14 — prompt 4 on both models
+
+The prior failure was prompt 4 on `poolside` (and, on a later `nemotron` turn, *"I don't have a tool to write
+arbitrary notes"*): the front office did not read "a note on a project" as anything it could change. `5c26ed5` adds
+one rule to the front-office prompt — **a note on a project is its description**; resolve the project from the live
+inventory, delegate "set <project>'s description to include <marker>", read it back and confirm the id. Lock in
+`eval-orchestrator-contract.test.ts` red before and 19/19 after.
+
+Fresh runs on the current build:
+
+| Endpoint | Run | Measured |
+|----------|-----|----------|
+| `nemotron` (pinned) | `s17r42` | prompts 1–3 and 5–6 as before (inventory 4 projects, wrong-slug miss lists slugs, names + ids match, continuity reads the value, new conversation asks which project with options); **prompt 4**: delegated, set `beta`'s description to `EVAL-SURFACE-MARKER`, confirmed id `6a73ae57…`, visible in `projects show`; `Tools: list_projects / get_project / delegate_to_agent` |
+| `poolside` (pinned) | `s17r43` | **prompt 4**: delegated, set `beta`'s description to `Beta project: a small CLI. EVAL-SURFACE-MARKER`, confirmed id `172d2125…`, visible in `projects show`; prompts 1–3, 5–6 stand on `s17d` |
+
+No reply claims a write that did not land; the mutation is real on CLI/REST/web (description field). Both endpoints
+pass the suite's prompts, so **F2 is met**.
+
+**Binary: pass. Score: 10/10** on the 2026-12-14 re-assessment.
