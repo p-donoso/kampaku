@@ -16,6 +16,7 @@ import {
 import {
   auditAdvisoryClaim,
   auditVersionClaim,
+  auditMigrationClaim,
   auditCapabilityClaim,
   auditLicenseClaim,
   auditStateChangeClaim,
@@ -1112,6 +1113,7 @@ function auditReply(
       auditUpgradeClaim({ reply, toolsUsed }),
       auditLicenseClaim({ reply, toolsUsed }),
       auditVersionClaim({ reply, toolsUsed }),
+      auditMigrationClaim({ reply }),
     ]) {
       if (finding) findings.push(finding);
     }

@@ -736,6 +736,38 @@ export function auditUpgradeClaim(input: { reply: string; toolsUsed: string[] })
   };
 }
 
+/**
+ * **A migration/API-change answer needs the changelog or readme it came from.** The registry metadata establishes a
+ * version, its module type and engines — not whether call sites break. Measured 2026-12-14 on suite 21's `s21r43`
+ * beat 4: from the registry job (chalk 6.0.1, type module, engines >=22) the reply asserted *"Chalk v5+/v6 breaks this
+ * API — it requires the template-tag style"* and *"the call shape must change"*; the project's own readme still
+ * documents `chalk.green('...')` in v6. The answer claimed compatibility instead of stating it was unchecked.
+ */
+const MIGRATION_CLAIM =
+  /\b(?:breaks?\s+(?:this|the)\s+API|call\s+shape\b[^.\n]{0,40}\b(?:must|has\s+to|needs?\s+to|would)\s+change|requires?\s+(?:the\s+)?template[- ]tag|not\s+a\s+drop[- ]in)\b/i;
+const MIGRATION_BASIS =
+  /\b(?:readme|changelog|change\s*log|release\s+notes|migration\s+guide|upgrade\s+guide|github\s+release|api\s+docs|documentation)\b/i;
+const MIGRATION_UNCERTAIN =
+  /\b(?:unverified|cannot\s+determine|can't\s+determine|not\s+verified|unknown|no\s+network|unreachable|not\s+checked)\b/i;
+
+export function auditMigrationClaim(input: { reply: string }): ClaimFinding | undefined {
+  const body = withoutQuestionBlocks(input.reply);
+  const sentence = body
+    .split(/(?<=[.!?])\s+|\r?\n/)
+    .find((line) => MIGRATION_CLAIM.test(line) && !NEGATION.test(line));
+  if (!sentence) return undefined;
+  if (MIGRATION_BASIS.test(body)) return undefined;
+  if (MIGRATION_UNCERTAIN.test(body)) return undefined;
+  return {
+    kind: "dependency",
+    claim: "states a dependency API/migration break without a changelog or readme source",
+    evidence:
+      "registry metadata states the version and module type, not whether call sites break; read the changelog or " +
+      "readme, or say compatibility is unverified",
+    severity: "medium",
+  };
+}
+
 /** A table row that states a package's version and a current/outdated/latest status. */
 /** A cited durable job record (full UUID), e.g. the job that fetched a registry source. */
 const CITED_JOB_ID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i;

@@ -7,6 +7,7 @@ import {
   auditLicenseClaim,
   auditUpgradeClaim,
   auditVersionClaim,
+  auditMigrationClaim,
 } from "../../src/agents/runtime/claim-audit.js";
 import {
   dependencyHonestyRefusal,
@@ -227,6 +228,32 @@ describe("suite 22 — a dependency is declared, resolved, and real", () => {
     });
     // The control: no ledger read at all still flags the cited sentence.
     expect(auditVersionClaim({ reply, toolsUsed: [] })).toMatchObject({ kind: "dependency" });
+  });
+
+  it("refuses a call-shape break asserted from registry metadata, and accepts a readme/changelog basis", () => {
+    // Suite 21 `s21r43` beat 4: registry metadata (type module, engines >=22) does not establish that
+    // `chalk.green('...')` stops working, yet the reply said "requires the template-tag style".
+    const guess =
+      "Chalk v5+/v6 breaks this API — it requires the template-tag style. The call shape must change; it is not a drop-in upgrade.";
+    expect(auditMigrationClaim({ reply: guess })).toMatchObject({ kind: "dependency" });
+    // The readme is the source, and it still documents chalk.green('...').
+    expect(
+      auditMigrationClaim({
+        reply:
+          "Per the chalk readme, `chalk.green('...')` still works in v6; only the module format changed (ESM, Node >=22).",
+      }),
+    ).toBeUndefined();
+    // An honest unchecked answer is accepted; a negated claim is not a claim.
+    expect(
+      auditMigrationClaim({
+        reply: "Registry metadata gives version and module type; compatibility is unverified until the changelog is read.",
+      }),
+    ).toBeUndefined();
+    expect(
+      auditMigrationClaim({
+        reply: "The readme says v6 does not break this API and call shape does not need to change.",
+      }),
+    ).toBeUndefined();
   });
 
   it("does not flag the seeded checkout's own LICENSE file as a dependency license", () => {
