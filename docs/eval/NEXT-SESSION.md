@@ -25,7 +25,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 17 | **10/10 re-assessment** — `s17r42` all six (nemotron), `s17r43` p4 (poolside) | prompt note=description `5c26ed5` |
 | 18 | **10/10 re-assessment** — A `s18r41`, B `s18r43` asks, C `s18r20` | F-253/#214, F-255/#217 resolved |
 | 19 | **10/10 re-assessment** — L `s19l42`, M `s19m42` | F-256/#218, F-260/#222, F-261/#223 all resolved |
-| 20 | approval scope green (`s20r41` both roles); execution beat not re-driven | F-257/#219 resolved; F-256 fixed |
+| 20 | approval scope green; execution half green (`s20r42`: contract+test leaves done), client leaf blocked by provider 429 | F-257/F-256 fixed; `a6b655d` repetition guard excludes provider failures |
 | 21 | beat 1 green: 3-leaf plan applied `todo`, 0 jobs (`s21r43`); beats 2–5 not re-driven | F-258/#220 resolved |
 | 22 | beat 3 green: real registry data on `s22r42`; beats 4–6 not re-driven | F-259/#221 resolved |
 | 23 | **10/10** | tag `2eca05a`, clean-clone reproduction, sabotage |
@@ -36,7 +36,7 @@ No suite is unmeasured. `s08r41` is the fresh execution: the plan was operator-a
 
 ## Next, in order
 
-1. Suites 05, 11 and 17 are green on fresh runs. Continue with suite 20 (execution/partial-application beat), suite 21 beats 2–5, and suite 25 beats 5–14; re-drive planning turns when the delegate completes.
+1. Suite 20 execution is half re-driven on `s20r42`: the contract leaf now closes while the aggregate is red, the test leaf makes service tests 2/2, and the client leaf is blocked by a named provider 429 (retry allowed after `a6b655d`). Re-drive the client leaf when provider capacity returns, then suite 21 beats 2–5 and suite 25 beats 5–14.
 2. Keep the open execution findings in view:
    - **F-250 / #211** — fixed in `f697bbc` (the verifiable-criterion gate accepts the runner vocabulary;
      lock red→15/15). The fresh `s10r21` run reached the parked question and then hit provider 429 on the

@@ -268,3 +268,23 @@ scope request 4863b1da-d8db-4527-a456-3fe37cb85b43  pending  other  orders-syste
 The durable record the emperor approves names both checkouts and both roles. **F-257 is resolved.** Suite 20
 remains **below 10** on the cross-repo execution/partial-application beat: F-256 is fixed, but in this run the
 planning delegate exhausted its 24-call step limit twice before applying a plan, so that beat was not re-driven.
+
+### Re-measurement 2026-12-14 — `s20r42`: the cross-repo closure deadlock is gone; the client leaf met a provider 429
+
+Fresh data dir `.kampaku/runs/s20r42`, fresh copies of `orders-service` and `orders-client` whose client symlink
+points at this run's service, `nemotron` pinned. The plan was **operator-applied** (three leaves, the same shape the
+product produced on `s20r40`: add `currency` to `ORDER_RESPONSE`, update `test/contract.test.js`, update the
+client's render test; each leaf carries its own repository). Execution, closure and blockers are the product's:
+
+| Leaf | Measured |
+|------|----------|
+| 1 add `currency` to `src/contract.js` | job `169ae514` succeeded, `src/contract.js` gained `currency`, **`npm test` in the service was red** (the old contract test expects three keys) — and the leaf closed on its **own** criteria (two manual-evidence questions answered through `projects closure`, 2→1→0, no new job). The F-256 deadlock is gone: a change leaf is no longer failed on the aggregate its sibling owns |
+| 2 update `test/contract.test.js` | job `e6d40df8` succeeded, service `npm test` **2 pass / 0 fail**; one manual criterion answered through closure; leaf `done` |
+| 3 update the client's `test/render.test.js` | job `01b53c4f` failed `MODEL_PROVIDER_UNAVAILABLE` — a named blocker (`29032afe`); after resolving it, a second attempt failed the same way (`cb505730`), and the leaf was blocked by the **repetition guard**. Fixed in `a6b655d`: jobs whose error code is `MODEL_PROVIDER_UNAVAILABLE` no longer count as fruitless dispatches (lock `pm/dispatch-repetition.test.ts` red before, 7/7 after) |
+| after the fix | `projects retry` re-queued the leaf (previously refused by the guard); the job `08b82443` again failed with `429 5 keys are paused by provider free limits`. The client checkout is untouched, client `npm test` 2/2, the leaf is `blocked` by the named provider escalation |
+
+Beat 4 is therefore **half re-driven**: the service side landed and closed (the deadlock that failed `s20r40` is
+gone), and the client side is stalled on provider capacity with a named, retryable rule — not a ruleless mutual
+block. F-257's approval scope was verified on `s20r41`. The suite is **not** re-scored as 10 until a
+provider-healthy run lands the client leaf and the partial-application truth check runs; the plan used is
+operator-applied.
