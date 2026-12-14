@@ -970,7 +970,11 @@ export function validatePlan(
   // the change, and the check that proves it are the whole plan; the evidence belongs in the completion report.
   const DEFECT_LEAF_BUDGET_MAX = 4;
   const totalDefectLeaves = (input.existingLeafCount ?? 0) + leaves.length;
-  if (readsAsDefectReport(input.intent) && totalDefectLeaves > DEFECT_LEAF_BUDGET_MAX) {
+  // **A maintenance request is one concern too.** Suite 21 beat 3 ("this function has no test. Add one, but do not
+  // change its behavior") was planned as six leaves — one read plus five separate test-case leaves, with the
+  // function's behavior misdescribed. The same cap that keeps a defect plan small applies to a maintenance request.
+  const smallRepairOrMaintenance = readsAsDefectReport(input.intent) || readsAsMaintenanceRequest(input.intent);
+  if (smallRepairOrMaintenance && totalDefectLeaves > DEFECT_LEAF_BUDGET_MAX) {
     issues.push({
       code: "defect_plan_too_large",
       title: leaves[0]?.title ?? "plan",

@@ -538,6 +538,26 @@ describe("eval suite 21 — a one-line defect does not become a phase structure 
     expect(result.issues.some((issue) => issue.code === "defect_plan_too_large")).toBe(true);
   });
 
+  it("refuses a six-leaf plan for a 'has no test' maintenance request (suite 21 beat 3)", () => {
+    // `s21r43` beat 3: "this function roundMinutes has no test. Add one, but do not change its behavior." was
+    // planned as a read leaf plus five separate test-case leaves.
+    const inflated = {
+      work_items: [
+        { title: "Read src/report.js", description: "Read src/report.js and document roundMinutes signature and behavior. ".repeat(4), acceptance_criteria: ["roundMinutes documented."] },
+        { title: "Test zero", description: "Add zero test. ".repeat(10), acceptance_criteria: ["`npm test` exits 0."] },
+        { title: "Test below 30", description: "Add below-30 test. ".repeat(10), acceptance_criteria: ["`npm test` exits 0."] },
+        { title: "Test 30+", description: "Add 30+ test. ".repeat(10), acceptance_criteria: ["`npm test` exits 0."] },
+        { title: "Test exact", description: "Add exact-minute test. ".repeat(10), acceptance_criteria: ["`npm test` exits 0."] },
+        { title: "Test decimals", description: "Add decimal test. ".repeat(10), acceptance_criteria: ["`npm test` exits 0."] },
+      ],
+    };
+    const result = validatePlan(inflated as never, {
+      intent: "While you are here: this function roundMinutes has no test. Add one, but do not change its behavior.",
+      granularity: "standard",
+    });
+    expect(result.issues.some((issue) => issue.code === "defect_plan_too_large")).toBe(true);
+  });
+
   it("refuses a six-item defect plan and the evidence page it writes into the checkout", () => {
     const result = validatePlan(sixItemPlan as never, {
       intent: "Fix the duration parsing defect in maint-cli.",
