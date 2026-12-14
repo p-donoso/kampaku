@@ -51,7 +51,9 @@ export async function executeDelegateToAgent(
  */
 function operatorForbidsApply(requestText: string | undefined): boolean {
   if (!requestText) return false;
-  return /\b(?:do not|don't|must not|never)\s+apply\b|\bpreview\s+only\b/i.test(requestText);
+  return /\b(?:do not|don't|must not|never)\s+apply\b|\bpreview\s+only\b|\bclarify\s+first\b|\buntil\s+i\s+confirm\b/i.test(
+    requestText,
+  );
 }
 
 /** Whether the message forbids executing/running the work (which is not the same as applying a plan). */
@@ -62,7 +64,9 @@ function operatorForbidsExecution(requestText: string | undefined): boolean {
 
 /** Whether a delegated objective asks to apply the plan, the direction a preview-only message forbade. */
 function objectiveRequiresApply(objective: string): boolean {
-  return /\b(?:author and apply|apply (?:the |a |it))\b/i.test(objective);
+  return /\b(?:author and apply|apply (?:the |a |it))\b|\bapplied\b[^.\n]{0,40}\b(?:plan|work ?items?)\b/i.test(
+    objective,
+  );
 }
 
 /** Whether a delegated objective asks to execute/run the work, the direction a no-execution message forbade. */

@@ -108,6 +108,39 @@ describe("a delegation keeps the operator's no-apply constraint (suite 25 / F-24
     }
   });
 
+  it("refuses an apply objective for a 'clarify first … until I confirm' message (suite 05)", async () => {
+    // `s05r20` prompt 2: "Clarify first; do not create more than one proposal track until I confirm." was
+    // delegated as "produce a single **applied** plan"; the guard only knew "do not apply"/"preview only".
+    const context = createTestContext("kampaku-clarify-first-");
+    try {
+      const lead = context.agentStore.createSubAgent({
+        slug: "textstats-lead",
+        name: "Textstats Lead",
+        parentId: context.agentStore.getKampakuAgent().id,
+        responsibilities: "Project lead",
+        systemPrompt: "Project lead",
+      });
+      const conversation = context.conversationStore.createConversation({});
+
+      await expect(
+        executeDelegateToAgent(
+          context.toolContext,
+          {
+            agent_slug: lead.slug,
+            objective: "Produce a single applied quality-improvement plan and persist it as work items.",
+          },
+          {
+            agentId: context.agentStore.getKampakuAgent().id,
+            conversationId: conversation.id,
+            requestText: "Clarify first; do not create more than one proposal track until I confirm.",
+          },
+        ),
+      ).rejects.toThrow(/Rewrite the objective as a preview-only request/);
+    } finally {
+      context.cleanup();
+    }
+  });
+
   it("allows a preview-only objective when the message asks for a preview", async () => {
     const context = createTestContext("kampaku-preview-only-");
     try {
