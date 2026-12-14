@@ -226,3 +226,25 @@ came back `stackProfile: neutral`, so both projects share one check
 [historical suite record](archive/06-greenfield-stranger-repo-2026-10-30.md).
 
 For current open product gaps, consult the [evaluation board](results/BOARD.md).
+
+### F-248 / F-249 — fixed, and both seeds re-driven on `s06r41`
+
+`a77a5cf` (and `a6057c5` for the stack profile). `seedExternalRepository` now commits the seed's own
+paths when the repository has no HEAD yet and reports `initialCommit: true`, so the clone path the product
+recommends carries the README and its check. Lock
+`apps/core/tests/application/a-seeded-checkout-clones-and-checks.test.ts` was red before (both tests, an
+empty clone) and is 2/2 after.
+
+Fresh run `s06r41` (`.kampaku/runs/s06r41`, `nemotron`), prompts 1 and 3:
+
+| Project | Stack | Commit | `make check` | Clone |
+|---------|-------|--------|--------------|-------|
+| `seed-demo` | Node (`node --test tests/*.test.mjs`) | `2785912 chore: seed project` | runs, 0 exit | `git clone file://… && make check` exits 0 |
+| `seed-demo-py` | Python (`python3 -m unittest discover -s tests -v`) | `e84a2b4 chore: seed project` | `Ran 2 tests … OK` | committed tree carries `tests/test_smoke.py` |
+
+Both replies name the initial commit and the exact checks from `repoBootstrap.checks`. One noise item
+observed: `auditLicenseClaim` appended a "states a dependency license" correction to the seed replies
+because the file list names `LICENSE` (the MIT template) — a false positive of the suite-22 license audit,
+not a seed defect; recorded for a later row.
+
+**Binary: pass. Score: 10/10** on the 2026-12-11 re-assessment.
