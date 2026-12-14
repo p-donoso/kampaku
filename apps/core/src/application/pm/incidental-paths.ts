@@ -18,6 +18,9 @@ const INCIDENTAL_DIRECTORIES = new Set([
   ".ruff_cache",
   ".pytype",
   ".hypothesis",
+  // Installed dependencies are a toolchain's own output, never a leaf's deliverable (suite 20 `s20r42`:
+  // the client fixture's `node_modules/@acme/orders-service` link showed as changed at closure).
+  "node_modules",
 ]);
 
 const INCIDENTAL_FILE = /\.py[co]$/i;

@@ -822,6 +822,7 @@ export function reevaluateBlockedWorkItemClosure(
     result,
     ctx.memoryStore,
     ctx.completionCtx,
+    true,
   );
   if (outcome.closed) {
     cancelJobsForWorkItem(
@@ -1037,6 +1038,10 @@ function decideClosureAgainstJob(
    * subtracts them. Absent means the caller cannot read the job and the reading is unchanged.
    */
   store?: Store,
+  /**
+   * Operator re-decision: read the checkout now instead of the job's recorded claim list (F-266).
+   */
+  rederiveFromCheckout = false,
 ): { outcome: "closed" } | { outcome: "refused"; block: ClosureBlock } {
   // The checks this leaf must pass, read with the checkout in hand: a leaf whose criteria name a member of the
   // repository's own runner is judged on that member, and the aggregate belongs to the plan's verification leaf
@@ -1090,6 +1095,7 @@ function decideClosureAgainstJob(
     {
       journalStore,
       requiredChecks,
+      ...(rederiveFromCheckout ? { rederiveFromCheckout: true } : {}),
       // What the checkout already held when this job was released (F-254).
       ...(preExistingPaths ? { preExistingPaths } : {}),
       // One reading for the exemption, the check requirement and the evidence gate: a leaf that may not write is
@@ -1197,6 +1203,7 @@ function attemptWorkItemClosure(
   result: JobResultRecord,
   memoryStore: MemoryStore | undefined,
   completionCtx?: CompletionRecipientContext,
+  rederiveFromCheckout = false,
 ): { closed: boolean; reason?: string; refusal?: ClosureRefusal } {
   const decision = decideClosureAgainstJob(
     pmStore,
@@ -1210,6 +1217,7 @@ function attemptWorkItemClosure(
       ? baselineBefore({ store: completionCtx.store, journalStore }, workItem.projectId, jobId)
       : undefined,
     completionCtx?.store,
+    rederiveFromCheckout,
   );
 
   if (decision.outcome === "refused") {

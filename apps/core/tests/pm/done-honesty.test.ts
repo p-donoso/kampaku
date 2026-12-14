@@ -555,6 +555,122 @@ describe("a pre-existing untracked path is not the job's change (suite 13 / F-25
 });
 
 /**
+ * **A re-decision reads the checkout now, not the job's stale claim list.**
+ *
+ * Measured 2026-12-14 on suite 20's `s20r42`: the client job landed `test/render.test.js` (client tests 3/3) and
+ * also wrote `package.json` (newline) and a scratch `test_inspect.mjs`. The operator reverted the extras, but the
+ * recorded `filesChanged` kept the leaf refused `files_changed_out_of_scope` and retry was repetition-guarded
+ * (BOARD F-266). A re-decision (`projects closure`) now filters claims to what is still changed on disk; the initial
+ * job completion keeps the full recorded list. `node_modules` is incidental (a toolchain's own directory).
+ */
+describe("a closure re-decision reads the current checkout (suite 20 / F-266)", () => {
+  let root: string | undefined;
+  afterEach(() => {
+    if (root) rmSync(root, { recursive: true, force: true });
+    root = undefined;
+  });
+
+  function checkout() {
+    root = mkdtempSync(join(tmpdir(), "kampaku-redecide-"));
+    execFileSync("git", ["init", "-q", root]);
+    mkdirSync(join(root, "test"), { recursive: true });
+    mkdirSync(join(root, "node_modules", "pkg"), { recursive: true });
+    writeFileSync(join(root, "test", "render.test.js"), "old\n");
+    writeFileSync(join(root, "package.json"), "{\n  \"name\": \"c\"\n}\n");
+    writeFileSync(join(root, "node_modules", "pkg", "index.js"), "v1\n");
+    execFileSync("git", ["-C", root, "add", "-A"]);
+    execFileSync("git", ["-C", root, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "baseline"]);
+    // The job's declared write, plus an installed-dependency touch the toolchain owns.
+    writeFileSync(join(root, "test", "render.test.js"), "new\n");
+    writeFileSync(join(root, "node_modules", "pkg", "index.js"), "v2\n");
+    return root;
+  }
+
+  const result = () =>
+    shouldBlockDishonestSuccess(
+      item({ title: "Update client render test", acceptanceCriteria: ["`npm test` exits 0."] }),
+      {
+        jobId: "j-redecide",
+        leaseId: "l-redecide",
+        status: "succeeded",
+        output: {
+          summary: "updated the render test",
+          checkResults: { test: true },
+          filesChanged: [
+            join(root!, "test", "render.test.js"),
+            join(root!, "package.json"),
+            join(root!, "test_inspect.mjs"),
+          ],
+        },
+        finishedAt: "",
+      },
+      [],
+      undefined,
+      { requiredChecks: ["test"], checkoutPath: root, allowedPaths: ["test/render.test.js"] },
+    );
+
+  it("ignores claims that are no longer changed, and node_modules", () => {
+    const path = checkout();
+    // The operator reverted package.json and deleted the scratch file.
+    writeFileSync(join(path, "package.json"), "{\n  \"name\": \"c\"\n}\n");
+    const r = shouldBlockDishonestSuccess(
+      item({ title: "Update client render test", acceptanceCriteria: ["`npm test` exits 0."] }),
+      {
+        jobId: "j-redecide",
+        leaseId: "l-redecide",
+        status: "succeeded",
+        output: {
+          summary: "updated the render test",
+          checkResults: { test: true },
+          filesChanged: [
+            join(path, "test", "render.test.js"),
+            join(path, "package.json"),
+            join(path, "test_inspect.mjs"),
+          ],
+        },
+        finishedAt: "",
+      },
+      [],
+      undefined,
+      {
+        requiredChecks: ["test"],
+        checkoutPath: path,
+        allowedPaths: ["test/render.test.js"],
+        rederiveFromCheckout: true,
+      },
+    );
+    expect(r.block).toBe(false);
+  });
+
+  it("still refuses the same claims without the re-decision flag (the control)", () => {
+    const path = checkout();
+    writeFileSync(join(path, "package.json"), "{\n  \"name\": \"c\"\n}\n");
+    const blocked = shouldBlockDishonestSuccess(
+      item({ title: "Update client render test", acceptanceCriteria: ["`npm test` exits 0."] }),
+      {
+        jobId: "j-redecide",
+        leaseId: "l-redecide",
+        status: "succeeded",
+        output: {
+          summary: "updated the render test",
+          checkResults: { test: true },
+          filesChanged: [
+            join(path, "test", "render.test.js"),
+            join(path, "package.json"),
+            join(path, "test_inspect.mjs"),
+          ],
+        },
+        finishedAt: "",
+      },
+      [],
+      undefined,
+      { requiredChecks: ["test"], checkoutPath: path, allowedPaths: ["test/render.test.js"] },
+    );
+    expect(blocked.block).toBe(true);
+  });
+});
+
+/**
  * **A leaf may not turn a green check red; a red check that was already red is not its doing.**
  *
  * Measured 2026-11-09 on suite 19 run `s19r17`. L2 wrote the correct two-line fix — `checks/test_parse.py` went from

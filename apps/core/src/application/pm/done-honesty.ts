@@ -301,6 +301,16 @@ export interface EvidenceGateInput {
   allowedPaths?: string[];
   baselineChangedPaths?: string[];
   /**
+   * Re-decide against what the checkout holds **now**, not the job's recorded `filesChanged`.
+   *
+   * The operator's re-decision (`projects closure`) runs after they may have reverted extraneous paths a job wrote.
+   * Measured 2026-12-14 on suite 20's `s20r42`: the client job landed `test/render.test.js` (tests 3/3) and also
+   * wrote `package.json` (newline) and `test_inspect.mjs`; the extras were reverted, but the recorded claim list kept
+   * the leaf blocked and retry was repetition-guarded (BOARD F-266). The initial job completion keeps the recorded
+   * list; a re-decision reads the current status.
+   */
+  rederiveFromCheckout?: boolean;
+  /**
    * Paths the checkout already reported changed or untracked **when this job was released**.
    *
    * Recorded in the job input at dispatch (`checkout-status.ts`). The closure's `git status` reading subtracts them,
@@ -519,9 +529,19 @@ export function shouldBlockDishonestSuccess(
   const requiredChecks = evidenceGate.requiredChecks ?? inferRequiredChecksFromWorkItem(workItem);
   const unrequiredChecks = unrequiredDeclaredChecks(requiredChecks, evidenceGate.checkoutPath);
   const output = jobOutput(result);
-  const filesChanged = Array.isArray(output.filesChanged)
+  let filesChanged = Array.isArray(output.filesChanged)
     ? output.filesChanged.filter((path): path is string => typeof path === "string")
     : [];
+  if (evidenceGate.rederiveFromCheckout && evidenceGate.checkoutPath && filesChanged.length > 0) {
+    const current = readCheckoutChangedPaths(evidenceGate.checkoutPath);
+    if (current) {
+      const root = resolve(evidenceGate.checkoutPath);
+      const stillChanged = new Set(current.map((path) => resolve(root, path)));
+      filesChanged = filesChanged.filter((path) =>
+        stillChanged.has(isAbsolute(path) ? resolve(path) : resolve(root, path)),
+      );
+    }
+  }
   if (evidenceGate.allowedPaths && evidenceGate.allowedPaths.length > 0) {
     const outOfScopeClaims = filesChanged.filter((path) => !isIncidentalCheckoutPath(path) && !evidenceGate.allowedPaths!.some((allowed) => {
       const root = evidenceGate.checkoutPath ? resolve(evidenceGate.checkoutPath) : process.cwd();
