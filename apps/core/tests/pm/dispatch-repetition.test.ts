@@ -71,6 +71,22 @@ describe("dispatch repetition", () => {
     expect(REPETITION_LIMIT).toBe(2);
   });
 
+  it("does not count provider-unavailable failures as fruitless dispatches (suite 20)", () => {
+    const jobs = [job("j1", "failed", "w-1"), job("j2", "failed", "w-1")];
+    const provider = readDispatchRepetition({
+      jobs,
+      workItemId: "w-1",
+      closed: false,
+      providerFailed: () => true,
+    });
+    expect(provider.dispatches).toBe(2);
+    expect(provider.fruitless).toBe(0);
+    expect(provider.stop).toBeUndefined();
+
+    // The control: the same failures without the provider code still stop the leaf.
+    expect(readDispatchRepetition({ jobs, workItemId: "w-1", closed: false }).stop).toBeDefined();
+  });
+
   it("ignores jobs that belong to another leaf", () => {
     const reading = readDispatchRepetition({
       jobs: [job("j1", "failed", "w-2"), job("j2", "failed", "w-2")],

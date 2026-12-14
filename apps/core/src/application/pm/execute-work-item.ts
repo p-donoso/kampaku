@@ -369,11 +369,16 @@ export async function executeWorkItem(
   // surviving slice spent the same turn discovering the same wall — four items and three jobs for one answer the first
   // job had already given (BOARD F-195). The failure path is the repetition guard below, which now counts across the
   // split, and the blocker the job filed; neither of them is improved by more tree.
+  const providerFailed = (jobId: string) => {
+    const error = ctx.store.getJobResult(jobId)?.error as Record<string, unknown> | undefined;
+    return error?.code === "MODEL_PROVIDER_UNAVAILABLE";
+  };
   const alreadyRan = readDispatchRepetition({
     jobs: ctx.store.listJobs(),
     workItemId: workItem.id,
     closed: false,
     lineage: splitLineage(ctx.pmStore, workItem),
+    providerFailed,
   }).dispatches > 0;
   if (!alreadyRan && isOverweightLeaf(workItem)) {
     ensureLeafSplitWorkItem(ctx.pmStore, ctx.agentStore, ctx.store, workItem);
@@ -466,6 +471,7 @@ export async function executeWorkItem(
     workItemId: workItem.id,
     closed: (workItem.status as string) === "done",
     lineage,
+    providerFailed,
   });
   if (repetition.stop) {
     ctx.pmStore.updateWorkItem(workItem.id, { status: "blocked" });
