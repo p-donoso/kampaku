@@ -31,6 +31,26 @@ describe("worker-verification", () => {
     expect(results.get("test")).toBe(true);
   });
 
+  it("records a failed run_check error JSON as failed, not passed (suite 21 s21r43)", () => {
+    // Suite 21 `s21r43` job `71db8c63`: the worker called run_check for lint/typecheck/build on a project that
+    // declares only `test`; run_check answered {"ok":false,"error":"This repository declares no "lint" check..."}.
+    // Recorded as passed: true, checkResults claimed all four checks passed, and the beat-5 summary repeated it.
+    const results = new Map<string, boolean>();
+    recordCheckResult(
+      results,
+      JSON.stringify({
+        ok: false,
+        error: 'This repository declares no "lint" check. Discovered toolchains: node (package.json).',
+      }),
+      "lint",
+    );
+    expect(results.get("lint")).toBe(false);
+    // A legacy plain-text run_check output still counts as success when the tool did not throw.
+    const legacy = new Map<string, boolean>();
+    recordCheckResult(legacy, "all good", "test");
+    expect(legacy.get("test")).toBe(true);
+  });
+
   it("does not infer test:e2e from planner boilerplate outside acceptance criteria", () => {
     const prompt = [
       "Implement rectangle tool",

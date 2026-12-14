@@ -110,6 +110,13 @@ export function recordCheckResult(
       results.set(parsed.script, parsed.ok === true);
       return;
     }
+    // A tool error returns `{"ok":false,"error":"…"}` without `script` (measured 2026-12-14 on suite 21 `s21r43`:
+    // run_check for an undeclared `lint`/`typecheck`/`build` was recorded passed:true because the missing `script`
+    // fell through to the legacy-success branch, and the summary reported four checks passed where one existed).
+    if (typeof parsed.ok === "boolean" && scriptHint) {
+      results.set(scriptHint, parsed.ok);
+      return;
+    }
   } catch {
     // Legacy plain-text run_check output counts as success if the tool did not throw.
   }
