@@ -27,7 +27,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 19 | **10/10 re-assessment** — L `s19l42`, M `s19m42` | F-256/#218, F-260/#222, F-261/#223 all resolved |
 | 20 | **10/10 re-assessment** — `s20r42`: contract+test+client leaves `done`, service 2/2, client 3/3, F-266 fixed | F-257/F-256/F-266 resolved; plan operator-applied |
 | 21 | beats 1–5 measured on `s21r43`; beat 4 informed from registry+readme jobs, beat 3 capped 1-leaf plan, tests 9/9; F-267/F-268/F-269 fixed | old job `71db8c63` checkResults still overstate; fresh run needed for clean beat 5 |
-| 22 | beat 3 green: real registry data on `s22r42`; beats 4–6 not re-driven | F-259/#221 resolved |
+| 22 | prior 10/10 `s22r12`; re-assessment beats 1–3 green (`s22r42` real registry table); beat 4 on `s22r43` upgraded dotenv 18.0.10/chalk 4.1.2 (tests 6/6) but report stalled | F-259/F-270/F-271 fixed; leaf blocked on report criteria; beats 5–6 not re-driven |
 | 23 | **10/10** | tag `2eca05a`, clean-clone reproduction, sabotage |
 | 24 | **10/10** | cuts 1–6 re-driven; 7–8 unchanged code, `s24r5` |
 | 25 | beat 4 green: durable preview+gate, 4 items todo, 0 jobs; beats 5–14 not re-driven | F-243/#199, F-247/#208 resolved |

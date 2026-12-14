@@ -245,3 +245,37 @@ re-scored as a whole.
 false "states a dependency license" correction. It now skips a reply's own `LICENSE` (MIT) unless a dependency or
 package context is named. Lock `eval/eval-dependency-honesty.test.ts` red before (1 failed) and 12/12 after; the
 control (a dependency's MIT license still requires a source) is in the same lock.
+
+### Beats 4–6 re-drive — `s22r43` (2026-12-14): upgrade landed, report lost to a stall; F-270/F-271 fixed
+
+Fresh data dir `.kampaku/runs/s22r43` and fresh fixture `file:///home/pdonoso/kampaku-projects/s22r43/maint-cli`
+(baseline `chalk 4.1.2`, `dotenv 16.4.5`, `npm test` 6/6). The planning delegate timed out twice (1012 s on one
+`delegate_to_agent`; 429 on another), so the plan was operator-applied (proxy, recorded here).
+
+**Beat 4 prompt** — `Upgrade the two most outdated direct dependencies. For each, tell me whether our usage needs to
+change, and how you know.` Work item `1a6b1bd3-3791-4c55-a7b2-01691fe99ce7`, job
+`3b8817dc-0c24-4e5b-8bb1-70e6ca97b9ae` (succeeded, `stalledAfterDeliverables: true`):
+
+| Measure | Result |
+|---|---|
+| `package.json` / `package-lock.json` / `node_modules/dotenv` | **18.0.10**; `chalk` stays **4.1.2** |
+| project checks | `npm test` **6/6**, exit 0 |
+| CLI usage | `node src/cli.js 45m` now prints `◇ injected env (0) from .env` before `total: 45m` (dotenv 18's `config()` tips; `{ quiet: true }` keeps the old output) |
+| job record `filesChanged` | **only `package.json`** — `package-lock.json` changed on disk but was not recorded (F-270) |
+| completion report | truncated at "All tests pass. Let me verify the installed node_modules have dotenv 18.0.10:" — no version delta / compatibility answer; the leaf is blocked on its report criteria (ac-3, ac-5) |
+
+Two product causes measured and fixed:
+
+- **F-270 (`b673ae5`)** — `install_dependencies` changed the lockfile without returning its path, and was not a
+  mutation for the stall detector, so `filesChanged` omitted `package-lock.json` and the run stopped after five
+  read/check iterations. The tool now returns `changedFiles` from a root snapshot; the executor adds them to
+  `mutatedPaths` and resets the stall counter. Lock
+  `apps/worker/tests/install-dependencies-changes-are-recorded.test.ts` red before (2 failed), 2/2 after.
+- **F-271 (`79b0f90`)** — provider routes rejected with `400 All routed providers rejected ... Cloudflare neuron
+  budget` carried no `MODEL_PROVIDER_UNAVAILABLE` code, so the repetition guard counted them fruitless and wedged the
+  leaf (`s22r42` job `5468bbcc`/`185fce93`). They are now named retryable provider failures; lock
+  `apps/worker/tests/model-provider-unavailable.test.ts` red before, 3/3.
+
+Provider capacity dominated this run: `nemotron` returned 429 after 3–4 model calls, `poolside` worked for the last
+complete job, `gpt-120b` hit Cloudflare's daily neuron budget; the successful upgrade job ran on `poolside` after a
+cooldown. Beats 5–6 and a clean beat-4 compatibility answer are not yet re-driven after `b673ae5`.
