@@ -485,6 +485,14 @@ export interface RepoBootstrapResult {
   initializedRepository?: boolean;
   /** Set when git is unavailable, so the caller is not misled into thinking a repo exists. */
   gitUnavailable?: boolean;
+  /**
+   * True when this call made the initial commit of the seed.
+   *
+   * Measured 2026-12-10 on suite 06's `s06r20`: `initializedRepository: true` and seven files seeded, but no
+   * commit — a clone of the recommended URL was empty and its `make check` failed. A repository a stranger cannot
+   * clone is not initialized in the sense the reply claims (BOARD F-248).
+   */
+  initialCommit?: boolean;
   /** Which profile wrote this checkout: `neutral`, or the named stack when one was recognised. */
   stackProfile: StackProfile;
   /** The stack the emperor named, echoed even when no profile matched it. */
@@ -591,6 +599,44 @@ export function seedExternalRepository(
     writeIfMissing(repoPath, "tests/smoke.test.mjs", NODE_SMOKE_TEST, result);
   } else {
     writeIfMissing(repoPath, "Makefile", NEUTRAL_MAKEFILE, result);
+  }
+
+  // **The seed commits what it wrote, so the stranger's clone carries the README and its check.** Only when the
+  // repository has no commit yet (an existing history is never rewritten) and only the seed's own paths.
+  if (!result.gitUnavailable && existsSync(join(repoPath, ".git"))) {
+    const hasHead = (() => {
+      try {
+        execFileSync("git", ["-C", repoPath, "rev-parse", "--verify", "HEAD"], { stdio: "ignore" });
+        return true;
+      } catch {
+        return false;
+      }
+    })();
+    const files = [...result.seeded, ...result.skipped].filter((path) => existsSync(join(repoPath, path)));
+    if (!hasHead && files.length > 0) {
+      try {
+        execFileSync("git", ["-C", repoPath, "add", "--", ...files], { stdio: "ignore" });
+        execFileSync(
+          "git",
+          [
+            "-C",
+            repoPath,
+            "-c",
+            "user.name=Kampaku",
+            "-c",
+            "user.email=kampaku@localhost",
+            "commit",
+            "-q",
+            "-m",
+            "chore: seed project",
+          ],
+          { stdio: "ignore" },
+        );
+        result.initialCommit = true;
+      } catch {
+        // Leave the tree uncommitted and let the caller see `initialCommit` absent; never hide the files.
+      }
+    }
   }
 
   return result;
