@@ -236,6 +236,39 @@ function recordCriterionDecision(
   // reporting it — measured while writing this: after a direct rejection the project still read
   // `pending_questions` for a gate that had been decided (BOARD F-088).
   if (ctx.questionStore) {
+    // **The gate may already be open.** The closure refusal raises one question per undecidable criterion; accepting
+    // the criterion through `projects closure` must answer *that* question, not ask a second one with a slightly
+    // different signature (the refusal reason/options can differ). Measured 2026-12-11 on suite 11's `s11r20`:
+    // the item closed but the original three questions stayed pending (#215).
+    const manualId = `manual-evidence:${workItem.id}:${input.criterionId}`;
+    const pendingMatches = ctx.questionStore
+      .list("pending")
+      .filter((candidate) => candidate.question.includes(manualId));
+    const answerText = `${input.accept ? ACCEPT_OPTION : REJECT_OPTION}\n\n${input.notes} (decided by ${input.by})`;
+    if (pendingMatches.length > 0) {
+      for (const question of pendingMatches) {
+        ctx.questionStore.answer(question.id, answerText, KAMPAKU_AGENT_ID);
+      }
+      const question = pendingMatches[pendingMatches.length - 1]!;
+      const applied = applyAnsweredManualEvidence(
+        { ...ctx, questionStore: ctx.questionStore },
+        {
+          questionText: question.question,
+          answer: answerText,
+          answeredByAgentId: KAMPAKU_AGENT_ID,
+          workItemId: workItem.id,
+        },
+      );
+      return {
+        entryId: question.id,
+        summary: `criterion ${input.criterionId} ${outcome} by ${input.by} (question ${question.id})`,
+        outcome: {
+          status: applied.workItemStatus ?? workItem.status,
+          ...(applied.reason ? { reason: applied.reason } : {}),
+          ...(applied.refusal ? { refusal: applied.refusal } : {}),
+        },
+      };
+    }
     const opened = openManualEvidenceGateForCriterion({
       workItem,
       criterion: { criterionId: criterion.id, text: criterion.text },
