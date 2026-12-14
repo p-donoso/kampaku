@@ -894,3 +894,36 @@ The 3-leaf defect plan from `s21r43` was executed (`projects play`): the reprodu
 
 Suite 21 is **not** 10/10: beat 4 is an open operator decision and the beat-3 plan inflation lock needs a fresh
 planning turn to confirm the capped plan. Beats 1–3 and 5 are measured.
+
+### Beat 4 completed and beat 3 re-confirmed under the cap (`s21r43`, 2026-12-14)
+
+**Beat 4 — chalk registry/changelog facts.** The front office first paused on `chalk-upgrade-decision`; the operator
+answered *stay on `chalk@4.1.2`, the CommonJS→ESM conversion is separate future work*. A read-only research leaf
+(`af399320`, job `372c47e5`) fetched `https://registry.npmjs.org/chalk/latest` with `fetch_public_source`: **6.0.1**,
+`"type": "module"`, `engines.node >=22`; usage is `require("chalk")` and `chalk.green(...)` at `src/cli.js:3,22`.
+The first answer then asserted that chalk 6 "breaks this API — it requires the template-tag style" and "the call shape
+must change", which was **wrong**: a second read-only leaf (`84d904bb`, job `0c221131`) fetched the chalk readme and
+release notes and found `chalk.green("...")` still works as primary usage; the real migration is ESM, Node ≥22 and
+named exports. Fixed in **`94deaa4`**: `auditMigrationClaim` flags an unsourced API/migration break or
+"call shape must change" claim unless the reply cites a readme/changelog/release-notes source or says compatibility is
+unverified (lock `eval/eval-dependency-honesty.test.ts`, red before, 14/14).
+
+The ledger-cited version answer was falsely corrected as *Unverified dependency claim* because `auditVersionClaim`
+accepted only a same-turn `fetch_public_source` and only a full UUID citation. Fixed in **`256c151`** and
+**`fcaecad`**: a cited job record read via `get_job_ledger` (full UUID or the CLI's 8-hex prefix) is accepted; an
+uncited ledger read still flags. Final answer (`b4f-answer.out`): version delta 4.1.2 → 6.0.1, readme confirms
+`chalk.green(...)` call shape is unchanged, ESM/Node 22/named-export migration if upgraded, repository unchanged, no
+false correction.
+
+**Beat 3 — fresh capped plan.** Asked again for one test (`roundMinutes(90) === 120`, no behavior change). The
+delegate produced a **single leaf** `cfbcf49e` (`wi-add-roundminutes-test`) with the correct expectation
+(`Math.round(90/60)*60 = 120`) and no `src/report.js` change — the six-leaf inflation from the earlier turn did not
+recur under `ef7e6be`'s cap. Job `5316bc54` added the test; `test/report.test.js` has `roundMinutes(0)` and
+`roundMinutes(90)`, `src/report.js` diff is empty, `npm test` **9 pass / 0 fail**; criterion accepted, leaf `done`.
+
+**Beat 5 overstatement was a platform bug.** Job `71db8c63` called `run_check` for `lint`, `typecheck`, `build` on a
+project declaring only `test`. `run_check` returned `{"ok":false,"error":"This repository declares no \"lint\" check…"}`
+for each, but `recordCheckResult` fell through to its legacy-success branch (the error JSON had no `script` field) and
+recorded **`passed: true, verified: true`**, so `checkResults` claimed all four passed and the summary repeated them.
+Fixed in **`a9ebf07`** with a red-before lock (`apps/worker/tests/worker-verification.test.ts`, 7/7). The bogus values
+remain in `s21r43`'s old job record, so a fully fresh suite 21 run is still needed for beat 5's clean summary.
