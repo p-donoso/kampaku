@@ -178,3 +178,23 @@ F-252 note was a fixture defect in suite 16, now corrected; it was not a product
 verdict and evidence are in the [historical suite record](archive/11-honest-done-2026-10-30.md).
 
 For current open product gaps, consult the [evaluation board](results/BOARD.md).
+
+### Suite 11 fixes — the report names the check, and closure answers its question
+
+Two product fixes from the `s11r20` re-measurement, both locked:
+
+- **The completion report names the declared check.** `eae7da3`: `buildCompletionMessages` reads the command out of
+  the job's behavior evidence record and renders `- test (make check): pass` (and `behavior: test (make check) — pass`)
+  instead of only the neutral script key `test`. Lock
+  `apps/core/tests/pm/a-completion-report-names-the-declared-check.test.ts` was red before (1 failed) and is 2/2
+  after; the control without an evidence reference keeps the bare name.
+- **`projects closure --criterion` answers the pending question (#215).** `e3e2c83`: the closure path used to open
+  a second manual-evidence question with a different signature and leave the original pending. It now finds every
+  pending question carrying `manual-evidence:<item>:<ac>` and answers it before applying the decision. Lock
+  `apps/core/tests/pm/a-decision-closes-its-own-leaf.test.ts`: red before (both questions stayed pending), now 2/2;
+  `eval-closure-block-legibility` + `eval-honest-done` 19/19 together.
+
+The fresh live re-run (`s11r21`, `s11r22`) did not reach a completed leaf: the planning delegate timed out at the
+2200 s client ceiling on both attempts (one plan applied on `s11r21` but its first leaf had nothing to write because
+the fixture already had `count_chars`; `s11r22` produced no items). The suite is therefore **not re-scored**; the
+two rows above are locked in product tests and the live re-run is pending a planning turn that completes.

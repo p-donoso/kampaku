@@ -16,7 +16,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 05 | fail, clarify re-dispatched | F-243 / #199 |
 | 06 | **10/10 re-assessment** — `s06r41` clone green, Python profile | F-248/#209, F-249/#210 resolved |
 | 10 | **10/10 re-assessment** — `s10r21` plan applied, `todo` | F-250/#211 resolved |
-| 11 | fail, report misnames the check | F-250 / #211; duplicate gates #215 |
+| 11 | report + #215 fixed and locked; live re-run timed out in planning | #215 closed |
 | 12 | **10/10 re-assessment** — `s12r42` 1 record, 0 gates, approve 400 | F-251/#212 resolved |
 | 13 | **10/10 re-assessment** — resume+cancel fresh `s13r41` | F-254/#216 resolved |
 | 15 | **10/10 re-assessment** — prompts 1–4 measured; F-265 parked on `s15r44` | F-265/#227 resolved |
@@ -36,7 +36,7 @@ No suite is unmeasured. `s08r41` is the fresh execution: the plan was operator-a
 
 ## Next, in order
 
-1. F-258 is resolved on `s21r43` (3-leaf defect plan applied, 0 jobs); the apply-without-intent crash it exposed is fixed (`ee760d5`). Continue with the remaining suites 05, 11, 17, 20 (execution beat), suite 21 beats 2–5, and suite 25 beats 5–14. Re-drive runs when the delegate completes; note `59d7a2b` fixed the false license-audit correction on seed replies.
+1. Suite 11 report naming (`eae7da3`) and closure-question answer (`e3e2c83`, #215) are fixed and locked; the live re-run timed out in the planning delegate, so re-drive suite 11 when a planning turn completes. Continue with suites 05, 17, 20 (execution beat), 21 beats 2–5, and 25 beats 5–14.
 2. Keep the open execution findings in view:
    - **F-250 / #211** — fixed in `f697bbc` (the verifiable-criterion gate accepts the runner vocabulary;
      lock red→15/15). The fresh `s10r21` run reached the parked question and then hit provider 429 on the
