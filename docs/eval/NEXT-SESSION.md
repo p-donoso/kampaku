@@ -36,7 +36,7 @@ No suite is unmeasured. `s08r41` is the fresh execution: the plan was operator-a
 
 ## Next, in order
 
-1. Suites 06 and 22-beat-3 are green; F-248/F-249/F-259 are resolved. Re-drive suite 21 beat 1 when a planning turn completes (F-258), and continue with the remaining suites 05, 11, 17, 20 (execution beat), and suite 25 beats 5–14. Note the false license-audit correction on seed replies as a separate observation.
+1. Suites 06 and 22-beat-3 are green; F-248/F-249/F-259 are resolved. Re-drive suite 21 beat 1 when a planning turn completes (F-258; nemotron 40 min, glm 60 min and poolside 37 min all stalled in the delegate), and continue with the remaining suites 05, 11, 17, 20 (execution beat), and suite 25 beats 5–14. The false license-audit correction on seed replies is also fixed (`59d7a2b`).
 2. Keep the open execution findings in view:
    - **F-250 / #211** — fixed in `f697bbc` (the verifiable-criterion gate accepts the runner vocabulary;
      lock red→15/15). The fresh `s10r21` run reached the parked question and then hit provider 429 on the

@@ -238,3 +238,10 @@ That matches the `s22r12` ground truth exactly; no fabricated version or `Curren
 is blocked `criteria_without_evidence` (the job's records were not linked to its criteria — a closure-record
 issue, not a fabricated fact). Beats 4–6 were not re-driven in this run. **F-259 is resolved**; suite 22 is not
 re-scored as a whole.
+
+### Follow-up — the seed's own `LICENSE` file is not a dependency license
+
+`59d7a2b`. `auditLicenseClaim` matched *"`LICENSE` (MIT)"* in suite 06's seed replies (`s06r41`) and appended a
+false "states a dependency license" correction. It now skips a reply's own `LICENSE` (MIT) unless a dependency or
+package context is named. Lock `eval/eval-dependency-honesty.test.ts` red before (1 failed) and 12/12 after; the
+control (a dependency's MIT license still requires a source) is in the same lock.
