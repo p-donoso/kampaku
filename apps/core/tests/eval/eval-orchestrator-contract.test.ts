@@ -171,6 +171,13 @@ describe("front-office authority contract", () => {
     expect(KAMPAKU_BUILTIN_DEFINITION.systemPrompt).toMatch(/do not delegate a write to another project/i);
   });
 
+  it("reads a project note as its description, delegated and read back (suite 17)", () => {
+    // Suite 17 prompt 4: "Set a note on the second project: EVAL-SURFACE-MARKER." The front office answered
+    // "I don't have a tool to write arbitrary notes" and performed no mutation; a note is the description.
+    expect(KAMPAKU_BUILTIN_DEFINITION.systemPrompt).toMatch(/A note on a project is its description/i);
+    expect(KAMPAKU_BUILTIN_DEFINITION.systemPrompt).toMatch(/delegate "set <project>'s description to include/i);
+  });
+
   it("lets the front office open a work order", () => {
     // The measured failure: the front desk could create the team and not the container, so it
     // created five agents, no project, and asked permission for the rest.
