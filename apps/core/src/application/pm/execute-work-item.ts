@@ -348,6 +348,7 @@ export function splitLineage(
 export async function executeWorkItem(
   ctx: ExecuteWorkItemContext,
   workItemId: string,
+  options: { operatorRetry?: boolean } = {},
 ): Promise<ExecuteWorkItemResult> {
   const workItem = ctx.pmStore.getWorkItem(workItemId);
   if (!workItem) {
@@ -472,6 +473,7 @@ export async function executeWorkItem(
     closed: (workItem.status as string) === "done",
     lineage,
     providerFailed,
+    clearedByOperator: options.operatorRetry === true,
   });
   if (repetition.stop) {
     ctx.pmStore.updateWorkItem(workItem.id, { status: "blocked" });
@@ -664,7 +666,7 @@ export async function retryWorkItem(
   });
 
   try {
-    return await executeWorkItem(ctx, workItemId);
+    return await executeWorkItem(ctx, workItemId, { operatorRetry: true });
   } catch (error) {
     /**
      * **A refused retry is not a status change.** The reset above is what lets the dispatcher see a runnable item,

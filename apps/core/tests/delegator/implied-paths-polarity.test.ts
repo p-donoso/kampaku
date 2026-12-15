@@ -58,3 +58,19 @@ describe("a path a text forbids is not a path it asks for", () => {
     expect(extractImpliedFilePaths(frozen)).toEqual(["src/textstats/stats.py"]);
   });
 });
+
+describe("Go module manifests are deliverables (suite 25 / s25r43 beat 5)", () => {
+  it("recognises go.mod in a leaf's allowed write paths", () => {
+    const desc =
+      "Allowed write paths: cmd/server/main.go, internal/server/handler.go, internal/server/router.go, " +
+      "internal/server/config.go, go.mod, AGENTS.md";
+    expect(extractImpliedFilePaths(desc)).toEqual([
+      "cmd/server/main.go",
+      "internal/server/handler.go",
+      "internal/server/router.go",
+      "internal/server/config.go",
+      "go.mod",
+      "AGENTS.md",
+    ]);
+  });
+});

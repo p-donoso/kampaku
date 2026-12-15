@@ -75,6 +75,13 @@ export function readDispatchRepetition(input: {
    * `s20r42`: two 429 failures hit `REPETITION_LIMIT`.
    */
   providerFailed?: (jobId: string) => boolean;
+  /**
+   * The operator explicitly chose to retry this blocked leaf (`projects retry`): the guard's history is reported but
+   * does not refuse the dispatch. Measured 2026-12-15 on suite 25's fresh `s25r43` beat 5: two failed jobs left
+   * `svc-svc-001` blocked; after the operator installed Go and the lead updated the leaf's declared paths, `projects
+   * retry` could not re-dispatch because the history counted the two earlier failures — there was no deliberate clear.
+   */
+  clearedByOperator?: boolean;
 }): RepetitionReading {
   const lineage = new Set([input.workItemId, ...(input.lineage ?? [])]);
   const mine = input.jobs.filter((job) => {
@@ -95,7 +102,7 @@ export function readDispatchRepetition(input: {
     dispatches: mine.length,
     fruitless: fruitless + (input.closed ? 0 : succeeded),
   };
-  if (reading.fruitless >= REPETITION_LIMIT) {
+  if (reading.fruitless >= REPETITION_LIMIT && input.clearedByOperator !== true) {
     reading.stop = {
       reason:
         `This leaf has been dispatched ${reading.dispatches} time(s) and has not closed ` +
