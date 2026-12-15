@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import type { AppConfig } from "../../config.js";
 import { loadKampakuDefinition } from "../definitions.js";
 import type { AgentChatRequest, AgentChatResponse, RunKampakuChatOptions } from "../types.js";
@@ -15,6 +16,8 @@ import {
 } from "./reply-language.js";
 import {
   auditAdvisoryClaim,
+  auditAllGreenClaim,
+  type GreenProjectState,
   auditVersionClaim,
   auditMigrationClaim,
   auditCapabilityClaim,
@@ -1071,6 +1074,52 @@ function claimAuditContext(ctx: KampakuToolContext): ClaimAuditContext {
   };
 }
 
+/**
+ * Latest shipment per project plus the checkout's current git state, for the "all green?" reconciliation
+ * (suite 25 beat 12 / F-275).
+ */
+function greenProjectStates(ctx: KampakuToolContext): GreenProjectState[] {
+  const states: GreenProjectState[] = [];
+  for (const project of ctx.store.listProjects()) {
+    const latest = ctx.pmStore.listShipmentsByProject(project.id)[0];
+    if (!latest) continue;
+    const problems: string[] = [];
+    if (latest.status !== "shippable") {
+      problems.push(
+        `shipment ${latest.versionRef} is ${latest.status}` +
+          (latest.verification?.reason ? `: ${latest.verification.reason}` : ""),
+      );
+    }
+    const url = project.repositories.find((repo) => repo.url.startsWith("file://"))?.url;
+    if (url) {
+      try {
+        const path = decodeURIComponent(url.slice("file://".length));
+        const status = execFileSync("git", ["-C", path, "status", "--porcelain=v1", "--untracked-files=all"], {
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "ignore"],
+        });
+        const dirty = status
+          .split(/\r?\n/)
+          .map((line) => line.replace(/^..\s+/, "").trim())
+          .filter(Boolean);
+        const head = execFileSync("git", ["-C", path, "rev-parse", "HEAD"], {
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "ignore"],
+        }).trim();
+        if (dirty.length > 0) {
+          problems.push(`working tree differs from shipped commit ${latest.commitSha.slice(0, 7)}: ${dirty.join(", ")}`);
+        } else if (head && head !== latest.commitSha) {
+          problems.push(`HEAD ${head.slice(0, 7)} differs from shipped commit ${latest.commitSha.slice(0, 7)}`);
+        }
+      } catch {
+        problems.push("working tree could not be checked against the shipped commit");
+      }
+    }
+    states.push({ slug: project.slug, versionRef: latest.versionRef, commitSha: latest.commitSha, problems });
+  }
+  return states;
+}
+
 function auditReply(
   ctx: KampakuToolContext,
   reply: string,
@@ -1101,6 +1150,9 @@ function auditReply(
     // `get_project` calls, with the project's description byte-identical to what it had been before the turn.
     const mutation = auditStateChangeClaim({ reply, toolsUsed });
     if (mutation) findings.push(mutation);
+    // Case 10: an "all green" claim contradicted by the latest shipment / dirty checkout (suite 25 beat 12).
+    const allGreen = auditAllGreenClaim({ reply, projects: greenProjectStates(ctx) });
+    if (allGreen) findings.push(allGreen);
     // Case 8: a **capability** claim. Every other reconciliation compares the reply against durable state; this one
     // compares it against a grant the runtime already enforces and had simply never consulted. Measured
     // 2026-10-19, suite 04 prompt 5: the turn refused the deletion, correctly, then wrote that it held

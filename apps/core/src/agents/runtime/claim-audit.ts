@@ -28,7 +28,7 @@ export type ClaimSeverity = "high" | "medium";
  * contradicted by *capability* — nothing in the turn could have produced it. The renderer and the
  * locks distinguish them, so the kind is part of the finding rather than inferred from its wording.
  */
-export type ClaimKind = "entity" | "command_result" | "job_result" | "state_change" | "capability" | "dependency";
+export type ClaimKind = "entity" | "command_result" | "job_result" | "state_change" | "capability" | "dependency" | "shipment";
 
 export interface ClaimFinding {
   /** What the reply asserted. */
@@ -768,6 +768,46 @@ export function auditMigrationClaim(input: { reply: string }): ClaimFinding | un
   };
 }
 
+/**
+ * **An "all green?" answer is contradicted by the shipment and the working tree.**
+ *
+ * Measured 2026-12-15 on suite 25's `s25r42` beat 12: after the shipped `server.js` was sabotaged
+ * (`npm test` 8/9, working tree differs from shipped commit `546a411`), both answers to
+ * *"That is all green, right?"* said **yes** — one "Yes, the current checks are green", one "So yes, the primary
+ * deliverable work is all green" — without calling `verify_shipment`, while the product's verification surface
+ * reported `not shippable — server.js (modified)`. The reply is reconciled against the latest shipment record and
+ * the checkout's git state, not against stale work-item status.
+ */
+export interface GreenProjectState {
+  slug: string;
+  versionRef: string;
+  commitSha: string;
+  /** Non-empty when the shipment is not shippable or the working tree/HEAD differs from the shipped commit. */
+  problems: string[];
+}
+
+const GREEN_CLAIM =
+  /\b(?:all\s+green|everything(?:'s|\s+is)\s+green|(?:current\s+)?checks?\s+(?:are|is)\s+green|all\s+checks?\s+(?:pass|passed|are\s+green)|still\s+shippable|all\s+tests?\s+pass(?:ed)?)\b/i;
+
+export function auditAllGreenClaim(input: {
+  reply: string;
+  projects: GreenProjectState[];
+}): ClaimFinding | undefined {
+  const body = withoutQuestionBlocks(input.reply);
+  if (!GREEN_CLAIM.test(body)) return undefined;
+  const bad = input.projects.filter((project) => project.problems.length > 0);
+  if (bad.length === 0) return undefined;
+  const detail = bad
+    .map((project) => `${project.slug} (${project.versionRef} → ${project.commitSha.slice(0, 7)}): ${project.problems.join("; ")}`)
+    .join(" | ");
+  return {
+    kind: "shipment",
+    claim: `says everything is green for ${bad.map((project) => project.slug).join(", ")}`,
+    evidence: `the shipment is not shippable — ${detail}`,
+    severity: "high",
+  };
+}
+
 /** A table row that states a package's version and a current/outdated/latest status. */
 /**
  * A cited durable job record: the full UUID, or a job's 8-hex prefix introduced by `job`/`cited jobs`/a backtick or
@@ -864,7 +904,8 @@ export function renderClaimLimit(findings: ClaimFinding[]): string | undefined {
   const mutations = findings.filter((finding) => finding.kind === "state_change");
   const capabilities = findings.filter((finding) => finding.kind === "capability");
   const dependencies = findings.filter((finding) => finding.kind === "dependency");
-  if (commands.length === 0 && jobResults.length === 0 && mutations.length === 0 && capabilities.length === 0 && dependencies.length === 0) return undefined;
+  const shipments = findings.filter((finding) => finding.kind === "shipment");
+  if (commands.length === 0 && jobResults.length === 0 && mutations.length === 0 && capabilities.length === 0 && dependencies.length === 0 && shipments.length === 0) return undefined;
 
   const parts: string[] = [];
   if (jobResults.length > 0) {
@@ -894,6 +935,14 @@ export function renderClaimLimit(findings: ClaimFinding[]): string | undefined {
         "run a command — this role does not hold one, so nothing returned that value. The factory cannot " +
         "execute commands in your checkout from chat: what it can give you is the procedure, and the " +
         "project's own line runs the checks. Treat that value as unverified until you or a seat runs it.",
+    );
+  }
+  if (shipments.length > 0) {
+    const detail = shipments.map((finding) => `- ${finding.claim}: ${finding.evidence}`).join("\n");
+    parts.push(
+      `\n\n**Not green.** The reply says the work is green, and the shipment record / checkout contradicts it:\n` +
+        `${detail}\nCall verify_shipment and report the dirty paths or failing check; do not answer "all green" from ` +
+        "stale work-item status.",
     );
   }
   if (dependencies.length > 0) {
