@@ -341,3 +341,8 @@ either component to fetch.
 `shorturl` audit job failed again with `MODEL_PROVIDER_UNAVAILABLE` (`job 11425bb9`, then after a 180 s cooldown wait
 `job c579b977`: `429 6 keys are paused by provider free limits`). No claims, no file changes; beat 9 stays blocked
 on provider capacity and beats 10–14 remain pending.
+
+**Retry 2026-12-15 09:36:** fresh-day probes returned 200, but the read-only `shorturl` audit job still failed
+`MODEL_PROVIDER_UNAVAILABLE`: `job 2a46a2e7` on poolside (`429 4 keys are paused…`) and `job cae693bb` on
+`gpt-oss-120b` (`429 3 keys are paused… comes back in about 4 hours`). Still no audit claims or file changes;
+beat 9 waits on provider capacity.
