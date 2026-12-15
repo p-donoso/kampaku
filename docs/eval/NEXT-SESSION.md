@@ -30,7 +30,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 22 | **10/10 re-assessment** — beats 4–6 green on `s22r45` (dotenv 18.0.10 + quiet:true, tests 6/6, license report via installed metadata); beats 1–2 `s22r40`, beat 3 `s22r42` | F-259/F-270/F-271/F-272 resolved; F-273 stall observation #235 open non-blocking; plan operator-applied |
 | 23 | **10/10** | tag `2eca05a`, clean-clone reproduction, sabotage |
 | 24 | **10/10** | cuts 1–6 re-driven; 7–8 unchanged code, `s24r5` |
-| 25 | **re-assessment NOT 10/10 (honest status)**: beats 4–14 measured on `s25r42` with proxies; beats 1–4 not re-driven on same empty instance; arc-level `eval-factory-arc.test.ts` To author; human gate via HTTP API not browser UI; final report `b14h` accurate; F-275/F-276 fixed | needs fresh single-instance beats 1–14 + arc test to claim 10/10 |
+| 25 | **re-assessment NOT 10/10 (honest status)**: beats 4–14 measured on `s25r42` with proxies; beats 1–4 not re-driven on same empty instance; human gate via HTTP API not browser UI; full arc not re-run after fixes; **arc-level `eval-factory-arc.test.ts` authored, 2/2 green**; final report `b14h` accurate; F-275/F-276 fixed | needs fresh single-instance beats 1–14 + browser UI gate + post-fix full re-run for 10/10 |
 
 No suite is unmeasured. `s08r41` is the fresh execution: the plan was operator-applied (429 / lead session limit) and correctly scoped, both jobs succeeded, both leaves closed, `make check` 6/6. `s08r29` remains the product-authored 10/10 on the same tree.
 
