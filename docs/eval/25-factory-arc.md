@@ -593,3 +593,21 @@ anything done.`) ran to completion (`b4d.out`, `auto:developers`, resolved `nvid
   asserts body `OK`) and Makefile builds both binaries before `go test ./...`; manual `ac-1` + peer review accepted;
   `svc-qa-001` done.
 - `svc-audit-001` is running (`projects play svc-cli`, background wait). Beats 6–14 and browser-UI gate remain.
+
+### Fresh `s25r43` beat 5 complete — first vertical slice executed end-to-end
+
+The operator-approved first slice (Go service + Go CLI + integration QA + read-only auditor) completed through the
+product, **without an operator-applied plan proxy**:
+
+- `svc-svc-001` done: Go HTTP `/healthz` service + tests (`make build/vet/test` green; `make check` exit 0).
+- `svc-cli-001` done: stdlib-only CLI `health` command; `02dec25` core wildcard-dir + Makefile scope, `7340913`
+  worker wildcard-dir declarations.
+- `svc-qa-001` done, then repaired (`repair-health-test-001` `e9402213`): first test used relative `bin/`, so
+  `TestHealth` skipped under `make check`; product created the repair leaf, fixed with `getRepoRoot()` via
+  `runtime.Caller`/`go.mod`, `t.Fatalf` instead of skip; `go clean -testcache && make check` passes and
+  `go test -count=1 -v ./test/integration/...` shows **`--- PASS: TestHealth (0.11s)`** (starts `bin/svc-server`,
+  runs `bin/svc-client health`, asserts `OK`).
+- `svc-audit-001` + `Audit phase` done: audit job `2566a69d` recorded build/test/lint green (no files); `db534b5`
+  fixes closure of read-only audits with passing check records despite iteration limit.
+- Container `phase-vs001` now **done**; project has no blocked work items, 0 pending questions. Uncommitted files remain
+  in `s25r43/path` (not yet shipped; beats 6–14 remain).
