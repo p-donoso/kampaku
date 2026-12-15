@@ -225,6 +225,19 @@ function buildEvidence(
  * @param control - Job lifecycle control checker.
  * @returns Result object containing status, tokens, output, or structured error.
  */
+/**
+ * Paths the job prompt declares, including a wildcard directory (`test/integration/*.go`) as that directory scope.
+ * Measured 2026-12-15 on suite 25's `s25r43` beat 5: the QA leaf named `test/integration/*.go`; the old regex
+ * skipped `*`, so the worker refused the new top-level `test` directory even though the work item named it.
+ */
+export function declaredPathsFromPrompt(prompt: string): string[] {
+  const paths = prompt.match(/[\w.-]+\/[\w./-]*\.[A-Za-z0-9]{1,6}\b|[\w-]+\.[A-Za-z0-9]{1,6}\b/g) ?? [];
+  const wildcardDirs = [...prompt.matchAll(/(?:^|[\s`'"([])([\w@./-]+\/)\*[\w.*-]*/g)]
+    .map((match) => match[1]!)
+    .filter((dir) => !dir.includes(".."));
+  return [...new Set([...paths, ...wildcardDirs])];
+}
+
 export async function runModelAgent(
   input: JobInput,
   sandboxPath: string,
@@ -295,7 +308,7 @@ export async function runModelAgent(
   const requiredChecks = resolveRequiredCheckScripts(input.prompt, input.requiredChecks);
   // The files this work item actually names, so a report the job invents cannot land at the root of the
   // checkout it was asked to repair (suite 19; see `assertReportPathDeclared`).
-  const declaredPaths = [...new Set(input.prompt.match(/[\w.-]+\/[\w./-]*\.[A-Za-z0-9]{1,6}\b|[\w-]+\.[A-Za-z0-9]{1,6}\b/g) ?? [])];
+  const declaredPaths = declaredPathsFromPrompt(input.prompt);
   // The checkout's own checks, so this job cannot make a check agree with the code instead of the reverse. Read
   // once, from the declarations on disk (`assertPathNotProtected`, suite 19 run `s19r7`).
   const protectedPaths = await projectCheckFiles(sandboxPath);
