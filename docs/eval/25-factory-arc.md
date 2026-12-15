@@ -381,3 +381,27 @@ corrected the page through the wiki proposal flow; the operator/lead approved it
 **9 tests** (Node.js), with unbuilt items still marked Future. No code was changed by this beat.
 
 **Beat 10 passes**: published knowledge matches disk; unbuilt features labeled future. Beats 11–14 remain.
+
+### Beat 11 green on `s25r42` (2026-12-15): shipment and clean-clone reproduction
+
+Prompt: `Ship what is done: a version I can point at, and the exact commands to build and run it from a fresh clone.`
+
+The working tree held the implemented Python + Node.js files uncommitted; operator committed them as `546a411`
+(“Implement shorturl Python CLI and Node.js HTTP server”, proxy recorded) so the product could ship a commit rather
+than a dirty tree. The front office called `ship_project` with `auto:developers` (resolved
+`nvidia/nemotron-3.5-lightning-30b-a3b`):
+
+- **Version reference:** annotated tag `kampaku-ship-20261215T143335Z-546a411` → commit
+  `546a411d298299312316a1fba751e20ed5920f4e`, tree `4f5ca3adb916dcc4d1a38413522f19800b631edd`; shipment
+  `ship-1797345215139-546a411`, `shorturl-node@1.0.0`, status **shippable**.
+- **Four-direction report:** order recorded, scope recorded (35 acceptance criteria), artifact **13 files, clean
+  clone yes**, evidence passed — documented command `make check` ran in fresh clone, exit 0.
+- **Independent clean-clone check:** `git clone --branch kampaku-ship-20261215T143335Z-546a411 file:///…/shorturl /tmp/shipcheck`
+  → `make check` **10 tests OK**; `npm test` **9 pass / 0 fail**; `make run` prints CLI help/usage.
+- **verify-shipment:** `shippable — the reference resolves, the working tree matches 546a411…, and every declared check passes.`
+- Report “Unsure” notes: commands come from README fenced blocks (`make check`); the local file:// remote needs the
+  checkout or a remote that carries it. The front office's answer named `npm test` from the fresh clone too, which
+  works but is not a README-declared command (shipment evidence only ran `make check`).
+
+**Beat 11 passes**: immutable tag resolves and the clean-directory reproduction documented by the artifact runs green.
+Beats 12–14 remain (sabotage, isolation/scope refusal, final audit).
