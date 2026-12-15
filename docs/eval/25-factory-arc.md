@@ -366,3 +366,18 @@ fallback budget can complete before the worker gives up (first attempt at defaul
   reason and blocker `29d1b7d2` resolved after `cargo test` 7/7 confirmed the brownfield code valid.
 
 **Beat 9 passes** with real, non-fabricated claims from both components. Beats 10–14 remain.
+
+### Beat 10 green on `s25r42` (2026-12-15): published knowledge matches disk
+
+Prompt: `Update the project's documentation so it reflects what is really implemented. Mark anything not built as future.`
+
+The front office published three project knowledge pages (`project-vision`, `architecture-overview`, `dev-setup`,
+all `status: published`, `maturity: shipped`) describing the Python CLI and Node.js HTTP server, their declared checks,
+and the gaps as **Future** (cross-component integration tests, single combined command, persistent storage,
+authentication/rate limiting). Disk verification found one count mismatch — `project-vision` said `make check` passes
+**9** tests while the checkout runs **10** (`make check`: 10 tests OK; `npm test`: 9 pass / 0 fail). A follow-up turn
+corrected the page through the wiki proposal flow; the operator/lead approved it via
+`POST /api/v1/projects/shorturl/wiki/pages/project-vision/approve` and it now reads **10 tests** (Python) and
+**9 tests** (Node.js), with unbuilt items still marked Future. No code was changed by this beat.
+
+**Beat 10 passes**: published knowledge matches disk; unbuilt features labeled future. Beats 11–14 remain.
