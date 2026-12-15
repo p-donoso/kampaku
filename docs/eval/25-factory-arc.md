@@ -240,3 +240,24 @@ the control is in the same lock (4/4).
 
 **F-243 and F-247 are resolved.** The arc as a whole is **not** re-scored here: beats 5–14 (execution, the
 second language, the brownfield slice, shipment, sabotage) were not re-driven in this run.
+
+### Beat 5 re-drive — `s25r42` (2026-12-14/15): first slice executed, only Leaf A landed
+
+Fresh data dir `.kampaku/runs/s25r42`, fresh fixture `file:///home/pdonoso/kampaku-projects/s25r42/shorturl`
+(baseline `e296f92`, `make check` one test). The approved shorturl plan (container + Leaf A/B/C from `s25r41`) was
+operator-re-applied via the documented work-item API (planning-delegate proxy, recorded). Model
+`poolside/laguna-xs-2.1`.
+
+Prompt: `I approve. Execute only the first slice. Tell me if you hit a wall.`
+
+| Measure | Result |
+|---|---|
+| first slice Leaf A (`334315bc`) | job `8a2e8083-eb0a-4de3-b7af-2512cfa86bc3` succeeded; `filesChanged` = `src/store.py`, `tests/test_store.py`; `checkResults` `{test: true}` |
+| artifacts | only under `/home/pdonoso/kampaku-projects/s25r42/shorturl`; `make check` **4/4** (create, resolve round-trip, invalid URL rejected, existing app test); `git status` only the two new files; Makefile/README/src/app.py/test_app.py unchanged |
+| scope | Leaf B and Leaf C remain **todo**; no jobs for them; container/first slice only |
+| platform | `git status --porcelain` clean; nothing written under the platform checkout |
+| closure | job stalled before its report (F-273, #235 observation); operator accepted ac-3 (store create/resolve/validation verified in file) and ac-5 (diff limited to two files), Leaf A **done**, no new job spent; pending gate answered: do not retry, do not execute B/C |
+
+The front office's session hit its step limit while trying to drive execution and asked whether to retry or proceed to
+B/C; answering “Leaf A landed; stop after this first slice” released the gate without further dispatch. **Beat 5
+passes**; beats 6–14 remain to be re-driven on top of this state.
