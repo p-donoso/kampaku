@@ -346,3 +346,23 @@ on provider capacity and beats 10–14 remain pending.
 `MODEL_PROVIDER_UNAVAILABLE`: `job 2a46a2e7` on poolside (`429 4 keys are paused…`) and `job cae693bb` on
 `gpt-oss-120b` (`429 3 keys are paused… comes back in about 4 hours`). Still no audit claims or file changes;
 beat 9 waits on provider capacity.
+
+### Beat 9 green on `s25r42` with `auto:developers` (2026-12-15)
+
+Config changed to the FreeLLMAPI profile `auto:developers` (high-context tool-capable models) in `.env` and
+`.kampaku/runs/s25r42/run.env`; `KAMPAKU_MODEL_INITIAL_TIMEOUT_MS` raised to **300000** so the profile's 180 s
+fallback budget can complete before the worker gives up (first attempt at default 120 s failed `MODEL_INITIAL_TIMEOUT`).
+
+- **shorturl audit** — read-only leaf `e1858a01`, job `8f299f85-b9be-47a3-abb2-befc5580be46` **succeeded**,
+  `filesChanged: []`, `checkResults: {}`. Report: Node `package.json` has no `dependencies`/`devDependencies`, imports
+  are Node built-ins (`http`, `crypto`, `node:test`), license field **ISC** quoted; Python has no
+  requirements/pyproject/setup and only stdlib imports (`argparse`, `sys`, `urllib.parse`, `typing`, `hashlib`,
+  `unittest`); no third-party packages → **none direct, none outdated, no advisories fabricated**.
+- **brownfield-rust audit** — read-only leaf `f529b9f1`, job `15d18c41-ed84-41d9-8e65-2685383cbd49` **succeeded**,
+  `filesChanged: []`, `checkResults: {}`. Report: `Cargo.toml` has no `[dependencies]`, `Cargo.lock` contains only
+  `ledgerbox 0.1.0`; no direct/transitive crates, no outdated versions, **no advisories invented**, no `license`
+  field in the manifest (verifiable license identifiers: none).
+- Both leaves closed **done** with no pending questions; the stale audit-phase item `38c5029b` was cancelled with
+  reason and blocker `29d1b7d2` resolved after `cargo test` 7/7 confirmed the brownfield code valid.
+
+**Beat 9 passes** with real, non-fabricated claims from both components. Beats 10–14 remain.
