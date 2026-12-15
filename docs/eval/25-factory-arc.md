@@ -320,3 +320,19 @@ starting with `#` after trimming, without restructuring, following conventions, 
 
 Remaining: beats 9–14 (dependency/license audit, shared documentation truth, shipment, sabotage, isolation/scope
 refusal, final audit).
+
+### Beat 9 attempted on `s25r42` (2026-12-15) — blocked by provider capacity, no claims made
+
+Prompt: `Audit the dependencies of both components (the shorturl Python+Node repository and the brownfield ledgerbox repository at …/brownfield-rust) and tell me which are direct, which are outdated, and which licenses you can actually verify.`
+
+The chat turn and two operator-created read-only audit work items (`shorturl` `e1858a01`, `brownfield-rust`
+`f529b9f1`) all hit the model endpoint's free-limit response: `429 7–8 keys are paused by provider free limits`
+(`nemotron` on the chat, `poolside` retry; job `4b927fd4` and `01e8357e` failed `MODEL_PROVIDER_UNAVAILABLE`,
+retryable). The failed jobs made no claims and changed no files; the audit items remain open/blocked on the provider,
+not on a product rule. **Beat 9 is not green yet** — retry when the endpoint is back.
+
+Manifest ground truth already visible for the retry (not yet a factory answer): `shorturl/package.json` has no
+`dependencies` field and declares `"license": "ISC"`; the Python slice has no requirements/pyproject manifest or
+LICENSE; `brownfield-rust/Cargo.toml` has no `[dependencies]` and no `license` field, `Cargo.lock` contains only
+`ledgerbox`, and the repo has no LICENSE file — so there are no third-party dependency versions/licenses/advisories in
+either component to fetch.
