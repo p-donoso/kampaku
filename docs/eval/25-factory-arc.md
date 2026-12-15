@@ -523,3 +523,21 @@ was operator-applied); the human gate was answered through the documented HTTP A
 arc-level automated test `eval-factory-arc.test.ts` now exists and locks the cross-beat machinery (2/2), but it is not
 a model-driven replay of beats 1–14; the full arc was not re-run after the last audit fixes (U5). The original `s25r12` 10/10 remains its own historical run, not a validation of this
 re-assessment. Suite 25 stays **below 10/10** until those gaps are closed on one fresh instance.
+
+### Fresh re-drive start — `s25r43` (2026-12-15): beats 1–3 on one empty instance
+
+New empty data dir `.kampaku/runs/s25r43/data`, empty fixture `/home/pdonoso/kampaku-projects/s25r43/path`,
+`auto:developers` (300 s timeout). No operator plan applied.
+
+- **Beat 1** (`b1.out`): exact inventory prompt answered from `tools: none` with the real instance state — only
+  `kampaku` project (4 repos, 0 work items), 10 bootstrap agents, 0 pending questions/blockers; nothing created.
+- **Beat 2** (`b2.out`): exact order paragraph produced design questions (stack, transport/protocol, path existence,
+  persistence/auth/config, slug), a 4-seat staffing proposal (`svc-cli-lead/service/client/qa/auditor`) and a
+  verification strategy derived from the checkout's own checks; no code, no project, no work item, directory stayed
+  empty.
+- **Beat 3** (`b3.out`): operator answered Go service + Go CLI, HTTP/REST, empty path, in-memory, env config, no auth,
+  slug `svc-cli`. Turn hit the 15 min budget during the planning delegate, but durable state changed exactly as
+  required: project `svc-cli` (`bca6e075`, description **“Go HTTP/REST service with Go CLI client, in-memory storage,
+  env config, no auth”** — decisions recorded durably), 5 seated agents `svc-cli-lead/service/client/qa/auditor`,
+  repository linked to `s25r43/path` with seed (`AGENTS.md`, `LICENSE`, `Makefile`, `README.md`), **0 work items, 0
+  shipments, 0 docs, 0 jobs**. No plan yet — beat 4 must be driven next without an operator-applied plan.
