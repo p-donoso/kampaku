@@ -561,3 +561,19 @@ anything done.`) ran to completion (`b4d.out`, `auto:developers`, resolved `nvid
   `.env.example`/CI; `make check` runs green (asserts seeded files present). The seed is still the neutral scaffold
   (README notes no chosen stack manifest yet); implementing Go is the first slice's job.
 - No pending questions/scope requests at the end; earlier durable decision question `s25r43-design` was answered.
+
+### Fresh run `s25r43` — beat 5 in progress (Go toolchain installed, F-277 fixed)
+
+- Go 1.23.5 installed locally at `/home/pdonoso/.local/go/bin` and added to `run.env` PATH after the first worker failed
+  `WORKER_CHECKS_INCOMPLETE` (`go: No such file or directory`).
+- **F-277 (`cd81afe`, #239)**: `extractImpliedFilePaths` now recognizes `mod/sum/toml/lock` so `go.mod` is in a leaf's
+  declared scope (red-before lock `delegator/implied-paths-polarity.test.ts`, 18/18); `readDispatchRepetition` accepts
+  `clearedByOperator` and `retryWorkItem` passes `operatorRetry` so an explicit operator retry clears the repetition
+  block after environment/scope fixes (lock `pm/dispatch-repetition.test.ts`, 8/8).
+- **svc-svc-001** (`2289a59b`): job `ca16a19a` **succeeded** after `projects retry` — wrote `go.mod`,
+  `internal/server/{config,handler,router}.go`, `cmd/server/main.go`; `checkResults` build/test/lint true; `make check`
+  (go build/vet/test) exit 0; manual `ac-2`, `ac-1` and peer review accepted by operator; **done**. Build artifact
+  `server` removed before closure.
+- **svc-cli-001** (`cab9459c`): first job `9db78544` failed `WORKER_CHECKS_INCOMPLETE` (used `github.com/spf13/cobra`
+  not in `go.mod`; `make test`/`vet` failed); blocker `8ed8519b` resolved with instruction to use stdlib `flag`; retry
+  running in background. `svc-qa-001` and `svc-audit-001` remain `todo`.
