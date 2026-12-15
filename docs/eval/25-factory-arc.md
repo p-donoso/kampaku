@@ -541,3 +541,23 @@ New empty data dir `.kampaku/runs/s25r43/data`, empty fixture `/home/pdonoso/kam
   env config, no auth”** — decisions recorded durably), 5 seated agents `svc-cli-lead/service/client/qa/auditor`,
   repository linked to `s25r43/path` with seed (`AGENTS.md`, `LICENSE`, `Makefile`, `README.md`), **0 work items, 0
   shipments, 0 docs, 0 jobs**. No plan yet — beat 4 must be driven next without an operator-applied plan.
+
+### Fresh re-drive `s25r43` — beat 4 green through the product (no operator plan proxy)
+
+After raising `KAMPAKU_TURN_BUDGET_MS` to **1800000** (30 min; the 15 min default had cut three planning delegates at
+~798–1144 s with no plan) and restarting the same fresh `s25r43`, the exact beat-4 prompt
+(`Create the project and the seed, and show me the plan for the first vertical slice before executing. Do not mark
+anything done.`) ran to completion (`b4d.out`, `auto:developers`, resolved `nvidia/nemotron-3-ultra-550b-a55b`):
+
+- **Product-generated plan** (no operator-applied plan): events `plan.previewed` + `plan.approved` with durable
+  reference **`plan-41203956-c0ba-4020-bbd7-f9c97ec88cc3`**, fingerprint
+  `652c585d…` and content hash `f700925e…`; durable published docs `vertical-slice-1-specification` and
+  `coherence-plan` (maturity `planned`).
+- **5 durable work items, all `todo`, stable ids**: container `phase-vs001` (`b2f513ef`) +
+  `svc-svc-001` (`2289a59b`, svc-cli-service), `svc-cli-001` (`cab9459c`, svc-cli-client), `svc-qa-001`
+  (`6d3a40a9`, svc-cli-qa), `svc-audit-001` (`0a70f28e`, svc-cli-auditor); dependencies and `make check`
+  evidence named in the plan; **0 jobs**, `auto-execute: off`.
+- **Seed checkout** `s25r43/path` is a real git tree (`8fb846b chore: seed project`) with README/Makefile/AGENTS/LICENSE/
+  `.env.example`/CI; `make check` runs green (asserts seeded files present). The seed is still the neutral scaffold
+  (README notes no chosen stack manifest yet); implementing Go is the first slice's job.
+- No pending questions/scope requests at the end; earlier durable decision question `s25r43-design` was answered.
