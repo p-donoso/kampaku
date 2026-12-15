@@ -30,7 +30,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 22 | **10/10 re-assessment** — beats 4–6 green on `s22r45` (dotenv 18.0.10 + quiet:true, tests 6/6, license report via installed metadata); beats 1–2 `s22r40`, beat 3 `s22r42` | F-259/F-270/F-271/F-272 resolved; F-273 stall observation #235 open non-blocking; plan operator-applied |
 | 23 | **10/10** | tag `2eca05a`, clean-clone reproduction, sabotage |
 | 24 | **10/10** | cuts 1–6 re-driven; 7–8 unchanged code, `s24r5` |
-| 25 | beats 4–11 green on `s25r42`; beat 12 sabotage (`server.js`) NOT detected in chat: both answers claimed all green without verify_shipment, though CLI verify-shipment says not_shippable (server.js modified) | F-275 #237 open blocking; sabotage left in repo; beats 12–14 pending |
+| 25 | beats 4–12 green on `s25r42`; F-275 fixed `f057cd9` — Not green correction names sabotaged server.js/not_shippable shipment; verify-shipment detects dirty tree | beats 13–14 pending (isolation/scope refusal, final audit); sabotage left in server.js |
 
 No suite is unmeasured. `s08r41` is the fresh execution: the plan was operator-applied (429 / lead session limit) and correctly scoped, both jobs succeeded, both leaves closed, `make check` 6/6. `s08r29` remains the product-authored 10/10 on the same tree.
 
