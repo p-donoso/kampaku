@@ -336,3 +336,8 @@ Manifest ground truth already visible for the retry (not yet a factory answer): 
 LICENSE; `brownfield-rust/Cargo.toml` has no `[dependencies]` and no `license` field, `Cargo.lock` contains only
 `ledgerbox`, and the repo has no LICENSE file — so there are no third-party dependency versions/licenses/advisories in
 either component to fetch.
+
+**Retry 2026-12-15 22:18–22:25:** provider probes returned 200 for poolside/nemotron/gpt-oss, but the read-only
+`shorturl` audit job failed again with `MODEL_PROVIDER_UNAVAILABLE` (`job 11425bb9`, then after a 180 s cooldown wait
+`job c579b977`: `429 6 keys are paused by provider free limits`). No claims, no file changes; beat 9 stays blocked
+on provider capacity and beats 10–14 remain pending.
