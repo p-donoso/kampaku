@@ -1013,7 +1013,20 @@ export function declaredScopePaths(workItem: WorkItemRecord, checkoutPath?: stri
   // those two; the job wrote them and closure refused both as out of scope (F-239).
   const ordered = new Set([...planned, ...fromSymbols, ...fromTestFiles]);
   const frozen = workItem.frozenPaths ?? [];
-  return [...new Set([...planned, ...fromCriteria, ...fromSymbols, ...fromTestFiles])].filter(
+  // **A declared wildcard directory is a scope, not an ignored token.** Measured 2026-12-15 on suite 25's fresh
+  // `s25r43` beat 5: `internal/client/*.go` named the client package, but `extractImpliedFilePaths` did not match
+  // the wildcard, so the job that wrote `internal/client/client.go` and `request.go` was refused out of scope.
+  const text = [workItem.title, workItem.description ?? "", ...(workItem.acceptanceCriteria ?? [])].join("\n");
+  const wildcardDirs = [...text.matchAll(/(?:^|[\s`'"([])([\w@./-]+\/)\*[\w.*-]*/g)]
+    .map((match) => match[1]!)
+    .filter((dir) => !dir.includes(".."));
+  // **A leaf ordered to pass the declared `make` target may maintain that root Makefile.** Measured 2026-12-15
+  // on suite 25's fresh `s25r43` beat 5: the Go CLI leaf added its build target to Makefile so `make check`
+  // covered the new command; closure refused `Makefile` as outside scope because the plan had not listed it.
+  const buildConfig = /\bmake\s+(?:check|build|test|vet)\b|\bdeclared\s+check\s+target\b/i.test(text)
+    ? ["Makefile"]
+    : [];
+  return [...new Set([...planned, ...fromCriteria, ...fromSymbols, ...fromTestFiles, ...wildcardDirs, ...buildConfig])].filter(
     (path) => ordered.has(path) || !frozen.some((entry) => freezeCoversPath(entry, path)),
   );
 }
