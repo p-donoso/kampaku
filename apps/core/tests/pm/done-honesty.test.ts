@@ -244,6 +244,21 @@ describe("done honesty", () => {
     ).block).toBe(false);
   });
 
+  it("does not block a read-only audit that hit the iteration limit after passing checks (s25r43)", () => {
+    const evidence = [
+      { subjectType: "behavior", format: "code", verificationMethod: "command", subject: "test", passed: true, verified: true, reference: "make test", observedAt: new Date().toISOString(), criterionId: "check:test", sourceTool: "run_check", output: "ok" },
+      { subjectType: "behavior", format: "code", verificationMethod: "command", subject: "build", passed: true, verified: true, reference: "make build", observedAt: new Date().toISOString(), criterionId: "check:build", sourceTool: "run_check", output: "ok" },
+    ];
+    const result = shouldBlockDishonestSuccess(
+      item({ title: "svc-audit-001", description: "Auditor verification; no new files", acceptanceCriteria: [] }),
+      { jobId: "j-audit", leaseId: "l-audit", status: "succeeded", output: { summary: "make check passed", iterationLimitReached: true, checkResults: { test: true, build: true }, evidence }, finishedAt: "" },
+      [],
+      undefined,
+      { requiredChecks: [], evidenceOnly: true, evidence },
+    );
+    expect(result).not.toMatchObject({ code: "closure_without_checks" });
+  });
+
   it("detects stalled or iteration-limited jobs", () => {
     expect(
       jobFinishedWithoutChecks({

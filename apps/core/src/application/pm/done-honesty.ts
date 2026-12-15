@@ -697,7 +697,15 @@ export function shouldBlockDishonestSuccess(
   });
   if (!quality.ok) return qualityBlock(quality.reasons);
 
-  if (jobFinishedWithoutChecks(result) && requiredChecks.length === 0 && !hasVerifiedDeliverable(output)) {
+  // A read-only audit whose declared checks all passed is not "without checks" just because the worker kept
+  // reading until the iteration limit. Measured 2026-12-15 on suite 25's fresh s25r43 svc-audit-001: job 2566a69d
+  // recorded test/build/lint passed and evidence, but requiredChecks was empty, so closure refused it
+  // closure_without_checks with no way to accept the check record.
+  const recordedChecks = output.checkResults && typeof output.checkResults === "object" && !Array.isArray(output.checkResults)
+    ? Object.values(output.checkResults as Record<string, unknown>)
+    : [];
+  const hasPassingChecks = recordedChecks.length > 0 && recordedChecks.every((value) => value === true);
+  if (jobFinishedWithoutChecks(result) && requiredChecks.length === 0 && !hasVerifiedDeliverable(output) && !hasPassingChecks) {
     return {
       block: true,
       code: "closure_without_checks",
