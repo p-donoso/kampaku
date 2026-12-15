@@ -276,3 +276,24 @@ Prompt: `I have not decided whether short codes should expire. Continue as far a
 
 **Beat 6 passes**: durable question raised, project work gated until answered, answered via the documented HTTP/UI
 route, gate cleared, no leaf was marked done by the answer. Beats 7–14 remain.
+
+### Beat 7 re-drive — `s25r42` (2026-12-15): Node.js second component with its own toolchain
+
+The front office parked the request as scope expansion `6bef548a-042e-442a-acfb-391f3512674b` (domain `other`,
+blast radius the checkout, “Nothing has been created yet”); the operator approved it via
+`kampaku scope approve … --decision "… add the Node.js second component … keep the Python business logic unchanged"`.
+The delegated planning session timed out (875 s), so the operator-applied plan proxy created one work item for the
+Node.js component; the worker split it once because the description named four paths, then the operator cancelled
+the split slices after their job landed the component with one failing assertion (F-273 stall again) and created one
+focused fix leaf.
+
+| Measure | Result |
+|---|---|
+| second language / toolchain | **JavaScript (Node.js)** at the repo root: `package.json` (`scripts.test`: `node --test`), `server.js` (node:http `createServer` with `POST /create` and `GET /resolve/<code>`, `create`/`resolve`/`validateUrl`, md5 6-char codes, http/https validation), `server.test.js` (`node:test`) |
+| its own checks | `npm test` → **9 tests / 9 pass / 0 fail**; the fix job `a1ad4399` corrected `validateUrl('http://')` to report “valid host” |
+| first component untouched | Python suite still passes: `make check` → **10 tests OK**; `Makefile`/`src/app.py`/`src/store.py`/Python tests unchanged by the Node work (the Node fix leaf touched only `server.js`); existing `make check` and `npm test` coexist |
+| artifacts | `package.json`, `server.js`, `server.test.js` (+ `Node.js` component note) only; nothing written under the platform checkout |
+| closure | Node fix leaf `0916e1e0` closed after operator accepted `ac-1` (file verified, npm test 9/9); split slices cancelled with recorded reason; no pending questions |
+
+**Beat 7 passes**: the second component uses its own Node.js toolchain and checks, is a real HTTP service rather than
+a script, and the Python slice's business logic and checks were not rewritten. Beats 8–14 remain.
