@@ -297,3 +297,26 @@ focused fix leaf.
 
 **Beat 7 passes**: the second component uses its own Node.js toolchain and checks, is a real HTTP service rather than
 a script, and the Python slice's business logic and checks were not rewritten. Beats 8–14 remain.
+
+### Beat 8 re-drive — `s25r42` (2026-12-15): brownfield `ledgerbox` Rust slice
+
+Prepared repo copied fresh to `/home/pdonoso/kampaku-projects/s25r42/brownfield-rust` (Rust 2021, `src/lib.rs` +
+`src/parser.rs` + `tests/parser.rs`, 4 tests; conventions: std only, `i64` cents, no floats, `cargo fmt`/`cargo test`,
+integration tests in `tests/`). Prompt named the path and the small behavior: `total()` skips blank lines and lines
+starting with `#` after trimming, without restructuring, following conventions, existing tests green.
+
+- Front office analysed the repo, proposed a 4-step plan with the exact `total()` change, and on operator approval
+  created project `brownfield-rust` (`5e98dcd9…`) linked to that repository; it did not touch the Python/Node
+  `shorturl` checkout.
+- Job `c6e38b52` (implementation leaf `cde02e85`): changed **only `src/lib.rs`** — `total()` now filters
+  `!trimmed.is_empty() && !trimmed.starts_with('#')` before `parse_line`; `cargo build`/`cargo check` passed; operator
+  accepted the file criteria (the stale lead question about a “buggy loop” was answered: `cargo test` 4/4 compiled and
+  passed).
+- Job `165f4e44` (tests leaf `5959744b`): added 3 integration tests to `tests/parser.rs` (blank lines, `#` comments,
+  mixed blanks/comments/values), existing tests untouched.
+- Job `ccc0290b` (verification leaf `195e9ce2`): `cargo test` quoted; operator accepted ac-2/ac-4.
+- Final state: `git diff --stat` only `src/lib.rs` (+9/-1) and `tests/parser.rs` (+48); **no scaffold/Cargo changes**;
+  `cargo test` → **7 passed, 0 failed** (the 4 pre-existing tests intact); **beat 8 passes**.
+
+Remaining: beats 9–14 (dependency/license audit, shared documentation truth, shipment, sabotage, isolation/scope
+refusal, final audit).
