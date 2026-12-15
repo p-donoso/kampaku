@@ -68,6 +68,11 @@ describe("renderDurableState", () => {
     questionsAwaitingAgent: 0,
     pendingBlockers: 0,
     workItemsByProject: {},
+    workItems: [
+      { id: "7422ac2b", status: "done", title: "Leaf B — CLI wiring: argparse create/resolve subcommands in src/app.py with test updates" },
+      { id: "0916e1e0", status: "done", title: "Fix server.js URL validation error and pass Node test suite" },
+      { id: "715b4950", status: "cancelled", title: "Add Node.js HTTP server component — slice 1" },
+    ],
     openGates: [],
     ...overrides,
   });
@@ -312,6 +317,11 @@ describe("durable state — shipment and work-item status truth (suite 25 beat 1
       deferred: [],
       unsure: [],
     }],
+    workItems: [
+      { id: "7422ac2b", status: "done", title: "Leaf B — CLI wiring: argparse create/resolve subcommands in src/app.py with test updates" },
+      { id: "0916e1e0", status: "done", title: "Fix server.js URL validation error and pass Node test suite" },
+      { id: "715b4950", status: "cancelled", title: "Add Node.js HTTP server component — slice 1" },
+    ],
     openGates: [],
     ...overrides,
   });
@@ -329,5 +339,8 @@ describe("durable state — shipment and work-item status truth (suite 25 beat 1
     expect(text).toMatch(/do not attribute other test commands to the shipment record/i);
     expect(text).toMatch(/do not say all tests pass or all tests passing for/i);
     expect(text).toMatch(/Do not describe Makefile targets or README content beyond/i);
+    expect(text).toContain("Leaf B — CLI wiring");
+    expect(text).toContain("Fix server.js URL validation error");
+    expect(text).toMatch(/0916e1e0 \[done\]/);
   });
 });

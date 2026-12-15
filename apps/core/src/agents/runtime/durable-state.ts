@@ -41,6 +41,8 @@ export interface DurableStateSnapshot {
   workItemStatusByProject?: Record<string, Record<string, number>>;
   /** Latest shipment per project: immutable ref, status, verification reason, documented commands/checks. */
   shipments?: ShipmentLine[];
+  /** Work-item ids, statuses and titles for the active (or all) project(s), so reports cannot invent roles. */
+  workItems?: Array<{ id: string; status: string; title: string; project?: string }>;
   /**
    * The staff, by slug, with who they report to.
    *
@@ -286,6 +288,17 @@ export function snapshotForPrompt(
     ? projects.find((project) => project.id === activeProjectId)
     : undefined;
 
+  // Only items with a completed job that reported files/checks: a leaf that never ran stays absent (the
+  // landed-work rule makes that absence meaningful), while every landed item gets its real title/status.
+  const workItemRows = (active ? [active] : projects).flatMap((project) =>
+    collectLandedWork(ctx, project.id).map((item) => ({
+      id: item.workItemId,
+      status: item.status,
+      title: item.title,
+      ...(active ? {} : { project: project.slug }),
+    })),
+  );
+
   /**
    * The decisions already taken, most recently decided first.
    *
@@ -330,6 +343,7 @@ export function snapshotForPrompt(
     workItemsByProject,
     workItemStatusByProject,
     shipments,
+    workItems: workItemRows,
     landedWork: active ? collectLandedWork(ctx, active.id) : [],
     // Scoped to the conversation's project when it has one, and to everything when it does not — the same
     // rule the gates follow, and the same reason: an expansion raised in an unscoped conversation still has
@@ -564,6 +578,20 @@ export function renderDurableState(snapshot: DurableStateSnapshot): string {
         ]
       : [];
 
+  const workItemLines =
+    (snapshot.workItems ?? []).length > 0
+      ? [
+          "",
+          "Work items (authoritative ids, statuses and titles — never invent a role, file or HTTP server for an item that is not named here):",
+          ...(snapshot.workItems ?? []).slice(0, 40).map((item) =>
+            `  - ${item.id.slice(0, 8)} [${item.status}] ${item.title}${item.project ? ` (${item.project})` : ""}`,
+          ),
+          ...((snapshot.workItems ?? []).length > 40
+            ? [`  …and ${(snapshot.workItems ?? []).length - 40} more, not shown here.`]
+            : []),
+        ]
+      : [];
+
   const shipmentLines =
     (snapshot.shipments ?? []).length > 0
       ? [
@@ -608,6 +636,7 @@ export function renderDurableState(snapshot: DurableStateSnapshot): string {
     projects,
     ...(unownedNote ? [unownedNote] : []),
     ...landedLines,
+    ...workItemLines,
     ...shipmentLines,
     "",
     `Agents: ${snapshot.agents.length} total.`,
