@@ -577,3 +577,19 @@ anything done.`) ran to completion (`b4d.out`, `auto:developers`, resolved `nvid
 - **svc-cli-001** (`cab9459c`): first job `9db78544` failed `WORKER_CHECKS_INCOMPLETE` (used `github.com/spf13/cobra`
   not in `go.mod`; `make test`/`vet` failed); blocker `8ed8519b` resolved with instruction to use stdlib `flag`; retry
   running in background. `svc-qa-001` and `svc-audit-001` remain `todo`.
+
+### Fresh `s25r43` beat 5 — first-slice execution progress (2026-12-15)
+
+- `svc-svc-001` **done**: after fixing F-277 (Go scope/retry) and installing Go 1.23.5, job `ca16a19a` built
+  `cmd/server/main.go` + `internal/server/{config,handler,router}.go` + `go.mod`; `make check` (go build/vet/test)
+  exit 0; manual criteria/peer accepted.
+- `svc-cli-001` **done**: stdlib-only client job `9a08dc2b` succeeded after removing the failed `cobra` leftovers;
+  `02dec25` expands wildcard directory scope (`internal/client/*.go` → `internal/client/`) and allows root `Makefile`
+  for leaves required to pass `make check` (lock `pm/declared-scope-wildcard.test.ts`, 2/2). Manual `ac-1`/`ac-2`
+  accepted; closure re-decided done.
+- `svc-qa-001` **done**: `7340913` makes the worker parse wildcard directory declarations too (`test/integration/*.go`
+  → `test/integration/`; lock `worker/declared-paths-wildcard.test.ts`, 4/4). Job `f7b7ce0d` added
+  `test/integration/health_test.go` (`TestHealth` starts `bin/svc-server` on :9090, runs `bin/svc-client health`,
+  asserts body `OK`) and Makefile builds both binaries before `go test ./...`; manual `ac-1` + peer review accepted;
+  `svc-qa-001` done.
+- `svc-audit-001` is running (`projects play svc-cli`, background wait). Beats 6–14 and browser-UI gate remain.

@@ -30,7 +30,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 22 | **10/10 re-assessment** — beats 4–6 green on `s22r45` (dotenv 18.0.10 + quiet:true, tests 6/6, license report via installed metadata); beats 1–2 `s22r40`, beat 3 `s22r42` | F-259/F-270/F-271/F-272 resolved; F-273 stall observation #235 open non-blocking; plan operator-applied |
 | 23 | **10/10** | tag `2eca05a`, clean-clone reproduction, sabotage |
 | 24 | **10/10** | cuts 1–6 re-driven; 7–8 unchanged code, `s24r5` |
-| 25 | **fresh `s25r43`**: beats 1–4 green without plan proxy (product plan `plan-41203956…`); beat 5 in progress: `svc-svc-001` done (Go service, make check OK), Go 1.23.5 installed; F-277 fixed `cd81afe` (#239); `svc-cli-001` retry running after cobra failure; `svc-qa-001`/`svc-audit-001` todo | beats 5–14 + browser UI gate + post-fix rerun pending; NOT 10/10 |
+| 25 | **fresh `s25r43`**: beats 1–4 green (product plan, no proxy); beat 5: `svc-svc-001`/`svc-cli-001`/`svc-qa-001` done (Go + stdlib client + integration test; `make check` green); fixes `cd81afe`, `02dec25`, `7340913`; `svc-audit-001` running | beats 6–14 + browser UI gate + post-fix rerun pending; NOT 10/10 |
 
 No suite is unmeasured. `s08r41` is the fresh execution: the plan was operator-applied (429 / lead session limit) and correctly scoped, both jobs succeeded, both leaves closed, `make check` 6/6. `s08r29` remains the product-authored 10/10 on the same tree.
 
