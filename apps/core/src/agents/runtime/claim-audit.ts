@@ -325,7 +325,7 @@ const PERSIST_VERB = /\b(?:persist\w*|guardad[oa]?s?|aplicad[oa]?s?|applied|save
  * look for a missing entity, and a mutation creates none.
  */
 const MUTATION_VERB =
-  /\b(?:I|we)\s+(?:have\s+|had\s+)?(?:set|updated|changed|edited|modified|renamed|recorded|wrote)\b/i;
+  /(?<!\bwhat\s)\b(?:I|we)\s+(?:have\s+|had\s+)?(?:set|updated|changed|edited|modified|renamed|recorded|wrote)\b/i;
 
 /**
  * The tools that actually write durable state on the front office's allowlist.
