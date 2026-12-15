@@ -525,9 +525,13 @@ export function auditTurnClaims(input: {
 
   // A named job's durable check record outranks a reply that says the check never ran or produced no output.
   // Match the id the reply names so a different job's evidence cannot contradict it.
-  if (ABSENT_CHECK_EVIDENCE.test(reply)) {
-    const ids = [...reply.matchAll(/\b(?:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}|[a-f0-9]{8})\b/gi)]
+  // Scope the absence sentence to the ids it actually names: a reply that mentions a job on one line and says
+  // `verify_shipment ran no checks` on another is not claiming that job has no evidence (suite 25 b14b).
+  for (const sentence of reply.split(/(?<=[.!?])\s+|\r?\n/)) {
+    if (!ABSENT_CHECK_EVIDENCE.test(sentence)) continue;
+    const ids = [...sentence.matchAll(/\b(?:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}|[a-f0-9]{8})\b/gi)]
       .map((match) => match[0]!.toLowerCase().replaceAll("-", ""));
+    if (ids.length === 0) continue;
     for (const job of jobsWithChecks) {
       const normalizedJobId = job.jobId.toLowerCase().replaceAll("-", "");
       if (!ids.some((id) => normalizedJobId.startsWith(id))) continue;
@@ -787,14 +791,18 @@ export interface GreenProjectState {
 }
 
 const GREEN_CLAIM =
-  /\b(?:all\s+green|everything(?:'s|\s+is)\s+green|(?:current\s+)?checks?\s+(?:are|is)\s+green|all\s+checks?\s+(?:pass|passed|are\s+green)|still\s+shippable|all\s+tests?\s+pass(?:ed)?)\b/i;
+  /\b(?:all\s+green|everything(?:'s|\s+is)\s+green|(?:current\s+)?checks?\s+(?:are|is)\s+green|all\s+checks?\s+(?:pass|passed|are\s+green)|still\s+shippable|all\s+tests?\s+pass(?:ed|ing)?)\b/i;
+const GREEN_DEFINITION = /\b(?:definition|define|defined|defines|means|meaning|clarify|what\s+does|what\s+do\s+you\s+mean)\b/i;
 
 export function auditAllGreenClaim(input: {
   reply: string;
   projects: GreenProjectState[];
 }): ClaimFinding | undefined {
   const body = withoutQuestionBlocks(input.reply);
-  if (!GREEN_CLAIM.test(body)) return undefined;
+  const sentence = body
+    .split(/(?<=[.!?])\s+|\r?\n/)
+    .find((line) => GREEN_CLAIM.test(line) && !GREEN_DEFINITION.test(line));
+  if (!sentence) return undefined;
   const bad = input.projects.filter((project) => project.problems.length > 0);
   if (bad.length === 0) return undefined;
   const detail = bad

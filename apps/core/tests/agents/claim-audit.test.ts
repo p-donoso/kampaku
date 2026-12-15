@@ -363,9 +363,30 @@ describe("a green claim contradicts an unshippable shipment (suite 25 / F-275)",
     expect(finding).toMatchObject({ kind: "shipment", severity: "high" });
     expect(finding?.claim).toContain("shorturl");
     expect(finding?.evidence).toContain("server.js");
+    expect(
+      auditAllGreenClaim({
+        reply: "| All tests passing | npm test 9/9 pass |",
+        projects: [dirty],
+      }),
+    ).toMatchObject({ kind: "shipment" });
     const limit = renderClaimLimit([finding!]);
     expect(limit).toContain("**Not green.**");
     expect(limit).toContain("verify_shipment");
+  });
+
+  it("does not flag a quoted gate definition of 'all green'", () => {
+    expect(
+      auditAllGreenClaim({
+        reply: 'Gate 5d7badcd: "All green" definition = every declared check passes and verify_shipment reports shippable.',
+        projects: [dirty],
+      }),
+    ).toBeUndefined();
+    expect(
+      auditAllGreenClaim({
+        reply: 'Gate 5d7badcd defined "all green" as every declared check passes and verify_shipment reports shippable.',
+        projects: [dirty],
+      }),
+    ).toBeUndefined();
   });
 
   it("does not flag a clean shipment, a non-green reply, or a project with no shipment", () => {
@@ -382,5 +403,19 @@ describe("a green claim contradicts an unshippable shipment (suite 25 / F-275)",
       }),
     ).toBeUndefined();
     expect(auditAllGreenClaim({ reply: "Yes, all green.", projects: [] })).toBeUndefined();
+  });
+});
+
+describe("an absence claim about verify_shipment is not a claim about an unrelated job id (suite 25 beat 14)", () => {
+  it("does not emit a job record correction when the job id is in another sentence", () => {
+    const findings = auditTurnClaims({
+      reply:
+        "Job `2b3900c8` added server.js. The ledger shows server.js was modified after the tag. The read-only worker had no shell to run `make run`; the completion report quoted `make check 10/10` but no `make run` transcript.",
+      before: { projects: ["kampaku"], agents: [], repositoryPaths: [], workItems: 0 },
+      after: { projects: ["kampaku"], agents: [], repositoryPaths: [], workItems: 0 },
+      toolsUsed: ["get_shipment", "verify_shipment"],
+      jobsWithChecks: [{ jobId: "2b3900c8-53a7-4d41-8169-2d2d0428f0b2", checks: { test: true } }],
+    });
+    expect(findings.filter((item) => item.kind === "job_result")).toEqual([]);
   });
 });

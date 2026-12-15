@@ -287,3 +287,47 @@ describe("renderDurableState", () => {
     expect(text).toMatch(/read it with a tool or say that you have not read it/i);
   });
 });
+
+describe("durable state — shipment and work-item status truth (suite 25 beat 14)", () => {
+  const base = (overrides: Partial<DurableStateSnapshot> = {}): DurableStateSnapshot => ({
+    activeProject: { slug: "shorturl", id: "p1", description: "shorturl" },
+    projects: [{ slug: "shorturl", status: "planning", lead: "shorturl-lead", repositories: 1 }],
+    agents: [],
+    questionsAwaitingEmperor: 0,
+    questionsAwaitingAgent: 0,
+    pendingBlockers: 0,
+    workItemsByProject: { shorturl: 21 },
+    workItemStatusByProject: { shorturl: { done: 4, cancelled: 3, todo: 1, blocked: 0, in_progress: 0 } },
+    shipments: [{
+      project: "shorturl",
+      id: "ship-1",
+      versionRef: "refs/tags/kampaku-ship-20261215T143335Z-546a411",
+      commitSha: "546a411d298299312316a1fba751e20ed5920f4e",
+      label: "shorturl-node@1.0.0",
+      status: "not_shippable",
+      reason: "working tree differs from shipped commit 546a411: server.js (modified)",
+      commands: ["make check (README.md fenced block 1): ok"],
+      checks: ["make check: ok"],
+      missing: [],
+      deferred: [],
+      unsure: [],
+    }],
+    openGates: [],
+    ...overrides,
+  });
+
+  it("renders the latest shipment, its status/reason, documented commands and the work-item status split", () => {
+    const text = renderDurableState(base());
+    expect(text).toContain("Shipments");
+    expect(text).toContain("kampaku-ship-20261215T143335Z-546a411");
+    expect(text).toContain("not_shippable");
+    expect(text).toContain("server.js (modified)");
+    expect(text).toContain("make check (README.md fenced block 1): ok");
+    expect(text).toMatch(/done=4/);
+    expect(text).toMatch(/cancelled=3/);
+    expect(text).toMatch(/never say there is no shipment/i);
+    expect(text).toMatch(/do not attribute other test commands to the shipment record/i);
+    expect(text).toMatch(/do not say all tests pass or all tests passing for/i);
+    expect(text).toMatch(/Do not describe Makefile targets or README content beyond/i);
+  });
+});

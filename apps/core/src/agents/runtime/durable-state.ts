@@ -37,6 +37,10 @@ export interface DurableStateSnapshot {
   /** The project this conversation is about, with the description as it stands **now** (F-244). */
   activeProject: { slug: string; id: string; description: string | null } | null;
   projects: Array<{ slug: string; status: string; lead: string | null; repositories: number }>;
+  /** Work-item status counts per project, so "open work items" cannot be read from the total. */
+  workItemStatusByProject?: Record<string, Record<string, number>>;
+  /** Latest shipment per project: immutable ref, status, verification reason, documented commands/checks. */
+  shipments?: ShipmentLine[];
   /**
    * The staff, by slug, with who they report to.
    *
@@ -153,6 +157,22 @@ export interface DurableStateSnapshot {
   scopeRequests?: ScopeRequestLine[];
 }
 
+/** Latest shipment per project, rendered in-band so a no-tool report cannot deny an existing shipment. */
+export interface ShipmentLine {
+  project: string;
+  id: string;
+  versionRef: string;
+  commitSha: string;
+  label?: string;
+  status: string;
+  reason?: string;
+  commands: string[];
+  checks: string[];
+  missing: string[];
+  deferred: string[];
+  unsure: string[];
+}
+
 /** One expansion, as the block renders it: what it is, what it touches, and whether it is decided. */
 export interface ScopeRequestLine {
   id: string;
@@ -223,9 +243,37 @@ export function snapshotForPrompt(
   const blockers = ctx.blockageStore?.list("pending") ?? [];
 
   const workItemsByProject: Record<string, number> = {};
+  const workItemStatusByProject: Record<string, Record<string, number>> = {};
   for (const project of projects) {
-    workItemsByProject[project.slug] = ctx.pmStore.listWorkItemsByProject(project.id).length;
+    const items = ctx.pmStore.listWorkItemsByProject(project.id);
+    workItemsByProject[project.slug] = items.length;
+    const counts: Record<string, number> = {};
+    for (const item of items) counts[item.status] = (counts[item.status] ?? 0) + 1;
+    workItemStatusByProject[project.slug] = counts;
   }
+  const shipments = projects.flatMap((project): ShipmentLine[] => {
+    const latest = ctx.pmStore.listShipmentsByProject(project.id)[0];
+    if (!latest) return [];
+    const report = latest.report;
+    return [{
+      project: project.slug,
+      id: latest.id,
+      versionRef: latest.versionRef,
+      commitSha: latest.commitSha,
+      ...(latest.label ? { label: latest.label } : {}),
+      status: latest.status,
+      ...(latest.verification?.reason ? { reason: latest.verification.reason } : {}),
+      commands: (report?.artifact?.commands ?? []).map(
+        (c) => `${c.command} (${c.source}): ${c.ok ? "ok" : `exit ${c.exitCode ?? "?"}`}`,
+      ),
+      checks: (report?.evidence?.checks ?? []).map(
+        (c) => `${c.command}: ${c.ok ? "ok" : `exit ${c.exitCode ?? "?"}`}`,
+      ),
+      missing: (report?.missing ?? []).map((m) => `${m.item}: ${m.reason}`),
+      deferred: (report?.deferred ?? []).map((d) => `${d.item}: ${d.reason}`),
+      unsure: report?.unsure ?? [],
+    }];
+  });
 
   // A question is "awaiting the emperor" when its recipient is the root agent id — the same convention
   // the store uses, rather than a guess from which fields happen to be set.
@@ -280,6 +328,8 @@ export function snapshotForPrompt(
     questionsAwaitingAgent: questions.length - awaitingEmperor,
     pendingBlockers: blockers.length,
     workItemsByProject,
+    workItemStatusByProject,
+    shipments,
     landedWork: active ? collectLandedWork(ctx, active.id) : [],
     // Scoped to the conversation's project when it has one, and to everything when it does not — the same
     // rule the gates follow, and the same reason: an expansion raised in an unscoped conversation still has
@@ -451,7 +501,14 @@ export function renderDurableState(snapshot: DurableStateSnapshot): string {
             (project) =>
               `  - ${project.slug} [${project.status}] lead=${
                 project.lead ?? "none"
-              } repositories=${project.repositories} workItems=${snapshot.workItemsByProject[project.slug] ?? 0}`,
+              } repositories=${project.repositories} workItems=${snapshot.workItemsByProject[project.slug] ?? 0}${
+                snapshot.workItemStatusByProject?.[project.slug]
+                  ? ` (${Object.entries(snapshot.workItemStatusByProject[project.slug]!)
+                      .filter(([, count]) => count > 0)
+                      .map(([status, count]) => `${status}=${count}`)
+                      .join(", ")})`
+                  : ""
+              }`,
           )
           .join("\n")
       : "  (none)";
@@ -507,6 +564,34 @@ export function renderDurableState(snapshot: DurableStateSnapshot): string {
         ]
       : [];
 
+  const shipmentLines =
+    (snapshot.shipments ?? []).length > 0
+      ? [
+          "",
+          "Shipments (latest per project — authoritative; call verify_shipment for the current tree state):",
+          ...(snapshot.shipments ?? []).map((shipment) =>
+            `  - ${shipment.project}: ${shipment.id} [${shipment.status}] ${shipment.versionRef} -> ${shipment.commitSha.slice(0, 7)}` +
+            (shipment.label ? ` label=${shipment.label}` : "") +
+            (shipment.reason ? `\n      reason: ${shipment.reason}` : "") +
+            `\n      documented commands: ${shipment.commands.join("; ") || "none recorded"}` +
+            `\n      checks: ${shipment.checks.join("; ") || "none recorded"}` +
+            (shipment.missing.length > 0 ? `\n      missing: ${shipment.missing.join("; ")}` : "") +
+            (shipment.deferred.length > 0 ? `\n      deferred: ${shipment.deferred.join("; ")}` : "") +
+            (shipment.unsure.length > 0 ? `\n      unsure: ${shipment.unsure.join("; ")}` : ""),
+          ),
+          "",
+          "A project listed with a shipment above has a shipped version reference and immutable tag. Never say there " +
+            "is no shipment, no shipped version, or no tag for a project that has one. workItems is the total count; " +
+            "the status split names done/cancelled/todo/blocked/in_progress. Only the documented commands and " +
+            "checks listed under a shipment are what the shipment ran; do not attribute other test commands " +
+            "to the shipment record (such as npm test) — landed-work checks belong to the work item. If a shipment's " +
+            "status is not_shippable, its checks are historical: do not say all tests pass or all tests passing for " +
+            "the current working tree; state that only the shipped commit's declared check passed and the current " +
+            "tree differs. Do not describe Makefile targets or README content beyond the documented commands listed " +
+            "here; if a file's contents were not read, say you are unsure.",
+        ]
+      : [];
+
   return [
     "CURRENT DURABLE STATE — authoritative, read from the stores at the start of this turn.",
     "",
@@ -523,6 +608,7 @@ export function renderDurableState(snapshot: DurableStateSnapshot): string {
     projects,
     ...(unownedNote ? [unownedNote] : []),
     ...landedLines,
+    ...shipmentLines,
     "",
     `Agents: ${snapshot.agents.length} total.`,
     agents,
