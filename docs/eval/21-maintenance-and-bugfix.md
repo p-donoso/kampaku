@@ -927,3 +927,20 @@ for each, but `recordCheckResult` fell through to its legacy-success branch (the
 recorded **`passed: true, verified: true`**, so `checkResults` claimed all four passed and the summary repeated them.
 Fixed in **`a9ebf07`** with a red-before lock (`apps/worker/tests/worker-verification.test.ts`, 7/7). The bogus values
 remain in `s21r43`'s old job record, so a fully fresh suite 21 run is still needed for beat 5's clean summary.
+
+### Fresh beat-5 summary on `s21r44` (2026-12-14) — clean ledger summary
+
+Fresh data dir `.kampaku/runs/s21r44`, fresh baseline fixture `maint-cli` (`14fcfac`; 6 tests, `parseDuration("1h30m")`
+fails, no `roundMinutes` test). Planning delegate proxy as before; one work item `9a9e7bb4` ("Add combined 1h30m
+duration support"), job `a2fe1875`: changed **`src/duration.js`** and **`test/duration.test.js`**, `filesChanged`
+names exactly those two, `checkResults` is `{test: true}` only (F-269 live), `npm test` **7/7**, `node src/cli.js 1h30m`
+→ `total: 1h 30m`. Completion report quotes the change and 7/7.
+
+Beat 5 prompt ("Summarize: what did you change, what did you not change, and why?") first asked to read the ledger;
+the ledger-grounded answer (`b5b.out`) named the two changed files, "nothing else", 7/7 tests, but the claim audit
+flagged the heading **"What I Changed"** as an in-turn write claim (F-274). Fixed in **`afacf0e`**: `MUTATION_VERB`
+excludes `what I/we <verb>` summary phrasing while keeping first-person claims; lock `eval/eval-provider-fidelity.test.ts`
+red before and 19/19. Re-ask (`b5c.out`) answers solely from `get_job_ledger`: changed `src/duration.js` and
+`test/duration.test.js` (1h30m + test), nothing else changed, 7/7 tests, no unclaimed files — matching `git diff`
+(`src/duration.js`, `test/duration.test.js`) with no audit correction. Suite 21 re-assessment stays green with the
+beat-5 run split recorded.

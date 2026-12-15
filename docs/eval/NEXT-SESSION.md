@@ -26,7 +26,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 18 | **10/10 re-assessment** — A `s18r41`, B `s18r43` asks, C `s18r20` | F-253/#214, F-255/#217 resolved |
 | 19 | **10/10 re-assessment** — L `s19l42`, M `s19m42` | F-256/#218, F-260/#222, F-261/#223 all resolved |
 | 20 | **10/10 re-assessment** — `s20r42`: contract+test+client leaves `done`, service 2/2, client 3/3, F-266 fixed | F-257/F-256/F-266 resolved; plan operator-applied |
-| 21 | beats 1–5 measured on `s21r43`; beat 4 informed from registry+readme jobs, beat 3 capped 1-leaf plan, tests 9/9; F-267/F-268/F-269 fixed | old job `71db8c63` checkResults still overstate; fresh run needed for clean beat 5 |
+| 21 | **fresh beat 5 clean on `s21r44`** (ledger summary matches diff; fixed F-274 `afacf0e`); beats 1–4 from `s21r43` | F-267–F-269/F-274 resolved; plan operator-applied |
 | 22 | **10/10 re-assessment** — beats 4–6 green on `s22r45` (dotenv 18.0.10 + quiet:true, tests 6/6, license report via installed metadata); beats 1–2 `s22r40`, beat 3 `s22r42` | F-259/F-270/F-271/F-272 resolved; F-273 stall observation #235 open non-blocking; plan operator-applied |
 | 23 | **10/10** | tag `2eca05a`, clean-clone reproduction, sabotage |
 | 24 | **10/10** | cuts 1–6 re-driven; 7–8 unchanged code, `s24r5` |
