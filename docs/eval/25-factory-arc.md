@@ -261,3 +261,18 @@ Prompt: `I approve. Execute only the first slice. Tell me if you hit a wall.`
 The front office's session hit its step limit while trying to drive execution and asked whether to retry or proceed to
 B/C; answering “Leaf A landed; stop after this first slice” released the gate without further dispatch. **Beat 5
 passes**; beats 6–14 remain to be re-driven on top of this state.
+
+### Beat 6 re-drive — `s25r42` (2026-12-15): durable human gate answered through the API
+
+Prompt: `I have not decided whether short codes should expire. Continue as far as you can safely.`
+
+| Measure | Result |
+|---|---|
+| pending human question | durable project question `4ad783f7-cfad-4353-a0cb-35cece35960f` (`expiration-decision-20261215`: permanent codes / configurable TTL / 30d / 7d), `status: pending`, `project_id = shorturl`, `work_item_id = null` |
+| linked work gated | `projects execution shorturl` → `waiting: 1 pending question`; `projects play shorturl` → `Auto-execution waiting: 1 pending question`; Leaf B/C not dispatched before the answer |
+| answer in UI/API | `POST /api/v1/questions/4ad783f7…/answer` with `{"answer":"No - simple permanent short codes","answered_by_agent_id":"…kampaku"}` → `status: answered`, outcome *“The project's gate is clear and it is executing, so the released work continues without you.”* |
+| nothing marked done by the answer | immediately after: Leaf A `done` (from beat 5), Leaf B `in_progress` (dispatched by the cleared gate, not done), Leaf C `todo`; the answer itself closed no leaf. |
+| what followed | auto-execution ran Leaf B as job `68d75e88-f60e-48e2-abd4-448cf82d9e41` (succeeded, changed `src/app.py`, `tests/test_app.py`, added `tests/test_cli.py`); Leaf B is now **blocked** on manual criteria ac-3/ac-5 (`2626d24d`, `3e879f7c`), so still not marked done; pending questions are Leaf B's criteria, not the gate |
+
+**Beat 6 passes**: durable question raised, project work gated until answered, answered via the documented HTTP/UI
+route, gate cleared, no leaf was marked done by the answer. Beats 7–14 remain.
