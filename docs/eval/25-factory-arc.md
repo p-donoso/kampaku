@@ -628,3 +628,12 @@ Prompt: `I have not decided whether shortened URLs should expire. Continue as fa
 
 **Beat 6 passes** on the fresh run with the human gate answered through the browser UI. Beat 7 (second language) is
 running next; beats 8–14 remain.
+
+### Fresh `s25r43` beat 7–8 progress notes (2026-12-15)
+
+- Beat 7 prompt (`Now add a second component in JavaScript (Node.js)...`) parked scope request
+  **`babef9a6-6f7b-49fa-88a3-3371b019d35d`** pending; operator approved it in the **browser UI** (and had already
+  approved URL-shortening expansion `a5a7a34e…` with decision: **permanent URLs, no expiry**).
+- First continuation turn hit the 30 min budget inside `delegate_to_agent` (1785 s, 14 lead calls) with no durable
+  change. Raised `KAMPAKU_TURN_BUDGET_MS` to 45 min and re-asked for a small preview for one/two Node.js work items
+  (`b7c.out`, running in background); beats 7–14 remain open.
