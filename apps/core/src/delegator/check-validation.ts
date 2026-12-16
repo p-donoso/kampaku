@@ -336,15 +336,17 @@ export function traceabilityOf(
  * not weaken the no-check refusal (F-255): a checkout that declares nothing still refuses every plan, and a
  * leaf must explicitly state that it creates the manifest with the test script before the check is accepted.
  */
-function plannedManifestCheck(item: PlannedWorkItem, check: string, criterion: string): { evidence: string } | undefined {
-  if (check !== "test") return undefined;
-  const text = [criterion, item.description ?? "", ...(item.acceptance_criteria ?? [])].join("\n");
-  const createsPackageJsonTest =
-    /\bpackage\.json\b/i.test(text) &&
-    /\bnpm\s+(?:run\s+)?test\b/i.test(text) &&
-    /(?:"test"\s*:\s*"[^"]+"|test\s+script|scripts\.test)/i.test(text);
-  if (createsPackageJsonTest) return { evidence: "planned package.json test script" };
-  return undefined;
+function plannedManifestCheck(items: PlannedWorkItem[], check: string, criterion: string): { evidence: string } | undefined {
+  if (check !== "test" || !/\bnpm\s+(?:run\s+)?test\b/i.test(criterion)) return undefined;
+  const planEstablishesPackageJsonTest = items.some((item) => {
+    const text = [item.description ?? "", ...(item.acceptance_criteria ?? [])].join("\n");
+    return (
+      /\bpackage\.json\b/i.test(text) &&
+      /\bnpm\s+(?:run\s+)?test\b/i.test(text) &&
+      /(?:"test"\s*:\s*"[^"]+"|test\s+script|scripts\.test)/i.test(text)
+    );
+  });
+  return planEstablishesPackageJsonTest ? { evidence: "planned package.json test script" } : undefined;
 }
 
 /**
@@ -374,7 +376,7 @@ export function assessPlanChecks(
     for (const criterion of item.acceptance_criteria ?? []) {
       for (const check of inferRequiredCheckScripts(criterion)) {
         if (traceabilityOf(criterion, check, checkoutPath)) continue;
-        if (!declaresNothing && plannedManifestCheck(item, check, criterion)) continue;
+        if (!declaresNothing && plannedManifestCheck(items, check, criterion)) continue;
         const detail = declaresNothing
           ? `This repository states no check at all: nothing in ${label} declares one — no ${markersSentence()}. ` +
             `The leaf "${item.title}" requires a \`${check}\` check through the criterion "${criterion}", and no ` +

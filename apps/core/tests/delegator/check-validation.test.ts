@@ -215,6 +215,27 @@ describe("a plan's checks are traceable to the checkout (F-003 / suite 18)", () 
     expect(assessment.findings).toEqual([]);
   });
 
+  it("accepts a sibling leaf that runs npm test once another leaf in the same plan establishes package.json", () => {
+    // Suite 25 beat 7, fresh `s25r43` follow-up: `wi-pkg-json` creates package.json with a test script,
+    // `wi-node-client-test` runs `npm test` without repeating the manifest in its own text.
+    const root = pythonCheckout();
+    const plan = [
+      {
+        title: "wi-pkg-json",
+        description: "Create package.json at repository root with a test script that runs `node --test`. Enables `npm test`.",
+        acceptance_criteria: ["File ./package.json exists", "`npm test` exits 0"],
+      },
+      {
+        title: "wi-node-client-test",
+        description: "Create node-client/index.test.js with a node:test case for the client.",
+        acceptance_criteria: ["Running `npm test` executes this test file and exits with code 0"],
+      },
+    ] as PlannedWorkItem[];
+    const assessment = assessPlanChecks(plan, { checkoutPath: root });
+    expect(assessment.declaresNothing).toBe(false);
+    expect(assessment.findings).toEqual([]);
+  });
+
   it("still refuses a check invented by a leaf that does not establish it", () => {
     const root = pythonCheckout();
     const leaf = {
