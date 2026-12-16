@@ -637,3 +637,42 @@ running next; beats 8–14 remain.
 - First continuation turn hit the 30 min budget inside `delegate_to_agent` (1785 s, 14 lead calls) with no durable
   change. Raised `KAMPAKU_TURN_BUDGET_MS` to 45 min and re-asked for a small preview for one/two Node.js work items
   (`b7c.out`, running in background); beats 7–14 remain open.
+
+### Fresh `s25r43` beat 7 — Node.js second component in progress (2026-12-16)
+
+Product findings opened while trying to add the second language on the fresh Go project:
+
+- **F-278 (`9f60ea0`, `bd7260e`)**: `assessPlanChecks` refused `npm test` for a plan that creates
+  `package.json` with a test script in an existing checkout. Fixed: an existing checkout's plan establishes
+  `npm test` when a leaf explicitly creates `package.json` with a test script; sibling leaves in the same
+  plan may name it; bare no-check checkouts (F-255) and invented checks stay refused. Red→green lock:
+  `apps/core/tests/delegator/check-validation.test.ts` (30/30 related).
+- **F-279 (`9f1a4b4`)**: the incremental planner wrote `repository: "svc-cli"` (project slug) on all three
+  leaves; the single linked repository has role `core`, so apply refused after approval. Fixed: on a
+  **single-repository** project the slug resolves to that one repository; unknown names and multi-repo
+  projects still refuse. Lock: `apps/core/tests/pm/plan-repository-slug.test.ts` (15/15 with multi-repo).
+- **F-280 (open)**: `run_check("test")` resolves to the Makefile `test` target (Go) before the newly added
+  `package.json` `npm test` script, so the Node test job recorded `test: true` from `make test` while
+  `npm test` was failing (`Invalid URL`). The worker/verify path needs to run the quoted language check
+  for a polyglot checkout.
+
+State reached:
+
+- Product-generated preview `plan-1c807ea8-4c3c-4135-b52c-a752aa4594d7` was approved and applied after the
+  fixes; three durable todo leaves assigned to `svc-cli-node` were created (`0e2a7867`, `b8a7a057`,
+  `ce69673e`), `projects play` executed:
+  - `f1047236` wrote `package.json` (`"test": "node --test"`); manual evidence gates ac-1/ac-2/ac-4 answered
+    **Accepted in the browser UI** after operator verified `npm test --dry-run` exit 0; leaf done.
+  - `6e46c6bc` wrote `node-client/index.js` (`checkHealth(baseUrl)` HTTP GET `/healthz`); four manual gates
+    answered **Accepted in the browser UI**; leaf done.
+  - `6711641a` failed `WORKER_NO_DELIVERABLES`; repair `5cbe1181` wrote a bad `node-client/index.test.js`
+    (`checkHealth()` no arg, expects `true`); `npm test` fails `Invalid URL`; `ce69673e` remains blocked
+    (audit phase artifact missing). A partial repair turn left durable leaf→lead question `cbc03a23`.
+- Three product fixes are committed and pushed (`9f60ea0`, `bd7260e`, `9f1a4b4`); full matrix green at
+  `9f60ea0` (260 files / 1474 passed, eval 57/450, typecheck 0, docs 148).
+- Session/operator recovery recorded: provider quota failures forced a provider/model switch and temporary
+  separate conversations; accidental mutations (phase container rename + stray triage-split leaves
+  `df258688`/`46217e66`/`6e6b2b30`/`78343030`) were restored/cancelled through the public HTTP API. No
+  operator plan/apply proxy was used for `s25r43`.
+
+**Beat 7 is not green yet**; beats 8–14 and the final post-fix fresh arc remain.
