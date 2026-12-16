@@ -24,7 +24,7 @@ describe("declared scope expands wildcard directories (suite 25 / s25r43 beat 5)
   it("allows the root Makefile when the leaf must pass the declared make target", () => {
     const item = {
       id: "leaf2", projectId: "p", title: "svc-cli-001",
-      description: "Implement the Go CLI client. The check command is `make check` in the core repository. The implementation must compile and pass all linters invoked by the repository's declared check target.",
+      description: "Implement the Go CLI client in cmd/client/main.go. The check command is `make check` in the core repository. The implementation must compile and pass all linters invoked by the repository's declared check target.",
       status: "todo", priority: 0, sortOrder: 0, acceptanceCriteria: ["Running `make check` exits 0"], dependsOn: [], createdAt: "", updatedAt: "",
     } as never;
     expect(declaredScopePaths(item)).toContain("Makefile");

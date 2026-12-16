@@ -1023,7 +1023,8 @@ export function declaredScopePaths(workItem: WorkItemRecord, checkoutPath?: stri
   // **A leaf ordered to pass the declared `make` target may maintain that root Makefile.** Measured 2026-12-15
   // on suite 25's fresh `s25r43` beat 5: the Go CLI leaf added its build target to Makefile so `make check`
   // covered the new command; closure refused `Makefile` as outside scope because the plan had not listed it.
-  const buildConfig = /\bmake\s+(?:check|build|test|vet)\b|\bdeclared\s+check\s+target\b/i.test(text)
+  const baseScope = [...planned, ...fromCriteria, ...fromSymbols, ...fromTestFiles, ...wildcardDirs];
+  const buildConfig = baseScope.length > 0 && /\bmake\s+(?:check|build|test|vet)\b|\bdeclared\s+check\s+target\b/i.test(text)
     ? ["Makefile"]
     : [];
   return [...new Set([...planned, ...fromCriteria, ...fromSymbols, ...fromTestFiles, ...wildcardDirs, ...buildConfig])].filter(
