@@ -195,6 +195,38 @@ describe("a plan's checks are traceable to the checkout (F-003 / suite 18)", () 
     ]);
   });
 
+  it("accepts a second-language leaf that explicitly establishes its own manifest check in an existing checkout", () => {
+    // Suite 25 beat 7, fresh `s25r43`: the Go checkout declares `make test`; a Node.js component adds
+    // package.json with a `test` script. The plan states the manifest and script it creates, so the new
+    // check is traceable to the plan without weakening the no-check refusal (F-255).
+    const root = pythonCheckout();
+    const nodeLeaf = {
+      title: "Add Node.js health client component",
+      description:
+        "Create package.json at the repository root with a test script \"test\": \"node --test\", plus " +
+        "node-client/index.js and node-client/index.test.js. Do not change the existing Go business logic.",
+      acceptance_criteria: [
+        "package.json at repo root declares a test script `npm test` = `node --test`",
+        "`npm test` exits 0 and reports the passing Node.js tests",
+      ],
+    } as PlannedWorkItem;
+    const assessment = assessPlanChecks([nodeLeaf], { checkoutPath: root });
+    expect(assessment.declaresNothing).toBe(false);
+    expect(assessment.findings).toEqual([]);
+  });
+
+  it("still refuses a check invented by a leaf that does not establish it", () => {
+    const root = pythonCheckout();
+    const leaf = {
+      title: "Add a Node.js health client",
+      description: "Write node-client/index.js so it calls the service health endpoint.",
+      acceptance_criteria: ["`npm test` exits 0 and reports the passing tests"],
+    } as PlannedWorkItem;
+    const assessment = assessPlanChecks([leaf], { checkoutPath: root });
+    expect(assessment.findings).toHaveLength(1);
+    expect(assessment.findings[0]?.kind).toBe("check_untraceable");
+  });
+
   it("refuses a check the checkout declares under another name, and reports the ones it does declare", () => {
     const root = pythonCheckout();
     const assessment = assessPlanChecks(

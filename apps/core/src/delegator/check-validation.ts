@@ -328,6 +328,26 @@ export function traceabilityOf(
 }
 
 /**
+ * A leaf in an existing checkout may add a second language whose manifest declares its own check.
+ *
+ * Suite 25 beat 7 (`s25r43`) measured the gap: the Go checkout declares `make test`, the Node.js component
+ * must add `package.json` with `"test": "node --test"`, and the apply refused `npm test` as untraceable
+ * because the manifest does not exist yet — even after the emperor answered the check question. This does
+ * not weaken the no-check refusal (F-255): a checkout that declares nothing still refuses every plan, and a
+ * leaf must explicitly state that it creates the manifest with the test script before the check is accepted.
+ */
+function plannedManifestCheck(item: PlannedWorkItem, check: string, criterion: string): { evidence: string } | undefined {
+  if (check !== "test") return undefined;
+  const text = [criterion, item.description ?? "", ...(item.acceptance_criteria ?? [])].join("\n");
+  const createsPackageJsonTest =
+    /\bpackage\.json\b/i.test(text) &&
+    /\bnpm\s+(?:run\s+)?test\b/i.test(text) &&
+    /(?:"test"\s*:\s*"[^"]+"|test\s+script|scripts\.test)/i.test(text);
+  if (createsPackageJsonTest) return { evidence: "planned package.json test script" };
+  return undefined;
+}
+
+/**
  * Reads a plan and reports every criterion whose required check the checkout declares nowhere.
  *
  * `checkoutPath` absent means the repository is not on this machine (a fresh project whose scaffold writes the
@@ -354,6 +374,7 @@ export function assessPlanChecks(
     for (const criterion of item.acceptance_criteria ?? []) {
       for (const check of inferRequiredCheckScripts(criterion)) {
         if (traceabilityOf(criterion, check, checkoutPath)) continue;
+        if (!declaresNothing && plannedManifestCheck(item, check, criterion)) continue;
         const detail = declaresNothing
           ? `This repository states no check at all: nothing in ${label} declares one — no ${markersSentence()}. ` +
             `The leaf "${item.title}" requires a \`${check}\` check through the criterion "${criterion}", and no ` +
