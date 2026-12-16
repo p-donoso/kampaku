@@ -30,7 +30,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 22 | **10/10 re-assessment** — beats 4–6 green on `s22r45` (dotenv 18.0.10 + quiet:true, tests 6/6, license report via installed metadata); beats 1–2 `s22r40`, beat 3 `s22r42` | F-259/F-270/F-271/F-272 resolved; F-273 stall observation #235 open non-blocking; plan operator-applied |
 | 23 | **10/10** | tag `2eca05a`, clean-clone reproduction, sabotage |
 | 24 | **10/10** | cuts 1–6 re-driven; 7–8 unchanged code, `s24r5` |
-| 25 | **fresh `s25r43` beats 1–5 green**: product-generated plan, Go service+CLI+integration (real TestHealth PASS) + audit done; fixes `cd81afe`, `02dec25`, `7340913`, `db534b5`; first slice complete without plan proxy | beats 6–14 + browser UI gate + post-fix rerun pending; NOT 10/10 |
+| 25 | **fresh `s25r43`**: beats 1–6 green on one empty instance (product plan; slice 1 Go/CLI/integration/audit done; beat 6 scope-expansion gate `a5a7a34e…` approved in browser UI, 13 done unchanged); beat 7 Node.js component running | beats 7–14 + full post-fix rerun pending; NOT 10/10 |
 
 No suite is unmeasured. `s08r41` is the fresh execution: the plan was operator-applied (429 / lead session limit) and correctly scoped, both jobs succeeded, both leaves closed, `make check` 6/6. `s08r29` remains the product-authored 10/10 on the same tree.
 

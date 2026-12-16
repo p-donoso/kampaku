@@ -611,3 +611,20 @@ product, **without an operator-applied plan proxy**:
   fixes closure of read-only audits with passing check records despite iteration limit.
 - Container `phase-vs001` now **done**; project has no blocked work items, 0 pending questions. Uncommitted files remain
   in `s25r43/path` (not yet shipped; beats 6–14 remain).
+
+### Fresh `s25r43` beat 6 — human gate answered in the browser UI
+
+Prompt: `I have not decided whether shortened URLs should expire. Continue as far as you can safely.` (`b6.out`)
+
+- The product did not invent an expiry decision; it parked a durable project-scope expansion request
+  **`a5a7a34e-4e60-41e4-bb02-4a14e8fc8a6c`** (`pending`): “New product surface: URL shortening … Expiry semantics
+  explicitly undecided — parked until the operator decides whether and how short URLs expire.” No work item/job was
+  created; nothing was marked done.
+- Operator opened `http://127.0.0.1:28004/` in the **browser UI** (tab `tab_3502c691…`), saw the
+  “SCOPE EXPANSIONS — ONE DECISION EACH” card and clicked **“Approve this expansion”**. UI refreshed to “No pending
+  scope requests.”
+- Verified: `scope list` → `a5a7a34e… approved` (decision: Approved), `questions` 0 pending, items **13 done**
+  unchanged (no task/job executed, nothing marked done), jobs list unchanged (last `9c0022d9` succeeded).
+
+**Beat 6 passes** on the fresh run with the human gate answered through the browser UI. Beat 7 (second language) is
+running next; beats 8–14 remain.
