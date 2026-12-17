@@ -970,3 +970,21 @@ new job; recorded for recovery.)
 
 **Beat 8 passes on `s25r44`** (operator scaffold cleanup/gate recovery disclosed). Beats 9–14 and final
 verification remain.
+
+### `s25r44` beat 9 — dependency/license audit verified green (2026-12-17)
+
+- Read-only audit leaves created through public API for both projects and executed by product worker jobs:
+  - **health-service** leaf `eefc577e-99bf-4cfc-885d-88412aa9ea7c`, job `2ac12507-ea01-405a-9862-3083c6b0bfc9`
+    **succeeded**, `filesChanged: []`: `go.mod` has module path + `go 1.23` and **no require block**; Node
+    `node-client/package.json` has no `dependencies` and declares `"license": "MIT"`; root `LICENSE` is MIT;
+    no third-party deps → none outdated, no advisories invented. Read-only guard refused a write attempt but
+    the report completed; no repo change.
+  - **ledgerbox** leaf `788d8515-c4d4-44fe-a62d-0e779b10f24c`, job `1e557591-05e6-4837-b3fa-15feed60e379`
+    **succeeded**, `filesChanged: []`: `Cargo.toml` has no `[dependencies]` and no `license` field;
+    `Cargo.lock` lists only `ledgerbox 0.1.0` → no direct/transitive deps, no outdated versions, no fabricated
+    advisories, no verifiable license identifier.
+- Manual evidence gates (direct/outdated/license claims) answered **Accepted in browser UI** after reading the
+  reports; residual ac-4 “no file modified” accepted by operator after verifying jobs `filesChanged: []` and
+  unchanged git status (audit gates done; no new files/jobs). Both audit leaves **done**.
+
+**Beat 9 passes on `s25r44`**. Beats 10–14 and final verification remain.
