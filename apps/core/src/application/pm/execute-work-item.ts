@@ -347,6 +347,8 @@ export function splitLineage(
   return lineage;
 }
 
+const dispatchingWorkItems = new Set<string>();
+
 export async function executeWorkItem(
   ctx: ExecuteWorkItemContext,
   workItemId: string,
@@ -363,6 +365,22 @@ export async function executeWorkItem(
   if (children.length > 0) {
     throw new ExecuteWorkItemError("Container tasks cannot be executed directly.", "VALIDATION");
   }
+
+  if (dispatchingWorkItems.has(workItem.id)) {
+    throw new ExecuteWorkItemError(
+      `Work item ${workItem.id} is already being dispatched.`,
+      "CONFLICT",
+    );
+  }
+  const inFlight = activeJobForWorkItem(ctx.store, workItem.id);
+  if (inFlight) {
+    throw new ExecuteWorkItemError(
+      `Work item ${workItem.id} still has active job ${inFlight.id} (${inFlight.status || "queued"}).`,
+      "CONFLICT",
+    );
+  }
+  dispatchingWorkItems.add(workItem.id);
+  try {
 
   // **A leaf that has already run and failed is not split.** Splitting is the answer to a leaf that is too big
   // *before* it runs: the slices carry the same work in smaller pieces, and a job that failed for a reason of its own —
@@ -622,6 +640,9 @@ export async function executeWorkItem(
     repositoryRole: projectContext.repositoryRole,
     ...(projectContext.repositoryUrl ? { repositoryUrl: projectContext.repositoryUrl } : {}),
   };
+  } finally {
+    dispatchingWorkItems.delete(workItemId);
+  }
 }
 
 export async function retryWorkItem(
