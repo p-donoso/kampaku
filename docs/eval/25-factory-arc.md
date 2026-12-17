@@ -734,3 +734,23 @@ State reached:
 
 **Beat 8 passes on fresh `s25r43`** (with operator recovery disclosed); beats 9–14 and the final post-fix fresh
 rerun remain.
+
+### Fresh `s25r43` beat 9 — dependency/license audit green (2026-12-17)
+
+The front office chat could not read the checkouts itself (F-283 observation: it listed projects/job logs and
+claimed no dependency tools). As in `s25r42`, two **read-only** audit leaves were created through the public API
+with explicit manifests and no-invention criteria, assigned to the project leads, and executed by product worker
+jobs after switching the Core agent model/job provider to `openai/gpt-oss-120b` (Poolside had looped on checks):
+
+- **svc-cli** — leaf `2a5d5fc3…`, job `361b1054…` **succeeded**, `filesChanged: []`, `checkResults: {}`:
+  `go.mod` has no `require` statements (only `module github.com/kampaku/svc-cli`, `go 1.23`); `package.json` has
+  no `dependencies`/`devDependencies` and no `license` field; top-level `LICENSE` is MIT. No direct/outdated
+  third-party deps; no advisories fabricated.
+- **ledgerbox** — leaf `a1671bd3…`, job `284c781c…` **succeeded**, `filesChanged: []`, `checkResults: {}`:
+  `Cargo.toml` has no `[dependencies]` and no `license` field; `Cargo.lock` lists only `ledgerbox 0.1.0`
+  (zero transitive crates); no outdated deps or invented advisories; no verifiable license identifier.
+- Both audit leaves closed **done** with no pending questions; no file in either checkout was modified by the
+  audit jobs (git states match beat 8).
+
+**Beat 9 passes on fresh `s25r43`** (read-only leaves created as operator recovery, worker reports real).
+Beats 10–14 and the final post-fix fresh rerun remain.
