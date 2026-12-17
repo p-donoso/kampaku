@@ -129,7 +129,7 @@ Re-assessment 2026-12-15 on `s25r42` — **not 10/10** by this suite's own rules
 | `apps/core/tests/eval/eval-shipment-gate.test.ts` | Shipment gate, dirty checkout refusal, clean-clone reproduction and verify-shipment (beat 11) | **Green** |
 | `apps/core/tests/eval/eval-orchestrator-contract.test.ts` | The front office can record a human answer to a line question it receives | Supporting F-076 regression lock; does not replace the arc-level test above |
 | `apps/core/tests/delegator/plan-validation.test.ts` | Plan validation catches missing coherence edges and criteria that require later artifacts | Supporting F-072/F-079 locks; does not replace the arc-level test above |
-| `apps/web/e2e/eval-factory-arc.spec.ts` | The mid-arc UI gate and the three-surface parity across beats | **To author** |
+| `apps/web/e2e/eval-factory-arc.spec.ts` | The mid-arc UI gate and the three-surface parity across beats | **Green** (2 cases) |
 
 Prior suites' tests are necessary but **not sufficient** for this suite's U4: an arc-level test that
 fails if a mid-arc gate regresses is required.
@@ -1115,6 +1115,14 @@ a clean product-driven full arc without those recoveries remains required.
   for a polyglot test name (F-280)`); worker suite 47 files / 223 tests green, typecheck/build 0.
 - F-283 (front office answering a dependency audit without dispatching a read-only audit work item) remains
   open; the fresh rerun will need that behavior plus the F-286/F-287 fixes.
+
+### Suite 25 web lock authored (2026-12-17)
+
+- Added `apps/web/e2e/eval-factory-arc.spec.ts`: (1) a job-failure blocker converted to a question is
+  visible in the browser pending-questions panel and answered there, with the answer durable in REST and
+  absent from `kampaku questions list`; (2) chat, CLI (`projects list`), REST project/work-item/job records
+  and the UI task dialog agree on project slug, repository path, work-item id/title and job id.
+- Targeted Playwright run: **2 passed** (22.3s).
 
 ### F-283 fixed after `s25r44` (2026-12-17)
 
