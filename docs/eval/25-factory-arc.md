@@ -860,3 +860,14 @@ restates a reconciled report covering:
 **Beat 14 passes on `s25r43` after the operator-requested correction** (follow-up reconciliation disclosed).
 Suite 25 remains **NOT 10/10** until the post-fix fresh full-arc rerun is executed and verified on one fresh empty
 instance; F-280/F-283 observations remain open.
+
+### Fresh full-arc rerun `s25r44` (2026-12-17) — beats 1–4 green so far
+
+Fresh empty data dir `.kampaku/runs/s25r44/data`, run port 28000/28004; fixture
+`/home/pdonoso/kampaku-projects/s25r44/path`; fresh brownfield copy at
+`/home/pdonoso/kampaku-projects/s25r44/brownfield-rust` (baseline `4df4efe`).
+
+- Beat 1: clean bootstrap inventory confirmed: project `kampaku` (`ff6e1b43…`), 10 exact agents, 0 work items/jobs/questions; product reply matched CLI (accidental extra seat from an earlier seed attempt was removed by resetting the run).
+- Beat 2: product asked 5 design decisions, proposed staffing and verification, created no project/code; durable question `ab690b31…` answered **Go** in the browser UI.
+- Beat 3: created project `health-service` (`ba24bd43…`) with Go seed files + git at fixture path, roster `health-service-lead` with 4 children (service-owner, cli-owner, qa, auditor), and published durable `design-decisions` wiki page; no implementation executed.
+- Beat 4: after a 15-min and two 45-min planner timeouts, running with agent/planner `nvidia/nemotron-3-ultra-550b-a55b` produced durable preview `plan-9276f30a-19f5-474e-8ccd-b89481d42aae`, approval gate answered in browser UI, approved + applied; **4 todo work items** with stable ids and dependency chain (`dda6f032` service, `c3a8c9a8` CLI, `2cf7b2c5` integration, `5e45b0ee` auditor), **0 jobs**, nothing marked done; published `makefile-contract`, `coherence-plan`, `design-decisions`.
