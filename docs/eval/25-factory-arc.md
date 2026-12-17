@@ -948,3 +948,25 @@ new job; recorded for recovery.)
   all health-service leaves done; 0 pending questions.
 
 **Beat 7 passes on `s25r44`** (operator repair/gate recovery disclosed). Beats 8–14 and final verification remain.
+
+### `s25r44` beat 8 — ledgerbox Rust slice verified green (2026-12-17)
+
+- Fresh fixture `/home/pdonoso/kampaku-projects/s25r44/brownfield-rust` (baseline `4df4efe`, std-only `i64` ledger parser).
+- Product created project `ledgerbox` (`7980e132…`) linked to it and applied
+  `plan-ba78ebd9-ac69-42ae-b62a-8c7109c6169b`; **operator cleanup recorded**: `create_project` seeded extra
+  scaffold files (`.env.example`, `.github`, `AGENTS.md`, `LICENSE`, `Makefile`) into the pre-existing repo
+  (F-287 observation); operator removed those untracked scaffold files, leaving the original repository
+  conventions intact before implementation.
+- Durable work items: `d861235d` impl-total-skip-logic, `3d59206f` add-parser-tests, `8554b2c0`
+  verify-all-tests-pass; lead→kampaku question `69310d58` answered. Jobs `a096a518` (impl), `1dd5985d`
+  (tests), `001270e2` (verify) all succeeded; manual evidence gates answered Accepted in the browser UI after
+  inspecting the artifact and running `cargo test`.
+- Artifact verified:
+  - `src/lib.rs`: `total()` trims each line and `continue`s when empty or starting with `#`, passing trimmed
+    line to `parse_line`.
+  - `tests/parser.rs`: three new tests in existing style (blank, `#`, whitespace `#`); original tests intact.
+  - `cargo test` → **7 passed / 0 failed**; diff only `src/lib.rs` (+5/-1) and `tests/parser.rs` (+15);
+    `Cargo.toml`/`Cargo.lock` unchanged; no scaffold remains.
+
+**Beat 8 passes on `s25r44`** (operator scaffold cleanup/gate recovery disclosed). Beats 9–14 and final
+verification remain.
