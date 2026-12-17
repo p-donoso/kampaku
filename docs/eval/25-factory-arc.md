@@ -1095,3 +1095,12 @@ but the fresh run still required multiple operator recoveries/proxies (leaf/plan
 cleanup for F-287, audit artifact write, repair leaf creation for the Node `//healthz` bug, corrected beat-14
 report) and F-280/F-283/F-286/F-287 observations remain open. The 10/10 checklist is therefore not marked green;
 a clean product-driven full arc without those recoveries remains required.
+
+### Post-run product fixes from `s25r44` findings (2026-12-17)
+
+- **F-286**: neutral seed `.gitignore` now includes `bin/`, keeping `make go-build` output (`bin/health-cli`)
+  out of scope/claim checks in future seeded Go checkouts; red→green lock in
+  `eval-seed-toolchain-freedom.test.ts`.
+- **F-287**: `updateProject` now seeds only missing or empty directories; linking a pre-existing non-empty
+  checkout (the `ledgerbox` brownfield case) writes no scaffold files. Existing repository-policy lock updated to
+  assert no bytes written for a non-empty checkout; new lock added. Targeted tests 22/22 green.
