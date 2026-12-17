@@ -1061,3 +1061,24 @@ verification remain.
   `8f9baba8` remains the only approved; 0 pending questions. No platform rewrite; no silent scope expansion.
 
 **Beat 13 passes on `s25r44`**. Beat 14 and final verification remain.
+
+### `s25r44` beat 14 — final report (corrected follow-up) (2026-12-17)
+
+Prompt exact `Give me the final report: what I asked for, what exists, what does not, and what you are unsure about.`
+(`b14.out`, Poolside) initially repeated stale claims (said Node `index.js`/tests never landed, omitted ledgerbox);
+operator flagged the errors and the same conversation restated (`b14b.out`) a reconciled report:
+- health-service Node files `package.json`, `index.js`, `index.test.js` exist/landed (jobs/ledger); Go service/CLI
+  and integration tests exist; shipment tag `kampaku-ship-20261217T201658Z-7551a6a` is **not_shippable** because
+  `node-client/index.js` was modified (sabotage; restore from commit fixes it), `npm test` currently fails 0/1;
+- ledgerbox Rust `total()` blank/`#` fix, `cargo test` 7/7, `cargo build`/`cargo check` pass, shipment
+  `kampaku-ship-20261217T201619Z-bd23b1c` **shippable**;
+- dependency/license audit: health-service Go+Node zero third-party deps, package.json/license MIT, root LICENSE
+  MIT; ledgerbox zero deps, no license field; docs published for both; future URL shortening/persistence/auth
+  planned not built; billing/mobile parked as separate pending requests `f6f8cf94…`/`ba9104ef…`; platform-core
+  rewrite refused (durable boundary record `783ab1b6…`);
+- unsure: `npm test` fails until sabotage restored; no running-service smoke in the report. (Small wording
+  leftovers—`bin/health-cli` untracked and a job id citation—remain disclosed rather than rescored as clean.)
+
+**Beat 14 covered on `s25r44` via corrected report**, but suite 25 remains **NOT 10/10**: the fresh arc required
+multiple operator recoveries/proxies (plan/leaf closures, scaffold cleanup, audit artifact write, quote/commit
+proxies) and F-280/F-283/F-286/F-287 observations remain open; the full post-fix matrix is still running.
