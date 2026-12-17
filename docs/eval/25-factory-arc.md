@@ -676,3 +676,23 @@ State reached:
   operator plan/apply proxy was used for `s25r43`.
 
 **Beat 7 is not green yet**; beats 8–14 and the final post-fix fresh arc remain.
+
+### Fresh `s25r43` beat 7 — Node.js second component green (2026-12-17)
+
+- Provider quota reset allowed the repair to finish. Answered durable question `cbc03a23` (node→lead) and
+  created a focused repair leaf `df632329-e016-4d08-ac2b-2f071101962a` assigned to `svc-cli-node` under the
+  applied Node plan (cancelled the superseded `ce69673e` container and its audit child `a2b7f5d0`, resolved
+  retryable provider blocker `1946954c`).
+- Job `7d653697-6ed2-4630-ba76-a332707ce06f` succeeded; `node-client/index.test.js` now uses `node:test` with a
+  local `node:http` server returning `{"status":"ok"}` on `/healthz`, calls `checkHealth(baseUrl)`, and asserts
+  the parsed response.
+- Three manual evidence gates for the repair leaf (ac-1 exists, ac-2 node:test block, ac-3 imports
+  checkHealth) answered **Accepted in the browser UI**; leaf `df632329` is `done`.
+- Verified: `npm test` → **1 pass / 0 fail, exit 0**; `go test ./...` / `make test` still exit 0; product
+  `kampaku projects verify df632329…` re-ran **both** checks: `ok make test → exit 0`, `ok npm test → exit 0`,
+  all leaf criteria proven, `status: done → done`.
+- First-component business logic untouched: Node jobs changed only `package.json`, `node-client/index.js`,
+  `node-client/index.test.js`. **F-280 remains an open product observation** (the worker's job completion
+  report quoted `make test` output under an "npm test" heading; `projects verify` correctly ran both checks).
+
+**Beat 7 passes on fresh `s25r43`** (with F-280 disclosed); beats 8–14 and the final post-fix fresh rerun remain.
