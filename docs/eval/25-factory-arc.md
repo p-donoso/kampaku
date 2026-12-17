@@ -886,3 +886,10 @@ Fresh empty data dir `.kampaku/runs/s25r44/data`, run port 28000/28004; fixture
   Makefile for custom targets `make go-build`/`make go-test`); three manual evidence questions
   (`4c2a6b02`, `2f5ef95c`, `595f9f3d`) are pending for ac-2/ac-3 etc.
 - Beats 6–14 on `s25r44` and final full-arc verification remain; NOT 10/10.
+
+- Follow-up on `s25r44` beat 5 (2026-12-17): added Go PATH to the run env; `make check` and CLI smoke
+  (`bin/health-cli health` → `{"status":"ok"}`, exit 0) pass. **F-285 fixed** in product code: declared scope
+  now accepts the root Makefile for any `make <target>` mentioned by a leaf with paths (red→green lock
+  `declared-scope-wildcard.test.ts` 3/3). Re-deciding the CLI leaf then refused the build artifact
+  `bin/health-cli` as out of scope (F-286 observation); three manual evidence gates remain pending and the
+  CLI leaf is still blocked.
