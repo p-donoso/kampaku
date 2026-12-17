@@ -919,3 +919,16 @@ options include parking as scope expansion), no work item/job/scope request crea
 `No pending questions.`; question status `answered` by operator `…0001`; no scope request recorded; no new work
 marked done by the answer. (State note: `dda6f032` read back `in_progress` from prior operator/worker churn, no
 new job; recorded for recovery.)
+
+### `s25r44` beat 7 in progress (2026-12-17)
+
+- Product parked Node.js second component as scope request `8f9baba8-ef37-465a-914b-72df07469f32`
+  (`pending`); operator approved it in the browser UI (UI “No pending scope requests.”). Product then
+  previewed/approved/applied `plan-cecf4a09-92cc-4ecb-a2af-5038fd3e5a92` and created Node work items.
+- Landed: `node-client/package.json` (`"test": "node --test"`, MIT) done; `node-client/index.js` job
+  `aec9b284` succeeded (exports `checkHealth(baseUrl)` using node:http/https); 4 manual gates for index.js
+  answered Accepted in UI after inspection. `node-client/index.test.js` was written by job `6ca65b03` but
+  `cd node-client && npm test` **fails 0 pass / 1 fail** with `Unexpected end of JSON input`: index.js builds
+  `${url.pathname}/healthz`, which becomes `//healthz` for a base URL without path, so test server returns 404.
+  `Run npm test in node-client` leaf `cda9e5ea` still todo; 7 manual gates pending on the test leaf.
+- Beats 8–14 on `s25r44` and final verification remain; NOT 10/10.
