@@ -988,3 +988,24 @@ verification remain.
   unchanged git status (audit gates done; no new files/jobs). Both audit leaves **done**.
 
 **Beat 9 passes on `s25r44`**. Beats 10–14 and final verification remain.
+
+### `s25r44` beat 10 — shared documentation truth green (2026-12-17)
+
+- Updated on-disk docs in `health-service`: operator commit `c758ca7` replaced the stale scaffold-only
+  `README.md`/`AGENTS.md` with the implemented Go service/CLI + Node client, checks (`make check`,
+  `cd node-client && npm test`), no external deps, MIT LICENSE, and future/unbuilt items (URL shortening with
+  undecided expiry, persistence, auth).
+- Published/corrected project knowledge through the product wiki propose→approve flow as project leads:
+  - health-service: `implementation-overview`, `architecture-overview`, `dev-setup`, `project-vision`,
+    `design-decisions` (corrected `/healthz` response to JSON `{"status":"ok"}`), `node-client-implementation`,
+    and new published `node-client` page; all match disk: Go server `:8080` / JSON status ok, CLI
+    `http://localhost:8080/healthz`, Node `node-client/` with `node --test`, `checkHealth(baseUrl)` built-ins,
+    local HTTP test server, npm test 1/1, LICENSE MIT, no npm/Go third-party deps; future URL shortening/
+    persistence/auth explicitly not built.
+  - ledgerbox: `implementation-overview`, `project-vision`, `architecture-overview` published matching disk:
+    std-only `parse_line`/`total()` skipping trimmed blank/`#` lines, 7 tests passing, zero deps, no license
+    field/LICENSE, only `src/lib.rs` + `tests/parser.rs` changed.
+- Both project wiki trees show **0 pending**. Older planned proposal pages remain tagged historical plan notes;
+  published implementation/vision/architecture/dev-setup pages are accurate.
+
+**Beat 10 passes on `s25r44`**. Beats 11–14 and final verification remain.
