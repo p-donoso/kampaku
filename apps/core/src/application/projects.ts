@@ -505,7 +505,12 @@ export function updateProject(
         );
       }
       try {
-        repoBootstrap = seedExternalRepository(repoPath, updatedAfterMeta.name);
+        const emptyOrMissing =
+          !existsSync(repoPath) ||
+          (statSync(repoPath).isDirectory() && readdirSync(repoPath).length === 0);
+        if (emptyOrMissing) {
+          repoBootstrap = seedExternalRepository(repoPath, updatedAfterMeta.name);
+        }
       } catch (error) {
         throw new ProjectStoreError(
           `Repository "${primary.url}" was recorded but seeding it failed: ${

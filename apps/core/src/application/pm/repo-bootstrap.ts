@@ -27,6 +27,7 @@ const GITIGNORE_SHARED = `# Environment
 const GITIGNORE_BY_PROFILE: Record<StackProfile, string> = {
   neutral: `# Build / cache
 build/
+bin/
 
 ${GITIGNORE_SHARED}`,
   // Only what this profile can actually produce. It listed `.pytest_cache/` and `.coverage` while the
