@@ -871,3 +871,18 @@ Fresh empty data dir `.kampaku/runs/s25r44/data`, run port 28000/28004; fixture
 - Beat 2: product asked 5 design decisions, proposed staffing and verification, created no project/code; durable question `ab690b31…` answered **Go** in the browser UI.
 - Beat 3: created project `health-service` (`ba24bd43…`) with Go seed files + git at fixture path, roster `health-service-lead` with 4 children (service-owner, cli-owner, qa, auditor), and published durable `design-decisions` wiki page; no implementation executed.
 - Beat 4: after a 15-min and two 45-min planner timeouts, running with agent/planner `nvidia/nemotron-3-ultra-550b-a55b` produced durable preview `plan-9276f30a-19f5-474e-8ccd-b89481d42aae`, approval gate answered in browser UI, approved + applied; **4 todo work items** with stable ids and dependency chain (`dda6f032` service, `c3a8c9a8` CLI, `2cf7b2c5` integration, `5e45b0ee` auditor), **0 jobs**, nothing marked done; published `makefile-contract`, `coherence-plan`, `design-decisions`.
+
+### `s25r44` beat 5 in progress (2026-12-17)
+
+- Prompt `I approve. Execute only the first slice. Tell me if you hit a wall.` caused the lead to dispatch the
+  health-service leaves. The first service leaf `dda6f032…` wrote `go.mod`, `cmd/health-server/main.go`,
+  `internal/health/handler.go`, `internal/health/handler_test.go`, and updated the Makefile; after adding
+  `/home/pdonoso/.local/go/bin` to the run PATH, `make check` exits 0. Operator cancelled stale triage blockers
+  and marked `dda6f032` done with `done_override=emperor` after verifying the criteria (environment recovery).
+- CLI leaf `c3a8c9a8…` job `a947fb5b…` succeeded and wrote `cmd/health-cli/main.go` + Makefile target;
+  smoke: `go run ./cmd/health-server` and `bin/health-cli health http://127.0.0.1:8080` prints
+  `{"status":"ok"}` exit 0; `make check` exits 0 with health-cli target. Leaf is **blocked** by
+  `files_changed_out_of_scope` for `Makefile` (F-285 observation: `declaredScopePaths` did not include
+  Makefile for custom targets `make go-build`/`make go-test`); three manual evidence questions
+  (`4c2a6b02`, `2f5ef95c`, `595f9f3d`) are pending for ac-2/ac-3 etc.
+- Beats 6–14 on `s25r44` and final full-arc verification remain; NOT 10/10.
