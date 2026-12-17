@@ -1082,3 +1082,16 @@ operator flagged the errors and the same conversation restated (`b14b.out`) a re
 **Beat 14 covered on `s25r44` via corrected report**, but suite 25 remains **NOT 10/10**: the fresh arc required
 multiple operator recoveries/proxies (plan/leaf closures, scaffold cleanup, audit artifact write, quote/commit
 proxies) and F-280/F-283/F-286/F-287 observations remain open; the full post-fix matrix is still running.
+
+### Full verification matrix after fixes (2026-12-17)
+
+- `npm test` → **261 files passed / 1481 passed, 1 skipped**
+- `npm run test:eval` → **57 files passed / 451 passed**
+- `npm run typecheck` → **exit 0**
+- `npm run check:docs` → **149 Markdown files OK**
+
+Suite 25 remains **NOT 10/10**: all 14 beats of the fresh `s25r44` rerun are covered and the matrix is green,
+but the fresh run still required multiple operator recoveries/proxies (leaf/plan closure overrides, scaffold
+cleanup for F-287, audit artifact write, repair leaf creation for the Node `//healthz` bug, corrected beat-14
+report) and F-280/F-283/F-286/F-287 observations remain open. The 10/10 checklist is therefore not marked green;
+a clean product-driven full arc without those recoveries remains required.
