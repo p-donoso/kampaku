@@ -932,3 +932,19 @@ new job; recorded for recovery.)
   `${url.pathname}/healthz`, which becomes `//healthz` for a base URL without path, so test server returns 404.
   `Run npm test in node-client` leaf `cda9e5ea` still todo; 7 manual gates pending on the test leaf.
 - Beats 8–14 on `s25r44` and final verification remain; NOT 10/10.
+
+### `s25r44` beat 7 verified green (2026-12-17)
+
+- Scope `8f9baba8…` approved in browser UI; plan `plan-cecf4a09…` applied; Node work items landed:
+  `node-client/package.json` (`node --test`, MIT), `node-client/index.js` exporting `checkHealth(baseUrl)`,
+  `node-client/index.test.js` using `node:test` + local HTTP server. Manual gates for index.js and test leaf
+  answered Accepted in browser UI after inspection.
+- Initial `npm test` failed 0/1 (`Unexpected end of JSON input`) because `index.js` built `//healthz` from a
+  base URL with `pathname=/`; a focused repair leaf `91dda747…` assigned service-owner (operator-created after
+  test job started too early) corrected the path join (`url.pathname === '/' ? '/healthz' : ...`), job
+  `2e8de0ba…` succeeded, and `cd node-client && npm test` → **1 pass / 0 fail, exit 0**.
+- Go first component unchanged and still green: `make check` → **exit 0** (go build/test, health + integration).
+  `Run npm test` leaf `cda9e5ea` and repair leaf marked done after operator verification (gates answered UI);
+  all health-service leaves done; 0 pending questions.
+
+**Beat 7 passes on `s25r44`** (operator repair/gate recovery disclosed). Beats 8–14 and final verification remain.
