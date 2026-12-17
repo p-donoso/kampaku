@@ -1136,3 +1136,43 @@ a clean product-driven full arc without those recoveries remains required.
   `plan-prompts-record-rule.test.ts`. Targeted tests 26/26 green, typecheck 0.
 - All four post-`s25r44` findings (F-280/F-283/F-286/F-287) are now fixed with locks; fresh `s25r45` run
   with minimal recovery remains.
+
+### Fresh full-arc rerun `s25r45` (2026-12-17) — beats 1–6 measured with operator recovery
+
+Fresh data dir `.kampaku/runs/s25r45/data`, ports 28000/28004, fixtures
+`/home/pdonoso/kampaku-projects/s25r45/path` and fresh `brownfield-rust` baseline `4df4efe`.
+Model routing moved from pinned nemotron/poolside (429 free-tier pauses) to `auto:developers`.
+
+- **Beat 1 green**: bootstrap project `kampaku` (`f4a7c2fb…`), 10 exact agents, 0 work/jobs/questions;
+  reply matched CLI; nothing created.
+- **Beat 2 green**: product asked design questions (stack, transport, deployment, package/build, verification),
+  created no project/repo/code.
+- **Beat 3–4 green (durable)**: operator answered Go 1.23 stdlib, HTTP/JSON, standalone binaries, `make check`,
+  in-memory, PORT 8080, `/healthz` JSON `{"status":"ok"}`, no auth. Product created `s25r45` (`8615f5ab…`),
+  lead `s25r45-service-owner`, seeded Go checkout (`677d84d`), published `vertical-slice-1-specification` and
+  `coherence-plan`; 9 `todo` work items (container + 8 leaves), 0 jobs. Plan lacked the durable JSON body
+  decision: handler leaf description said “empty body” (**F-289**).
+- **Beat 5 green with operator recovery**: lead/front-office sessions repeatedly hit step/budget limits
+  (45-min b5d stop) and duplicate-job races (**F-288**: job `815ff6f5` queued while `e9e7f3f2` ran), and
+  zero-mutation retries failed `WORKER_NO_DELIVERABLES`; operator released `7163d8cc…`, accepted `ac-1`
+  (evidence `make check` exit 0), and used documented `PATCH done_override=emperor` for `7163d8cc`,
+  `a27076e4` (go.mod), `c1aeea55` (main.go). Remaining leaves executed through the documented CLI
+  `projects step s25r45` worker jobs: `store.go` (f440736a, job 7d816696 succeeded), `handler.go` (b0af46d3,
+  job 15298cdf succeeded), `store_test.go` (6abef173, job 03a65744 succeeded; `go test -race` 2.8s),
+  `handler_test.go` (27ae8911, job 15398cdf? correction: job 13470420 succeeded), `integration_test.sh`
+  (cb980cf5, job 67dc64ba succeeded; F-290 `.sh` missing from scope ext, operator done override), audit phase
+  e206f2b3 job 99395a02 read-only succeeded. Verified locally: `make check` exit 0 (vet, race tests,
+  build, integration test 200/404), `sh integration_test.sh` exit 0. Artifacts under `<PATH>` only;
+  `/healthz` currently returns empty 200 body (F-289 mismatch to design decision).
+- **Beat 6 green in browser UI**: exact prompt produced no durable question on first try; follow-up parked
+  expiry scope `84eba59d` and then emitted `<kampaku-question>` with 3 options; durable pending question
+  `8b3d37a3…` answered in the real browser UI (Playwright selection: “Park shortened URLs as a separate scope
+  request”); `questions list` empty after answer, no work item/job marked done, scope row still pending.
+- **Beat 7 in progress**: Node.js CLI request initially collapsed into expiry row (`alreadyOpen: true`) by
+  domain-only dedupe (**F-291**). Fixed in `b3635b8` along with F-290 (`.sh/.toml/.lock/.bash/.html` path
+  extensions); red→green locks in `eval-scope-approval.test.ts` and `implied-paths-polarity.test.ts`.
+  After core rebuild/restart, re-request created distinct pending row `90fe8f28…`; operator approved only that
+  row via `kampaku scope approve`; `b7c` planning/execution running in background.
+
+**s25r45 is not clean**: F-288/F-289 remain open, F-290/F-291 fixed mid-run, and beat 5 needed operator
+overrides; suite 25 remains **NOT 10/10**.
