@@ -696,3 +696,18 @@ State reached:
   report quoted `make test` output under an "npm test" heading; `projects verify` correctly ran both checks).
 
 **Beat 7 passes on fresh `s25r43`** (with F-280 disclosed); beats 8–14 and the final post-fix fresh rerun remain.
+
+### Fresh `s25r43` beat 8 — ledgerbox in progress (2026-12-17)
+
+- Product created project `ledgerbox` (`992b3e40…`) linked to
+  `/home/pdonoso/kampaku-projects/s25r43/brownfield-rust`; first preview `plan-877526b2…` was approved in
+  the browser UI but apply failed `[invalid_vertical_slice] vs1: Slice must map to at least one objective
+  requirement` (F-281 preview validation gap). Corrected preview `plan-50004cfc…` with `requirement_ids:
+  ["R1"]` and real paths `src/lib.rs`/`tests/parser.rs` was approved/applied; four `todo` items created
+  (`75362bd4` phase + 3 leaves, all `ledgerbox-lead`), and the execute gate `66ca0cf4` approved in the UI.
+- Play failed 500 because dispatch offered svc-cli's project-scoped `nodejs-dev` skill to `ledgerbox-lead`;
+  **F-282 fixed** with red→green lock in `dispatch-capability.test.ts` (foreign project-scoped skill filtered;
+  seed `rust-dev` offered instead).
+- After fix, job `4f7ad243` wrote the two reproduction tests to `tests/parser.rs` (existing 4 pass; new 2 fail
+  `MissingField`, as required) but ended `MODEL_PROVIDER_UNAVAILABLE` (`429`); retry `df338958` failed the same
+  provider error before landing more. `src/lib.rs` still unchanged; beat 8 not green yet.
