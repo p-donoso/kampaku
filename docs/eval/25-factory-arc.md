@@ -1104,3 +1104,14 @@ a clean product-driven full arc without those recoveries remains required.
 - **F-287**: `updateProject` now seeds only missing or empty directories; linking a pre-existing non-empty
   checkout (the `ledgerbox` brownfield case) writes no scaffold files. Existing repository-policy lock updated to
   assert no bytes written for a non-empty checkout; new lock added. Targeted tests 22/22 green.
+
+### F-280 fixed after `s25r44` (2026-12-17)
+
+- `run_check("test")` (and other neutral check names) now resolves **every** declared command with that name
+  across the root toolchain and nested packages. In a polyglot checkout with root Makefile `check` and
+  `node-client/package.json` `test`, the worker runs both `make check` and `npm run test`; `ok` is true only
+  when all pass and output/command/evidence aggregate. Red→green lock in
+  `apps/worker/tests/project-toolchain.test.ts` (`runs a nested package's own check alongside the root check
+  for a polyglot test name (F-280)`); worker suite 47 files / 223 tests green, typecheck/build 0.
+- F-283 (front office answering a dependency audit without dispatching a read-only audit work item) remains
+  open; the fresh rerun will need that behavior plus the F-286/F-287 fixes.
