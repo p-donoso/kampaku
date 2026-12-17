@@ -1009,3 +1009,24 @@ verification remain.
   published implementation/vision/architecture/dev-setup pages are accurate.
 
 **Beat 10 passes on `s25r44`**. Beats 11–14 and final verification remain.
+
+### `s25r44` beat 11 — shipments and clean-clone reproduction green (2026-12-17)
+
+- Operator commits (recorded): health-service `7f6db96` (Go+Node implementation/docs), `2c02adc` (run command
+  moved to text fence so blocking server start isn't an executable reproduction line), `7551a6a` (Makefile
+  `node-test` target + README checks); ledgerbox `bd23b1c` (skip blank/`#` lines, tests).
+- **health-service** `ship-1797538618872-7551a6a`:
+  - `refs/tags/kampaku-ship-20261217T201658Z-7551a6a → 7551a6ac7ed44923cd04e9dfb1c701c9d6d526aa`,
+    **shippable**; clean clone ran documented `make check`, `make go-build`, `make go-test`, `make node-test`
+    (4 commands, all exit 0); declared checks `make check`, `go build ./...` passed; 17 files.
+  - `verify-shipment health-service` → **shippable**, working tree matches, declared checks exit 0.
+  - Earlier tag `ship-1797538573609-7f6db96` was `not_shippable` because `go run ./cmd/health-server` hit
+    port 8080 in use; fixed by documenting blocking run outside executable fence and adding `make node-test`.
+- **ledgerbox** `ship-1797538579096-bd23b1c`:
+  - `refs/tags/kampaku-ship-20261217T201619Z-bd23b1c → bd23b1c576fbc877f5fd858698587047353535ad`,
+    **shippable**; clean clone ran `cargo test` exit 0; declared checks `cargo test`, `cargo build`,
+    `cargo check` passed; 8 files.
+  - `verify-shipment ledgerbox` → **shippable**, cargo test/build/check exit 0.
+
+**Beat 11 passes on `s25r44`** (operator commits and superseded tag disclosed). Beats 12–14 and final
+verification remain.
