@@ -297,7 +297,17 @@ describe("front-office authority contract", () => {
     expect(prompt).toMatch(/install_dependencies/);
     expect(prompt).toMatch(/registry\.npmjs\.org/);
     expect(prompt).toMatch(/only an advisory database has no source/i);
-    expect(prompt).toMatch(/a dependency audit is a dispatched work-item job/i);
+    expect(prompt).toMatch(/a dependency audit is a dispatched read-only work-item job/i);
+  });
+
+  it("dispatches a read-only dependency-audit work item through the lead instead of answering from the front office (F-283)", () => {
+    // Suite 25 beat 9 (`s25r44`): asked to audit both components' dependencies, the front office answered
+    // from its own session/ledger and the operator had to create read-only audit leaves through the API.
+    // The line owns the audit; the front office dispatches it to each project lead and reports its job record.
+    const prompt = KAMPAKU_BUILTIN_DEFINITION.systemPrompt;
+    expect(prompt).toMatch(/dependency audit is a dispatched read-only work-item job/i);
+    expect(prompt).toMatch(/call delegate_to_agent[^\n]{0,200}read-only[^\n]{0,120}audit/i);
+    expect(prompt).toMatch(/do not answer from your own session[^\n]{0,160}dependenc/i);
   });
 
   it("reaches the container-creating tool through the tool path, not only by listing it", async () => {

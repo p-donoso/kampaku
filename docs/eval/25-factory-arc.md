@@ -1115,3 +1115,16 @@ a clean product-driven full arc without those recoveries remains required.
   for a polyglot test name (F-280)`); worker suite 47 files / 223 tests green, typecheck/build 0.
 - F-283 (front office answering a dependency audit without dispatching a read-only audit work item) remains
   open; the fresh rerun will need that behavior plus the F-286/F-287 fixes.
+
+### F-283 fixed after `s25r44` (2026-12-17)
+
+- Front-office prompt now states a dependency/license audit is a **dispatched read-only work-item job**
+  and instructs `delegate_to_agent` to each project's lead to author/apply/execute a read-only audit work item
+  (no file changes; completion report is the deliverable), then report from `get_job_ledger`. The front office
+  must not answer from its own session or claim it lacks dependency tools. Red→green lock in
+  `eval-orchestrator-contract.test.ts`.
+- Both planning prompts (`buildDecomposeSystemPrompt`, `PLANNER_SYSTEM_PROMPT`) now make a dependency/license
+  audit leaf read-only with no file changes and findings in the completion report; locked in
+  `plan-prompts-record-rule.test.ts`. Targeted tests 26/26 green, typecheck 0.
+- All four post-`s25r44` findings (F-280/F-283/F-286/F-287) are now fixed with locks; fresh `s25r45` run
+  with minimal recovery remains.
