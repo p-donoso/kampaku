@@ -199,10 +199,23 @@ async function snapshotRootFiles(root: string): Promise<Map<string, string>> {
  * profiles and near misses, so the caller learns what was found rather than being told a default
  * command it cannot run.
  */
-async function resolveCheckCommand(root: string, script: string): Promise<ToolchainCommand> {
+async function resolveCheckCommands(
+  root: string,
+  script: string,
+): Promise<Array<{ command: ToolchainCommand; directory?: string }>> {
   const toolchain = await discoverProjectToolchain(root);
-  const declared = findToolchainCommand(toolchain, script);
-  if (declared) return declared;
+  const resolved: Array<{ command: ToolchainCommand; directory?: string }> = [];
+  const rootCommand = findToolchainCommand(toolchain, script);
+  if (rootCommand) resolved.push({ command: rootCommand });
+  // Polyglot checkouts declare the same neutral check name in more than one toolchain (e.g. root
+  // Makefile `test` for Go and `node-client/package.json` `test` for Node). Run all of them so a
+  // language-specific test cannot be silently shadowed by an unrelated root check (F-280).
+  for (const pkg of toolchain.packages) {
+    for (const command of pkg.commands) {
+      if (command.name === script) resolved.push({ command, directory: pkg.directory });
+    }
+  }
+  if (resolved.length > 0) return resolved;
 
   const profiles = toolchain.profiles.map((profile) => `${profile.id} (${profile.evidence.join(", ")})`);
   const nearMiss = toolchain.nearMisses.find((miss) => miss.name === script);
@@ -325,19 +338,35 @@ export async function executeCodingTool(
       // file its own runner enumerates (`checks/test_parse.py`). Nothing else resolves: `resolveCheckCommand`
       // answers only from the declarations, so this pattern widens the syntax, never the authority.
       if (!/^[\w:.@-]+(?:\/[\w:.@-]+)*$/.test(script)) throw new Error("Invalid script name");
-      const command = await resolveCheckCommand(root, script);
-      // Checks must not leave Python bytecode in a project's checkout. Those files are incidental
-      // interpreter output, not deliverables; they otherwise appear as out-of-scope writes at closure.
-      const result = await runToolchainCommand(await realpath(root), command, 180_000, {
-        PYTHONDONTWRITEBYTECODE: "1",
+      const commands = await resolveCheckCommands(root, script);
+      const realRoot = await realpath(root);
+      const results = [];
+      for (const entry of commands) {
+        // Checks must not leave Python bytecode in a project's checkout. Those files are incidental
+        // interpreter output, not deliverables; they otherwise appear as out-of-scope writes at closure.
+        const cwd = entry.directory ? join(realRoot, entry.directory) : realRoot;
+        try {
+          const result = await runToolchainCommand(cwd, entry.command, 180_000, { PYTHONDONTWRITEBYTECODE: "1" });
+          results.push({ entry, ok: result.ok, output: result.output });
+        } catch (error) {
+          results.push({ entry, ok: false, output: error instanceof Error ? error.message : "Command failed" });
+        }
+      }
+      const lines = commands.map((entry, index) => {
+        const cmd = [entry.command.command, ...entry.command.args].join(" ");
+        return entry.directory ? `(cd ${entry.directory} && ${cmd})` : cmd;
       });
       return JSON.stringify({
-        ok: result.ok,
+        ok: results.every((result) => result.ok),
         script,
         // The evidence travels with the result so a reader can see why this command, not another.
-        evidence: command.evidence,
-        command: [command.command, ...command.args].join(" "),
-        output: truncate(result.output),
+        evidence: [...new Set(commands.flatMap((entry) => entry.command.evidence))],
+        command: lines.join(" ; "),
+        output: truncate(
+          results
+            .map((result) => `${result.entry.directory ? `${result.entry.directory}: ` : ""}${result.output}`)
+            .join("\n"),
+        ),
       });
     }
     case "install_dependencies": {
