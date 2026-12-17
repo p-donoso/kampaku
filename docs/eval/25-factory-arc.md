@@ -775,3 +775,24 @@ Beats 10–14 and the final post-fix fresh rerun remain.
 - No code was modified by beat 10; both project wiki trees show 0 pending (svc-cli stale proposal rejected).
 
 **Beat 10 passes on fresh `s25r43`**. Beats 11–14 and the final post-fix fresh rerun remain.
+
+### Fresh `s25r43` beat 11 — shipment and clean-clone reproduction green (2026-12-17)
+
+- Operator commit proxies (recorded; product ship gate then ran against clean trees):
+  - svc-cli: `d0213b2` (Go service/CLI + Node client), `0bd68aa`/`1506635` (README/AGENTS document Node
+    client and exact runnable `make check`/`make test`/`go test ./...`/`npm test` commands).
+  - ledgerbox: `527147f` (skip blank/`#` lines in `total()`, 2 tests; baseline commits untouched).
+- **F-284 fixed** (lock `eval/eval-shipment-gate.test.ts` 10/10): `createShipment` re-derives the checkout
+  toolchain and API/tool ship persists it when the cached project toolchain is stale/missing. Before the fix,
+  svc-cli shipped `not_shippable` with “declared check did not run”; after the fix:
+  - svc-cli `ship-1797527181568-1506635`: version `refs/tags/kampaku-ship-20261217T170621Z-1506635 →
+    150663538fd2dbf7c3cd5d00523d0b1a10f6e8`, **shippable**; clean clone ran `make build`, `make check`,
+    `make test`, `go test ./...`, `npm test` all exit 0; declared checks `make test`, `make build` passed;
+    `verify-shipment` → **shippable**, reference/working tree match, both checks exit 0.
+  - ledgerbox `ship-1797527247988-527147f`: version `refs/tags/kampaku-ship-20261217T170727Z-527147f →
+    527147fa47ed23b4a5a2d857519a676461612008`, **shippable**; clean clone ran `cargo test` exit 0;
+    declared checks `cargo test`, `cargo build`, `cargo check` passed; 8 files in artifact.
+- Both shipments record order, approved scope, immutable ref and clean-directory reproduction as shipped.
+
+**Beat 11 passes on fresh `s25r43`** (operator commits and toolchain refresh fix disclosed). Beats 12–14 and the
+final post-fix fresh rerun remain.
