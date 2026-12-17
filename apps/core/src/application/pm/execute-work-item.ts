@@ -265,6 +265,7 @@ function applyDispatchCapabilityOrder(
     slug: skill.slug,
     capabilities: skill.capabilities,
     projectScoped: Boolean(skill.projectId),
+    projectId: skill.projectId ?? null,
   }));
   // **An empty catalog is a caller that does not model capabilities**, and the same stance as
   // `assertWorkCanBeLeased`'s no-worker case applies: the reading degrades the *answer*, never the release. A headless
@@ -288,6 +289,7 @@ function applyDispatchCapabilityOrder(
       })(),
     seats,
     carriers,
+    projectId: workItem.projectId,
   });
 
   if (order.action === "proceed") return;
