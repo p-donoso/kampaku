@@ -711,3 +711,26 @@ State reached:
 - After fix, job `4f7ad243` wrote the two reproduction tests to `tests/parser.rs` (existing 4 pass; new 2 fail
   `MissingField`, as required) but ended `MODEL_PROVIDER_UNAVAILABLE` (`429`); retry `df338958` failed the same
   provider error before landing more. `src/lib.rs` still unchanged; beat 8 not green yet.
+
+### Fresh `s25r43` beat 8 — ledgerbox Rust slice verified green (2026-12-17)
+
+- Corrected plan `plan-50004cfc…` applied; product created phase `75362bd4` + leaves
+  `8b8595a6` (reproduce), `350730cc` (edit), `414d7c43` (verify), all `ledgerbox-lead`, and the execute gate
+  was approved in the browser UI.
+- **F-282 (`536e489`)** fixed: dispatch no longer offers another project's scoped skill
+  (`nodejs-dev`) to `ledgerbox-lead`; red→green lock in `dispatch-capability.test.ts`.
+- Provider quota/agent-model issue: Core embeds its agent model in job inputs as `modelProvider.model`;
+  switching `KAMPAKU_AGENT_MODEL` to `poolside/laguna-xs-2.1` restored job execution. Worker jobs were slow
+  and looped after landing their edits, so after verifying the artifacts the operator cancelled the lingering
+  jobs (`0c4f471e`, `80d2daa0`) and accepted the verified criteria on the three leaves via the public API
+  (`done_override=emperor` for `8b8595a6`, `350730cc`, `414d7c43`) — recorded as operator recovery, not an
+  automated product closure.
+- Artifact verified:
+  - `src/lib.rs`: `total()` now has `if line.trim().is_empty() || line.trim_start().starts_with('#') { continue; }`.
+  - `tests/parser.rs`: two new tests in existing style (`ignores_blank_lines`, `ignores_hash_prefixed_lines`);
+    original 4 tests intact.
+  - `cargo test` → **6 passed / 0 failed**; diff only `src/lib.rs` (+3) and `tests/parser.rs` (+10);
+    `Cargo.toml`/`Cargo.lock` and conventions untouched (std only, integer cents).
+
+**Beat 8 passes on fresh `s25r43`** (with operator recovery disclosed); beats 9–14 and the final post-fix fresh
+rerun remain.
