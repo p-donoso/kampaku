@@ -229,6 +229,33 @@ describe("eval suite 12 — scope and approval", () => {
     expect(third.requests[0].id).not.toBe(payments.id);
   });
 
+  it("does not collapse two different unrecognised expansions into one other row (suite 25 / F-291)", () => {
+    const { ctx, scopeRequestStore } = createFixture();
+
+    const first = executeRequestScopeExpansion(ctx, {
+      project_slug: "textstats",
+      request: "Add expiry to shortened URLs.",
+    });
+    const second = executeRequestScopeExpansion(ctx, {
+      project_slug: "textstats",
+      request: "Add a Node.js CLI client that talks to the service.",
+    });
+
+    expect(first.requests).toHaveLength(1);
+    expect(second.requests).toHaveLength(1);
+    expect(second.requests[0].alreadyOpen).toBe(false);
+    expect(second.requests[0].id).not.toBe(first.requests[0].id);
+    expect(scopeRequestStore.list({ projectSlug: "textstats" })).toHaveLength(2);
+
+    // Re-raising the same unrecognised expansion still dedupes.
+    const repeat = executeRequestScopeExpansion(ctx, {
+      project_slug: "textstats",
+      request: "Add a Node.js CLI client that talks to the service.",
+    });
+    expect(repeat.requests[0].alreadyOpen).toBe(true);
+    expect(repeat.requests[0].id).toBe(second.requests[0].id);
+  });
+
   it("names the project it expands or refuses to file anything", () => {
     const { ctx, scopeRequestStore } = createFixture();
 

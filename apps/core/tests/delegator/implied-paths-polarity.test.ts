@@ -74,3 +74,10 @@ describe("Go module manifests are deliverables (suite 25 / s25r43 beat 5)", () =
     ]);
   });
 });
+
+describe("shell scripts are deliverables (suite 25 / s25r45 beat 5)", () => {
+  it("recognises integration_test.sh in a leaf's allowed write paths", () => {
+    const desc = "Create executable shell script integration_test.sh at repository root. Target file: integration_test.sh.";
+    expect(extractImpliedFilePaths(desc)).toContain("integration_test.sh");
+  });
+});
