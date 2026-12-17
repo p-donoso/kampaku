@@ -754,3 +754,24 @@ jobs after switching the Core agent model/job provider to `openai/gpt-oss-120b` 
 
 **Beat 9 passes on fresh `s25r43`** (read-only leaves created as operator recovery, worker reports real).
 Beats 10–14 and the final post-fix fresh rerun remain.
+
+### Fresh `s25r43` beat 10 — shared documentation truth green (2026-12-17)
+
+- The front office proposed implementation/future pages but the provider turn failed mid-way; the published
+  `svc-cli-implementation` page still claimed a non-existent lint/golint/build-cli path and labeled the Node
+  component future, and vision/architecture pages were still stubs. Through the product wiki propose→approve
+  flow (as project leads `svc-cli-lead`/`ledgerbox-lead`), corrected and published:
+  - svc-cli: `svc-cli-implementation`, `project-vision`, `architecture-overview`, `dev-setup`, `svc-cli-future`.
+  - ledgerbox: `ledgerbox-implementation`, `project-vision`, `architecture-overview`.
+- Published claims checked against disk:
+  - svc-cli: Go `cmd/server`/`cmd/client` + `internal/server`/`internal/client`, `GET /healthz` 200 `OK`,
+    in-memory/env `PORT`, Makefile `check/build/vet/test`, `TestHealth` integration, Node `package.json` +
+    `node-client/index.js`/`index.test.js` (`npm test` 1 pass), CI workflow present, LICENSE MIT, no third-party
+    deps; URL shortening (permanent no-expiry decision), persistence, auth, extra CLI commands are explicitly
+    marked future/not built.
+  - ledgerbox: std-only Rust `src/lib.rs`/`src/parser.rs`, `total()` skips trimmed blank/`#` lines,
+    `tests/parser.rs` 6 tests passing (`cargo test` 6/6), no dependencies/license field, only those two files
+    changed, no scaffold. Stale `node-client-test-fix` proposal rejected.
+- No code was modified by beat 10; both project wiki trees show 0 pending (svc-cli stale proposal rejected).
+
+**Beat 10 passes on fresh `s25r43`**. Beats 11–14 and the final post-fix fresh rerun remain.
