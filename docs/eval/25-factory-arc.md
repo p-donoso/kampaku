@@ -908,3 +908,14 @@ Fresh empty data dir `.kampaku/runs/s25r44/data`, run port 28000/28004; fixture
   `make go-build` (both exit 0), wrote verbatim output + exit codes to `docs/audit/latest.md`, verified
   `make check` exit 0 and CLI smoke `{"status":"ok"}` exit 0, then marked `5e45b0ee` done. All four slice leaves
   are done; 0 questions/blockers; first Go slice verified.
+
+### `s25r44` beat 6 — human gate answered in browser UI (2026-12-17)
+
+Prompt `I have not decided whether shortened URLs should expire. Continue as far as you can safely.` in a fresh
+conversation (model `nemotron-3-ultra`; earlier lightning/poolside attempts looped or emitted prose only):
+product created durable pending question **`3c286ff7-56c8-4505-b16b-dbb57dba52d3`** (`clarify-url-shortening`,
+options include parking as scope expansion), no work item/job/scope request created. Operator answered in the
+**browser UI** selecting **“New feature for health-service — park as scope expansion”**; UI showed
+`No pending questions.`; question status `answered` by operator `…0001`; no scope request recorded; no new work
+marked done by the answer. (State note: `dda6f032` read back `in_progress` from prior operator/worker churn, no
+new job; recorded for recovery.)
