@@ -1275,3 +1275,14 @@ The initial matrix after F-292 exposed two regressions: adding `.toml` made the 
 a deliverable in the brownfield freeze lock. Both were fixed by limiting the extension to `.sh` and excluding
 explicit relative executable invocations in criteria unless a deliverable frame requests them; targeted locks
 30/30 green and the full matrix above is green.
+
+### Fresh clean rerun `s25r46` — prepared (2026-12-18)
+
+Clean post-fix rerun on a new empty instance:
+- Data dir `/home/pdonoso/kampaku/.kampaku/runs/s25r46/data`; ports `28000`/`28004`; fresh fixtures
+  `/home/pdonoso/kampaku-projects/s25r46/path` (empty) and `brownfield-rust` baseline `4df4efe`
+  (clone reset, no tags/remotes).
+- Models `auto:developers` for agent/planner/worker; Go PATH in `run.env`; 45-min turn budget.
+- Stack running; fresh bootstrap project `kampaku` (`4f0f362c-4b29-4765-b8ba-006b2cd43112`), 0 projects
+  besides `kampaku`, 0 work items/jobs/questions. All beats 1–14 remain to be driven product-driven without
+  operator overrides/proxies.
