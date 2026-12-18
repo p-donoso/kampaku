@@ -1388,3 +1388,10 @@ declare `package s25r46` while `main.go` is `package main`, so `go vet ./...` fa
 `found packages s25r46 (integration_test.go) and main (main.go)`. Worker noted it needed to create a separate
 test directory but hit iteration limit. Product filed blocker `469e4ea2-371f-4bad-a22d-b44a6b75cbf7` (recipient
 `s25r46-lead`) and triage item `1a210121…`; QA leaf/container `blocked`; 0 files from QA accepted.
+
+#### `s25r46` beat 5 — QA blocker resolved (2026-12-18)
+
+Operator resolved blocker `469e4ea2…` via documented CLI as `s25r46-lead` with concrete fix instruction:
+root QA tests must match root `package main` (or move integration tests to their own test
+directory/package), keep CLI tests `package main`, and run `make check` until exit 0. Resolution cleared the
+block: triage `1a210121…` done, QA leaf `82f27e77…` back `todo`, container `9471e5ed` `in_progress`, no blockers.
