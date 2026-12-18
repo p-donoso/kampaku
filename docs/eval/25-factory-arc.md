@@ -1349,3 +1349,10 @@ Worker job `e9756cfd…` for `767d6939` failed `MODEL_INITIAL_TIMEOUT` (model en
 `b5` reported the wall honestly and raised durable question `3ac3f94f-e4e6-4e19-b5c0-30fdd9cf0307`
 (`s25r46-wall`). Operator answered in the browser UI via Playwright: **“Increase model timeout (env change)”**.
 No product override/manual seed used; next step is environment-only timeout increase + retry via product surface.
+
+#### `s25r46` beat 5 retry after timeout env change (2026-12-18)
+
+Answered wall option applied: `run.env` now sets `KAMPAKU_MODEL_INITIAL_TIMEOUT_MS=300000` and
+`KAMPAKU_MODEL_INITIAL_RETRIES=2` (no product overrides). Stack restarted; product CLI `projects retry
+767d6939…` queued job `65961a05-eca9-4502-9183-eac0b9e3be6d` (running); item/container back `in_progress`;
+CLI/QA leaves `todo`.
