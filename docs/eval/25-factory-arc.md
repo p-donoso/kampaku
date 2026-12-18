@@ -1379,3 +1379,12 @@ CLI/QA leaves `todo`.
 closure required manual ac-2 ("cmd/cli/main.go and ci.yml exist"), accepted by operator via documented
 `projects closure 3d328cc6… --criterion ac-2 --accept --by operator --notes ...` after verifying files.
 Leaf `3d328cc6` now **done**; container `9471e5ed` `in_progress`; QA leaf `82f27e77` `todo`.
+
+#### `s25r46` beat 5 — QA leaf failed, blocker filed (2026-12-18)
+
+`projects step s25r46` ran QA leaf `82f27e77…` job `17415e7f…` **failed** `WORKER_CHECKS_INCOMPLETE`
+(`test: false`): it wrote `main_test.go`, `cmd/cli/cli_test.go`, `integration_test.go`, but the root test files
+declare `package s25r46` while `main.go` is `package main`, so `go vet ./...` fails with
+`found packages s25r46 (integration_test.go) and main (main.go)`. Worker noted it needed to create a separate
+test directory but hit iteration limit. Product filed blocker `469e4ea2-371f-4bad-a22d-b44a6b75cbf7` (recipient
+`s25r46-lead`) and triage item `1a210121…`; QA leaf/container `blocked`; 0 files from QA accepted.
