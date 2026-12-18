@@ -1601,3 +1601,11 @@ pre-existing roadmap edits. **Observations (F-299)**: server/client hardcode 127
 the durable `-addr` flag; `integration_test.go` exercises httptest handler/server, not the real `cmd/server`
 binary or CLI output; Makefile comments still say “no chosen stack yet”. Docs truth beat must correct or
 repair these; beat 6 next.
+
+### `s25r47` beat 6 — browser human gate green (2026-12-18)
+
+Exact prompt produced prose-only question; follow-up parked pending scope request
+`91d14c60-6d9d-4f7f-bb40-b2fc043ca5ad` (URL shortener, pending) and emitted durable question
+`df10bc11-e223-40a1-97f6-825e2392a570` (`url-expiry-policy`, single_choice). Operator answered in the real
+browser UI via Playwright: **“Never expire (permanent until deleted)”**. Pending questions empty; scope remains
+pending; no work items/jobs created or marked done (all 5 slice leaves done).
