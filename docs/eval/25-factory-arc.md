@@ -1334,3 +1334,10 @@ built) and applied 4 durable work items, all **`todo`**, **0 jobs**:
 No code marked done; execution release remains `kampaku projects step/play s25r46`. Observation: no pending
 approval question was raised for the plan (product presented the applied plan with release instructions);
 `design-decisions` page remains a `proposal` while its content matches project description.
+
+### `s25r46` beat 5 in progress (2026-12-18)
+
+Exact prompt `I approve. Execute only the first slice. Tell me if you hit a wall.` started 02:03 local.
+Visible job progress at 02:08: item `767d6939…` (wi-svc-skeleton) is `in_progress` and worker job
+`e9756cfd-2131-47d7-978f-37a703e131a0` is **running**; container `9471e5ed…` in progress; other leaves `todo`;
+0 artifacts yet. No operator override used so far.
