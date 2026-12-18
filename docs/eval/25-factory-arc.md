@@ -1486,3 +1486,16 @@ Durable state shows F-296 impact: leaf `82f27e77…` (now “Create node-client/
 `peer_review_required` with **no new job/file for index.js** (old job `87ede4c7…` from the repurposed QA item
 still maps to this ID); triage item `d2584ee8…` todo; audit-phase item `3d328cc6…` shows done (old CLI item
 reused). Only `node-client/package.json` exists; index.js/index.test.js absent. Wait for `b7e` outcome.
+
+#### F-296 fixed after `s25r46` beat 7 (2026-12-18)
+
+- Root cause: `update_work_item` allowed the lead to retitle/rewrite/status-change settled (`done`/`cancelled`)
+  items, so the Node.js plan repurposed completed Go slice/audit IDs instead of applying a new plan; old jobs
+  remapped to new Node titles and closure reused stale evidence. Same turn `b7e` failed provider 429 (5 keys
+  paused; no further durable changes; only `node-client/package.json` exists, node files `index.js/index.test.js`
+  absent, repurposed leaf `82f27e77` blocked peerReview on old job evidence).
+- Fix: `executeUpdateWorkItem` refuses title/description/status rewrites on settled items with a message to use
+  `submit_intent` for new scope; tool description updated. Red→green lock
+  `apps/core/tests/agents/update-work-item-settled.test.ts` + `eval-survive-interruption.test.ts` (10/10),
+  `typecheck` 0. `s25r46` is now visibly corrupted by F-296 (old IDs/titles overwritten), so a clean post-F-296
+  rerun (`s25r47`) is required for 10/10; no false claim.
