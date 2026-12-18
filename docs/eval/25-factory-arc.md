@@ -1313,5 +1313,7 @@ sent all design choices in the same conversation. Durable state verified through
   integration verification;
 - wiki page `design-decisions` exists with matching full content (currently `proposal` pending lead publish);
 - roster under `s25r46-lead`: `s25r46-service`, `s25r46-cli`, `s25r46-qa`, `s25r46-auditor`; 0 jobs/pending
-  questions; no application code written yet. `b3` chat turn still running/publishing; beat 4 must wait for it
-  to finish (no overlapping turn).
+  questions; no application code written yet. `b3` chat turn (pid 1227967, started 00:38 local)
+  still running/publishing at 00:53 (15 min elapsed); beat 4 must wait for it to finish (no overlapping turn). Its
+  45-min turn budget expires ~01:23 local; if still in flight after that, record the provider/budget hang and
+  check whether the lead approval delegation can be resumed without starting a parallel chat turn.
