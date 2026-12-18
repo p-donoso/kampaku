@@ -1617,3 +1617,7 @@ shortener `91d14c60…` stayed separate) and asked role question `f35149ca-5140-
 (answered in browser UI **“Other — I'll specify in follow-up”**). Operator approved only Node scope
 `d4676f44…`; `b7b` asks product to plan/apply/execute `node-client/` (package.json `node --test`, index.js
 `checkHealth(baseUrl)` builtin http/https, index.test.js node:test) keeping Go logic untouched; in background.
+
+### `s25r47` beat 7 — Node.js second component done (2026-12-18)
+
+Scope `d4676f44…` approved; plan applied leaves `c489481c` (package.json), `234e6bcc` (index.js `checkHealth(baseUrl)` via builtin http/https), `b3894f46` (index.test.js, node:test + local HTTP server). `b7b` walled on step limit/placeholder; operator verified real implementation on disk after `projects step` (`create-index-js` job `7cfd93d6` succeeded, `create-index-test-js` job `6db816fb` succeeded), answered two manual-evidence questions `59d86643…`/`342d274e…` with verified evidence, resolved stale blocker `2149dcc1` after create-index-js done, closure `467112ce` done; audit phase job `37b01a9e` passed 8/10. Verified: `cd node-client && npm test` **7 pass / 0 fail** exit 0; `make check` exit 0; Go sources unchanged by Node work. **Observation (F-300):** audit noted `make check`/CI do not invoke Node tests and `hello()` placeholder export remains; Node package is real component with its own toolchain and tests.
