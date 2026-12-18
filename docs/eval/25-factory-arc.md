@@ -1547,3 +1547,11 @@ agree; nothing created. Beat 2 started in same conversation.
   vet/race/build/integration, unit+integration verification. Wiki `design-decisions` **published** (0 pending);
   roster under `s25r47-lead`: `s25r47-go-dev` (go-dev), `s25r47-qa` (go-testing), `s25r47-auditor`
   (delivery-auditor). 0 work items/jobs; **Beat 4** plan turn started in background.
+
+#### `s25r47` beat 4 routing retries (2026-12-18)
+
+`b4` hung >45 min (2734s) with auto:developers and no durable changes; aborted by stack restart. Provider
+routing probes then hit short free-tier pauses/manual answers on several pinned models (nvidia prefix 429, bare
+tool-less models, openai/gpt-oss-120b 429, auto:swarm/429, glm-4.5-flash 429/weak), so model env switched to
+`glm-5.3-flash` after waiting its cooldown; `b4k` launched in background to apply the first-slice plan. No
+project behavior changed; project still has design-decisions published, 0 work items/jobs.
