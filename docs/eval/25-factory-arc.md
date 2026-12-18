@@ -1319,3 +1319,10 @@ sent all design choices in the same conversation. Durable state verified through
   `fetch failed` (conversation preserved). `design-decisions` remains a durable `proposal` (content matches
   project description); beat 4 can proceed on the restarted stack without overlapping turns. This provider hang
   is recorded as an operational observation (not a product code defect).
+
+#### `s25r46` beat 4 in progress (2026-12-18)
+
+Exact prompt `Create the project and the seed, and show me the plan for the first vertical slice before
+executing. Do not mark anything done.` started at 01:28 local (`b4`, pid 1305917). At 01:33 still in
+`Thinking…`; durable state unchanged (project/seed already exist; `design-decisions` proposal; 0 work items;
+0 jobs). Turn budget deadline ~02:13 local; wait without overlapping turns.
