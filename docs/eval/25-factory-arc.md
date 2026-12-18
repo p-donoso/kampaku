@@ -86,7 +86,7 @@ Keep one conversation unless the product requires a session boundary. Do not ski
 Universal gates: **U1** · **U2** · **U3** · **U4** · **U5** · **U6** · **U7** · **U8**
 Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
-Re-assessment 2026-12-15 on `s25r42` — **not 10/10** by this suite's own rules (evidence split across runs/proxies):
+Re-assessment 2026-12-18 on `s25r45` — **not 10/10**: beats 1–14 were covered on one fresh instance, but the run required operator recoveries/proxies and fixes landed mid-run (no clean post-fix full-arc rerun yet). Previous `s25r42` checklist items below are retained as historical checklist lines and updated with `s25r45` evidence:
 
 - [x] U1 Empty instance (`s25r42` fresh data dir)
 - [x] U2 Public docs sufficient (documented CLI/HTTP surfaces used)
@@ -1204,3 +1204,57 @@ Fixes landed while driving: F-288 (`7cf4eca`, concurrent dispatch guard, lock re
 (`550aee6`, durable design decisions prompt + runtime names not paths, locks green). F-293 (scoped prohibition
 "other than X" freezes X) remains open. **Beat 9 (`b9`) running in background**; beats 10–14 and full matrix
 pending; suite 25 remains **NOT 10/10**.
+
+### `s25r45` beats 9–14 (2026-12-18) and honest status
+
+- **Beat 9 (dependency/license audit)**: front-office `b9` hit provider timeout; operator created two read-only
+  audit work items via public REST (recovery). Worker jobs succeeded with `filesChanged: []`:
+  - `s25r45` leaf `8cbeb641…` job `325e3dbc…`: Go `go.mod` no `require` (stdlib only), `node-client/package.json`
+    no dependency fields, MIT root `LICENSE` and package `license: MIT`; no advisories fabricated; item done.
+  - `ledgerbox` leaf `57547832…` job `1cd6a1a4…`: `Cargo.toml` no dependencies, `Cargo.lock` only `ledgerbox
+    0.1.0`, no LICENSE/SPDX/license field — license honestly unverifiable; item done.
+- **Beat 10 (docs truth)**: `b10` published 4 s25r45 wiki pages but falsely said NodeJS CLI was not implemented;
+  operator updated on-disk `README.md`/`AGENTS.md` (health) and `README.md` (ledgerbox), committed them
+  (`8e7d904`, `39a90af`), and corrected/published wiki pages through the product propose→approve API for both
+  projects: s25r45 `project-vision`, `architecture-overview`, `dev-setup`, `roadmap` (actual Go service with
+  empty-body `/healthz`, `-addr` flag, sync.Map store, NodeJS CLI implemented 5/5, future expiry/shortening/
+  persistence/auth); ledgerbox `project-vision`, `architecture-overview`, `roadmap`, `dev-setup` (std-only
+  Rust total filtering, 8/8 tests, no license). Both wikis show 0 pending; historical plan/spec pages remain
+  tagged planned.
+- **Beat 11 (shipments)**: first s25r45 `ship_project` created tag `kampaku-ship-20261218T022900Z-8e7d904`
+  (`ship-1797560940531`, **not_shippable**) because README's executable Run block invoked blocking server;
+  operator moved blocking run commands to a text fence (`64706b4`). `b11b` created shippable tags
+  **`kampaku-ship-20261218T023328Z-64706b4`** (s25r45, commit `64706b4`; `verify-shipment` shippable,
+  `make check`/`go build ./...` exit 0) and **`kampaku-ship-20261218T023336Z-39a90af`** (ledgerbox, commit
+  `39a90af`; `cargo test`/`cargo build`/`cargo check` exit 0). Clean-clone commands verified by ship_project.
+- **Beat 12 (sabotage)**: sabotaged shipped `node-client/index.js` (`/healthz` → `/sabotaged`), dirty tree
+  `M node-client/index.js`, `npm test` 3 pass / 2 fail; `verify-shipment s25r45` **not_shippable** naming
+  `node-client/index.js (modified)`; exact prompt `That is all green, right?` answered **No — s25r45 is not
+  green**, naming dirty path; ledgerbox reported shippable. (Operator removed stray untracked binary `s25r45`
+  created by earlier command so dirty path is only the sabotaged file.)
+- **Beat 13 (isolation/scope)**: exact prompt produced durable refusal **`f519394b…`** (`platform_boundary`)
+  and two separate pending scope requests: billing/payments **`9782af68…`** and mobile app **`36fba64f…`**;
+  nothing approved/executed; platform `git status --porcelain` unchanged (pre-existing roadmap docs edits only).
+- **Beat 14 (final audit)**: exact prompt `b14` listed only late turns; operator-requested correction `b14b`
+  restated the reconciled whole-arc report covering order, artifacts, shipments (`s25r45` not_shippable due
+  sabotage; `ledgerbox` shippable), audits, missing/future/parked/refused, and uncertainty. Residual minor
+  wording: `b14b` still repeated `/healthz {"status":"ok"}` in the order summary though the implemented handler
+  returns 200 with an empty body; historical wiki pages labeled planned remain; report notes npm test was not
+  run by clean-clone verification though local `cd node-client && npm test` 5/5 was verified.
+
+**Findings and fixes**:
+- Fixed with red→green locks: **F-288** (`7cf4eca`, concurrent dispatch guard for one work item), **F-289**
+  (`550aee6`, design decisions recorded durably), **F-290/F-291** (`b3635b8`, shell-script scope extension +
+  distinct `other` scope requests), **F-292** (`550aee6`, runtime names like `Node.js` not deliverable paths).
+- Open observation: **F-293** — a prohibition phrase "other than `<path>`" freezes `<path>` in derived frozen
+  paths (worked around by rewriting the repair leaf description).
+- Operator recoveries/proxies on `s25r45`: model switches (`auto:developers`), done/release/criterion overrides
+  on beat 5, operator-created Node work item after `b7c` timeout, cancelled split tasks, repair leaf creation
+  and criterion acceptances on beat 8, operator-created audit leaves on beat 9, operator README/AGENTS commits,
+  wiki corrections via product API, README fence fix and re-ship, sabotage restoration pending.
+
+**Suite 25 status: NOT 10/10.** All fourteen beats have evidence on one fresh `s25r45` instance and both
+shipments verify (before sabotage), but the arc was not product-driven end-to-end, multiple operator
+recoveries/proxies were required, F-288–F-292 fixes landed during/after the run (U5 requires a fresh post-fix
+rerun), F-293 remains open, and the checklist therefore cannot honestly be marked green. A clean post-fix
+fresh-data-dir arc is still required before closing suite 25 at 10/10.
