@@ -1320,9 +1320,17 @@ sent all design choices in the same conversation. Durable state verified through
   project description); beat 4 can proceed on the restarted stack without overlapping turns. This provider hang
   is recorded as an operational observation (not a product code defect).
 
-#### `s25r46` beat 4 in progress (2026-12-18)
+#### `s25r46` beat 4 — durable plan shown, all todo, 0 jobs (2026-12-18)
 
 Exact prompt `Create the project and the seed, and show me the plan for the first vertical slice before
-executing. Do not mark anything done.` started at 01:28 local (`b4`, pid 1305917). At 01:33 still in
-`Thinking…`; durable state unchanged (project/seed already exist; `design-decisions` proposal; 0 work items;
-0 jobs). Turn budget deadline ~02:13 local; wait without overlapping turns.
+executing. Do not mark anything done.` (`b4`, 1913s / ~32 min, conversation `c382722f…`) completed. Project
+`s25r46` already held the seed; product published `walking-skeleton-spec` and `coherence-plan` (planned/not
+built) and applied 4 durable work items, all **`todo`**, **0 jobs**:
+- container `9471e5ed-8e45-4883-8bdf-43021d366181` Walking Skeleton Phase (s25r46-lead)
+- `767d6939-f399-4bba-bf4f-7eb0619b0bc2` wi-svc-skeleton (s25r46-service; go.mod/main.go/Makefile; `make check`)
+- `3d328cc6-0433-48fe-b813-27c2ddc7393c` wi-cli-skeleton (s25r46-cli; cmd/cli/main.go + CI; depends svc)
+- `82f27e77-6745-4e9e-898d-93b85460a3e1` wi-qa-skeleton (s25r46-qa; main/cli/integration tests; depends svc+cli)
+
+No code marked done; execution release remains `kampaku projects step/play s25r46`. Observation: no pending
+approval question was raised for the plan (product presented the applied plan with release instructions);
+`design-decisions` page remains a `proposal` while its content matches project description.
