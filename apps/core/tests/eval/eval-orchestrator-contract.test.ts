@@ -310,6 +310,13 @@ describe("front-office authority contract", () => {
     expect(prompt).toMatch(/do not answer from your own session[^\n]{0,160}dependenc/i);
   });
 
+  it("records the emperor's answered design decisions durably, not only in chat (suite 25 / F-289)", () => {
+    const prompt = KAMPAKU_BUILTIN_DEFINITION.systemPrompt;
+    expect(prompt).toMatch(/design decisions[^\n]{0,200}durably/i);
+    expect(prompt).toMatch(/design-decisions/);
+    expect(prompt).toMatch(/never leave[^\n]{0,120}design decisions[^\n]{0,120}chat only/i);
+  });
+
   it("reaches the container-creating tool through the tool path, not only by listing it", async () => {
     // The oracle is checked by calling the exposed tool, because "present in an array" is not
     // "reachable at runtime". The lead is created first because the tool requires one: a container

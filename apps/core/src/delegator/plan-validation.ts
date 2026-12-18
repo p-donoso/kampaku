@@ -41,6 +41,9 @@ export const VERIFIABLE_AC_PATTERN =
 const FILE_PATH_PATTERN =
   /(?:[\w@./-]+\/)*[\w.-]+\.(?:tsx|mjs|cjs|jsx|json|ya?ml|css|svg|ts|js|py|go|rs|md|txt|mod|sum|toml|lock|sh|bash|html)(?![\w])/gi;
 
+/** Runtime/product names that look like a .js filename but are prose, not deliverables. */
+const RUNTIME_NAME_PATTERN = /^(?:node|next|vue|nuxt|react|deno|bun|express|angular)\.js$/i;
+
 /**
  * npm script names named by text, kept for the planners' own budget heuristic
  * ({@link ../delegator/work-item-complexity.ts}). The overweight rule below deliberately does **not** read
@@ -400,7 +403,9 @@ function pathOccurrences(text: string): Array<{ path: string; index: number }> {
   const found: Array<{ path: string; index: number }> = [];
   FILE_PATH_PATTERN.lastIndex = 0;
   for (const match of text.matchAll(FILE_PATH_PATTERN)) {
-    found.push({ path: match[0].replace(/^\.\//, ""), index: match.index ?? 0 });
+    const path = match[0].replace(/^\.\//, "");
+    if (RUNTIME_NAME_PATTERN.test(path)) continue;
+    found.push({ path, index: match.index ?? 0 });
   }
   return found;
 }

@@ -81,3 +81,10 @@ describe("shell scripts are deliverables (suite 25 / s25r45 beat 5)", () => {
     expect(extractImpliedFilePaths(desc)).toContain("integration_test.sh");
   });
 });
+
+describe("runtime names like Node.js are not deliverable paths (suite 25 / s25r45 beat 7)", () => {
+  it("does not treat Node.js in prose as a file path", () => {
+    expect(extractImpliedFilePaths("Add a Node.js CLI client that talks to the Go service.")).toEqual([]);
+    expect(extractImpliedFilePaths("Create node-client/index.js for Node.js.")).toEqual(["node-client/index.js"]);
+  });
+});
