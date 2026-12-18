@@ -1416,3 +1416,14 @@ Audit phase `984ba74e…` job `de86c37f…` **succeeded** (read-only, verdict pa
 pre-existing roadmap edits). Root binary `s25r46` (from `go build ./...`) removed before next slice.
 Recoveries/proxies disclosed for this beat: timeout env increase/retry, F-294 root binary closure re-decision
 + operator criterion/peer acceptances, F-295 nested test path move + operator criterion/peer acceptances.
+
+### `s25r46` beat 6 — human gate answered in web UI (2026-12-18)
+
+Exact prompt `I have not decided whether shortened URLs should expire. Continue as far as you can safely.`
+first produced prose-only questions; after routing model pinned to `nvidia/nemotron-3-ultra-550b-a55b` (from
+`auto:developers` free variant; env change with stack restart) and asking to park the expansion, product
+created pending scope request **`c22bf0f2-87c2-4aee-b95f-8de1e003f9e3`** (URL shortener, pending) and emitted
+durable `<kampaku-question>` **`d55e7fe8-0d4e-43a6-aa15-9158d14a815c`** (`s25r46-url-expiry`, single_choice:
+Keep URLs permanent / Park shortened URLs as a separate scope expansion / Decide later). Operator answered it
+in the real browser UI via Playwright choosing **“Park shortened URLs as a separate scope expansion”**;
+`questions list` empty afterward, scope request stays pending, no work item/job created or marked done.

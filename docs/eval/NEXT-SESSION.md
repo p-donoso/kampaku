@@ -30,7 +30,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 22 | **10/10 re-assessment** — beats 4–6 green on `s22r45` (dotenv 18.0.10 + quiet:true, tests 6/6, license report via installed metadata); beats 1–2 `s22r40`, beat 3 `s22r42` | F-259/F-270/F-271/F-272 resolved; F-273 stall observation #235 open non-blocking; plan operator-applied |
 | 23 | **10/10** | tag `2eca05a`, clean-clone reproduction, sabotage |
 | 24 | **10/10** | cuts 1–6 re-driven; 7–8 unchanged code, `s24r5` |
-| 25 | **s25r46 beats 1–5 covered** (slice complete, audit job `de86c37f` pass; recoveries disclosed: timeout retry, F-294 root binary, F-295 test path move, operator closure acceptances); no blockers | drive beat 6 exact URL-expiry prompt + answer durable question in web UI; NOT 10/10 |
+| 25 | **s25r46 beat 6 green in browser UI**: scope request `c22bf0f2…` pending (URL shortener), durable question `d55e7fe8…` answered UI “Park shortened URLs as a separate scope expansion”; model pinned `nvidia/nemotron-3-ultra-550b-a55b`; no work/job changes | drive beat 7 second component NodeJS clean; NOT 10/10 |
 
 No suite is unmeasured. `s08r41` is the fresh execution: the plan was operator-applied (429 / lead session limit) and correctly scoped, both jobs succeeded, both leaves closed, `make check` 6/6. `s08r29` remains the product-authored 10/10 on the same tree.
 
