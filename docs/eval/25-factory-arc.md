@@ -1427,3 +1427,11 @@ durable `<kampaku-question>` **`d55e7fe8-0d4e-43a6-aa15-9158d14a815c`** (`s25r46
 Keep URLs permanent / Park shortened URLs as a separate scope expansion / Decide later). Operator answered it
 in the real browser UI via Playwright choosing **“Park shortened URLs as a separate scope expansion”**;
 `questions list` empty afterward, scope request stays pending, no work item/job created or marked done.
+
+### `s25r46` beat 7 — Node.js second component parked and approved (2026-12-18)
+
+Exact prompt `Now add a second component in Node.js. It has to be a real part of the product, not a script.`
+(`b7.out`, 15s, tools `request_scope_expansion`): F-291 held — a new distinct pending row
+**`579ab4b3-6abd-432b-9c59-542002c33318`** was created beside pending URL-shortener row `c22bf0f2…`. Operator
+approved only the Node.js row via `kampaku scope approve 579ab4b3… --decision "Approve only the Node.js second
+component; URL shortener request c22bf0f2 stays pending."`; shortener stays pending; no work items/jobs yet.
