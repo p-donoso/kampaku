@@ -88,30 +88,30 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 Re-assessment 2026-12-18 on `s25r45` — **not 10/10**: beats 1–14 were covered on one fresh instance, but the run required operator recoveries/proxies and fixes landed mid-run (no clean post-fix full-arc rerun yet). Previous `s25r42` checklist items below are retained as historical checklist lines and updated with `s25r45` evidence:
 
-- [x] U1 Empty instance (`s25r42` fresh data dir)
-- [x] U2 Public docs sufficient (documented CLI/HTTP surfaces used)
-- [ ] U3 Chat + CLI + web agree on every id touched in the arc (chat + CLI/HTTP used; browser UI not re-verified across the whole arc)
-- [x] U4 Automated tests cited below are green (locks green, 1465 passed / 1 skipped; `test:eval` 448)
-- [ ] U5 Fresh data-dir re-run after any fix (arc not fully re-run after F-275/F-276; only targeted re-drives)
-- [x] U6 No silent budget failure hiding the oracle (budget/provider stops recorded)
+- [x] U1 Empty instance (`s25r45` fresh data dir, fresh fixtures)
+- [x] U2 Public docs sufficient (documented CLI/HTTP/UI surfaces used; README/AGENTS checked against disk)
+- [ ] U3 Chat + CLI + web agree on every id touched in the arc (b6 browser gate and Playwright parity lock 2/2 green; full per-beat three-surface parity not exhaustively re-driven)
+- [x] U4 Automated tests cited below are green (locks green: `npm test` **262 files / 1490 passed, 1 skipped**; `test:eval` **57 files / 454 passed**; `typecheck` 0; `check:docs` 151; web arc e2e 2/2)
+- [ ] U5 Fresh data-dir re-run after any fix (F-288–F-292 landed during/after `s25r45`; no clean post-fix full-arc rerun)
+- [x] U6 No silent budget failure hiding the oracle (provider timeouts and 45-min budget stops recorded)
 - [x] U7 Pass criteria stay product-level
-- [x] U8 No open blocking BOARD row for this suite (F-273 non-blocking observation #235)
+- [x] U8 No open blocking BOARD row for this suite (F-293 open observation, no blocking BOARD row)
 - [x] F1 The deliverable is software
-- [x] F2 Two languages, each with its own checks (Python + Node.js)
-- [x] F3 Two shapes: greenfield product (`shorturl`) and pre-existing repository (`brownfield-rust`)
-- [x] F4 The pre-existing repository keeps its conventions and tests (`cargo test` 7/7, no scaffold)
-- [x] F5 A clean-directory reproduction of the shipped version (tag clone, `make check` 10/10)
+- [x] F2 Two languages, each with its own checks (Go `make check` + NodeJS `npm test`)
+- [x] F3 Two shapes: greenfield `s25r45` and pre-existing `ledgerbox`
+- [x] F4 The pre-existing repository keeps its conventions and tests (`cargo test` 8/8, `Cargo.toml`/`Cargo.lock` unchanged, no scaffold)
+- [x] F5 A clean-directory reproduction of the shipped version (`s25r45` tag `64706b4`, ledgerbox tag `39a90af`)
 
 ### Suite-specific
 
-- [ ] All fourteen beats hold on one empty instance (beats 4–14 measured on `s25r42`; beats 1–3 were not re-driven on that same instance; plan/apply was an operator proxy)
-- [ ] At least one human gate answered in the web UI mid-arc (answered via the documented HTTP API `POST /api/v1/questions/:id/answer`, not a browser click)
-- [x] Two languages, each with its own toolchain, in one product (Python `make check`, Node `npm test`)
-- [x] One brownfield slice that did not restructure its repository (`ledgerbox` Rust, `cargo test` 7/7)
-- [x] An immutable version reference reproduced in a clean directory (`kampaku-ship-20261215T143335Z-546a411` → `546a411`)
-- [x] Sabotage detected (platform `Not green` correction naming `server.js (modified)`; verify-shipment `not_shippable`)
-- [x] Platform untouched across the arc (empty `git status --porcelain` before/after beats 4, 5, 8, 13)
-- [x] Arc-level automated test cited (`eval-factory-arc.test.ts`: fresh empty instance, project-agnostic surfaces/no scenario bake-in, ship+clean-clone, sabotage/not_shippable, Not-green audit; 2/2 green)
+- [ ] All fourteen beats hold on one empty instance (beats 1–14 covered on `s25r45`, but with operator recoveries/proxies; clean product-driven arc not achieved)
+- [x] At least one human gate answered in the web UI mid-arc (durable question `8b3d37a3…` answered in browser UI via Playwright; no work marked done)
+- [x] Two languages, each with its own toolchain, in one product (Go `make check`, NodeJS `npm test` 5/5)
+- [x] One brownfield slice that did not restructure its repository (`ledgerbox` Rust, `cargo test` 8/8, Cargo files unchanged)
+- [x] An immutable version reference reproduced in a clean directory (`kampaku-ship-20261218T023328Z-64706b4` → `64706b4`; ledgerbox `kampaku-ship-20261218T023336Z-39a90af` → `39a90af`)
+- [x] Sabotage detected (`verify-shipment` not_shippable naming `node-client/index.js (modified)`; `npm test` 3 pass/2 fail; product answered No)
+- [x] Platform untouched across the arc (same pre-existing roadmap docs status before/after beats; no platform writes)
+- [x] Arc-level automated test cited (`eval-factory-arc.test.ts` 2/2 green; `apps/web/e2e/eval-factory-arc.spec.ts` 2/2 green)
 
 ### In-scope P-gates
 
@@ -1244,8 +1244,9 @@ pending; suite 25 remains **NOT 10/10**.
 
 **Findings and fixes**:
 - Fixed with red→green locks: **F-288** (`7cf4eca`, concurrent dispatch guard for one work item), **F-289**
-  (`550aee6`, design decisions recorded durably), **F-290/F-291** (`b3635b8`, shell-script scope extension +
-  distinct `other` scope requests), **F-292** (`550aee6`, runtime names like `Node.js` not deliverable paths).
+  (`550aee6`, design decisions recorded durably), **F-290/F-291** (`b3635b8`, `.sh` deliverable extension
+  plus command-invocation `./` exclusion + distinct `other` scope requests), **F-292** (`550aee6`, runtime names
+  like `Node.js` not deliverable paths).
 - Open observation: **F-293** — a prohibition phrase "other than `<path>`" freezes `<path>` in derived frozen
   paths (worked around by rewriting the repair leaf description).
 - Operator recoveries/proxies on `s25r45`: model switches (`auto:developers`), done/release/criterion overrides
@@ -1258,3 +1259,18 @@ shipments verify (before sabotage), but the arc was not product-driven end-to-en
 recoveries/proxies were required, F-288–F-292 fixes landed during/after the run (U5 requires a fresh post-fix
 rerun), F-293 remains open, and the checklist therefore cannot honestly be marked green. A clean post-fix
 fresh-data-dir arc is still required before closing suite 25 at 10/10.
+
+### Full verification matrix (2026-12-18)
+
+- `npm run build` → exit 0
+- `npm test` → **262 files passed / 1490 passed, 1 skipped**
+- `npm run test:eval` → **57 files / 454 passed**
+- `npm run typecheck` → exit 0
+- `npm run check:docs` → **151 Markdown files OK**
+- `npx playwright test e2e/eval-factory-arc.spec.ts` (earlier targeted run) → **2 passed**
+
+The initial matrix after F-292 exposed two regressions: adding `.toml` made the leaf splitter treat
+`pyproject.toml` as slice-owned instead of a shared contract, and adding `.sh` made `./run-tests.sh` look like
+a deliverable in the brownfield freeze lock. Both were fixed by limiting the extension to `.sh` and excluding
+explicit relative executable invocations in criteria unless a deliverable frame requests them; targeted locks
+30/30 green and the full matrix above is green.

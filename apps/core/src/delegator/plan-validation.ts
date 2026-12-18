@@ -39,7 +39,7 @@ export const VERIFIABLE_AC_PATTERN =
  * longer one at all.
  */
 const FILE_PATH_PATTERN =
-  /(?:[\w@./-]+\/)*[\w.-]+\.(?:tsx|mjs|cjs|jsx|json|ya?ml|css|svg|ts|js|py|go|rs|md|txt|mod|sum|toml|lock|sh|bash|html)(?![\w])/gi;
+  /(?:[\w@./-]+\/)*[\w.-]+\.(?:tsx|mjs|cjs|jsx|json|ya?ml|css|svg|ts|js|py|go|rs|md|txt|mod|sum|sh)(?![\w])/gi;
 
 /** Runtime/product names that look like a .js filename but are prose, not deliverables. */
 const RUNTIME_NAME_PATTERN = /^(?:node|next|vue|nuxt|react|deno|bun|express|angular)\.js$/i;
@@ -423,6 +423,9 @@ export function extractImpliedFilePaths(text: string): string[] {
     // when the same leaf said *"no change to src/cli.js"*, and a two-file repair read as four and was split
     // (BOARD F-219, measured on suite 21's `s21r14`).
     .filter((occurrence) => !isCommandInvocation(text, occurrence.index))
+    // An explicit relative executable (`./run-tests.sh`) in a criterion is a command to run, not a
+    // deliverable to create, unless a deliverable frame asks for it (suite 25 / F-290).
+    .filter((occurrence) => !(text.startsWith("./", occurrence.index) && !isPathRequested(text, occurrence.index)))
     .filter((occurrence) => !isPathProhibited(text, occurrence.index) || isPathRequested(text, occurrence.index))
     .map((occurrence) => occurrence.path);
   return [...new Set(permitted)];

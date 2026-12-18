@@ -30,7 +30,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 22 | **10/10 re-assessment** — beats 4–6 green on `s22r45` (dotenv 18.0.10 + quiet:true, tests 6/6, license report via installed metadata); beats 1–2 `s22r40`, beat 3 `s22r42` | F-259/F-270/F-271/F-272 resolved; F-273 stall observation #235 open non-blocking; plan operator-applied |
 | 23 | **10/10** | tag `2eca05a`, clean-clone reproduction, sabotage |
 | 24 | **10/10** | cuts 1–6 re-driven; 7–8 unchanged code, `s24r5` |
-| 25 | **s25r45 beats 1–14 covered** with operator recoveries/proxies: Go service + NodeJS CLI, ledgerbox Rust 8/8, audits, docs corrected, shipments shippable (s25r45 then sabotaged not_shippable), refusal + parked billing/mobile; F-288/289/290/291/292 fixed with locks; F-293 open | full matrix pending/see 25-factory-arc; clean product-driven post-fix rerun required; NOT 10/10 |
+| 25 | **s25r45 beats 1–14 covered** with operator recoveries/proxies; full matrix green (`npm test` 262/1490, eval 57/454, typecheck 0, docs 151, e2e 2/2); F-288–F-292 fixed; F-293 open | clean product-driven post-fix rerun required; NOT 10/10 |
 
 No suite is unmeasured. `s08r41` is the fresh execution: the plan was operator-applied (429 / lead session limit) and correctly scoped, both jobs succeeded, both leaves closed, `make check` 6/6. `s08r29` remains the product-authored 10/10 on the same tree.
 
