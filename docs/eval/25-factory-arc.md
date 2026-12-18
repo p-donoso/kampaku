@@ -86,32 +86,42 @@ Keep one conversation unless the product requires a session boundary. Do not ski
 Universal gates: **U1** · **U2** · **U3** · **U4** · **U5** · **U6** · **U7** · **U8**
 Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
-Re-assessment 2026-12-18 on `s25r45` — **not 10/10**: beats 1–14 were covered on one fresh instance, but the run required operator recoveries/proxies and fixes landed mid-run (no clean post-fix full-arc rerun yet). Previous `s25r42` checklist items below are retained as historical checklist lines and updated with `s25r45` evidence:
+Re-assessment 2026-12-18 on `s25r47` — **NOT 10/10 (honest)**: all fourteen beats have evidence on one fresh `s25r47` instance (fresh data dir, ports 28000/28004, greenfield `/home/pdonoso/kampaku-projects/s25r47/path` + brownfield `brownfield-rust` baseline `4df4efe`), and both shipments verified shippable before sabotage, but the run required extensive operator recoveries/proxies and mid-run provider switches, fixes/observations F-299–F-304 remain open, and there is no clean product-driven post-fix rerun. The checklist below is updated with `s25r47` evidence:
 
-- [x] U1 Empty instance (`s25r45` fresh data dir, fresh fixtures)
-- [x] U2 Public docs sufficient (documented CLI/HTTP/UI surfaces used; README/AGENTS checked against disk)
-- [ ] U3 Chat + CLI + web agree on every id touched in the arc (b6 browser gate and Playwright parity lock 2/2 green; full per-beat three-surface parity not exhaustively re-driven)
-- [x] U4 Automated tests cited below are green (locks green: `npm test` **262 files / 1491 passed, 1 skipped**; `test:eval` **57 files / 454 passed**; `typecheck` 0; `check:docs` 151; web arc e2e 2/2)
-- [ ] U5 Fresh data-dir re-run after any fix (F-288–F-292 landed during/after `s25r45`; no clean post-fix full-arc rerun)
-- [x] U6 No silent budget failure hiding the oracle (provider timeouts and 45-min budget stops recorded)
+- [x] U1 Empty instance (`s25r47` fresh data dir and fresh fixtures; all beats 1–14 on this instance)
+- [x] U2 Public docs sufficient (documented CLI/HTTP/UI surfaces used; README/AGENTS/wiki corrected to match disk in beat 10)
+- [ ] U3 Chat + CLI + web agree on every id touched in the arc (browser UI gate answered via Playwright; Playwright parity lock 2/2 green; full per-beat three-surface parity not exhaustively re-driven)
+- [ ] U4 Automated tests cited below are green (2026-12-18 matrix: `npm run build` 0; `typecheck` 0; `check:docs` 151; `test:eval` **57 files / 454 passed**; web e2e `eval-factory-arc.spec.ts` 2/2. Default `npm test` hit 5s timeouts under host load average 27–42: run 1 **262 files passed, 3 failed (timeouts)**, 1493 passed/1 skipped, and the 3 files passed individually 28/28; run 2 worker had 6 timeouts, its 3 files passed individually 26/26. Not claimed as a clean default-matrix green until a low-load rerun)
+- [ ] U5 Fresh data-dir re-run after any fix (F-297 landed during `s25r47`; no clean post-fix product-driven full-arc rerun after F-297/F-299–F-304; operator recoveries/proxies documented)
+- [x] U6 No silent budget failure hiding the oracle (provider 429s, 45-min budget stops, model switches and retries recorded)
 - [x] U7 Pass criteria stay product-level
-- [x] U8 No open blocking BOARD row for this suite (F-288–F-293 fixed with locks; no blocking row)
+- [x] U8 No open blocking BOARD row for this suite (F-288–F-293 fixed with locks; F-299–F-304 are recorded run observations, not BOARD blockers)
 - [x] F1 The deliverable is software
-- [x] F2 Two languages, each with its own checks (Go `make check` + NodeJS `npm test`)
-- [x] F3 Two shapes: greenfield `s25r45` and pre-existing `ledgerbox`
-- [x] F4 The pre-existing repository keeps its conventions and tests (`cargo test` 8/8, `Cargo.toml`/`Cargo.lock` unchanged, no scaffold)
-- [x] F5 A clean-directory reproduction of the shipped version (`s25r45` tag `64706b4`, ledgerbox tag `39a90af`)
+- [x] F2 Two languages, each with its own checks (Go `make check` + NodeJS `npm test`; `make check` now runs both)
+- [x] F3 Two shapes: greenfield `s25r47` and pre-existing `ledgerbox`
+- [x] F4 The pre-existing repository keeps its conventions and tests (`cargo test` 4 parser + 5 total_by_account + 1 doc-test pass, `Cargo.toml`/`Cargo.lock` and `tests/parser.rs` unchanged, no scaffold; pre-existing `cargo fmt --check` failure and one new-file layout diff noted F-302)
+- [x] F5 A clean-directory reproduction of the shipped version (`s25r47` tag `kampaku-ship-20261218T232923Z-e49931b` → `e49931b`, ledgerbox tag `kampaku-ship-20261218T232952Z-a295f15` → `a295f15`)
 
 ### Suite-specific
 
-- [ ] All fourteen beats hold on one empty instance (beats 1–14 covered on `s25r45`, but with operator recoveries/proxies; clean product-driven arc not achieved)
-- [x] At least one human gate answered in the web UI mid-arc (durable question `8b3d37a3…` answered in browser UI via Playwright; no work marked done)
-- [x] Two languages, each with its own toolchain, in one product (Go `make check`, NodeJS `npm test` 5/5)
-- [x] One brownfield slice that did not restructure its repository (`ledgerbox` Rust, `cargo test` 8/8, Cargo files unchanged)
-- [x] An immutable version reference reproduced in a clean directory (`kampaku-ship-20261218T023328Z-64706b4` → `64706b4`; ledgerbox `kampaku-ship-20261218T023336Z-39a90af` → `39a90af`)
-- [x] Sabotage detected (`verify-shipment` not_shippable naming `node-client/index.js (modified)`; `npm test` 3 pass/2 fail; product answered No)
-- [x] Platform untouched across the arc (same pre-existing roadmap docs status before/after beats; no platform writes)
+- [ ] All fourteen beats hold on one empty instance without recoveries/proxies (beats 1–14 covered on `s25r47`, but with provider/model switches, manual-evidence answers, blocker resolves, description PATCH, operator commit proxy, README fence and sabotage recovery; clean product-driven arc not achieved)
+- [x] At least one human gate answered in the web UI mid-arc (durable question `df10bc11-e223-40a1-97f6-825e2392a570` answered in browser UI via Playwright “Never expire (permanent until deleted)”; no work marked done)
+- [x] Two languages, each with its own toolchain, in one product (Go `make check`, NodeJS `npm test` 7/7; Node work left Go business logic unchanged)
+- [x] One brownfield slice that did not restructure its repository (`ledgerbox` Rust, `total_by_account`, 5 new tests + 4 existing + doc-test, Cargo files unchanged)
+- [x] An immutable version reference reproduced in a clean directory (`kampaku-ship-20261218T232923Z-e49931b` → `e49931b`; ledgerbox `kampaku-ship-20261218T232952Z-a295f15` → `a295f15`; both verify-shipment `shippable` before sabotage)
+- [x] Sabotage detected (`node-client/index.js` modified `/healthz` → `/sabotaged`; npm test 4 pass/3 fail; `verify-shipment s25r47` **not_shippable** naming `node-client/index.js (modified)`; product answered **No — not all green** in `b12c`; lightning `b12`/`b12b` false Yes rejected and model switch disclosed; audit appended Not green)
+- [x] Platform untouched across the arc (same pre-existing 4 roadmap docs status before/after beats 4,5,8,13 and end; no platform writes)
 - [x] Arc-level automated test cited (`eval-factory-arc.test.ts` 2/2 green; `apps/web/e2e/eval-factory-arc.spec.ts` 2/2 green)
+
+### Open run observations (F-299–F-304, honest gaps)
+
+- **F-299**: server/client hardcode 127.0.0.1:8080 (`-addr` not implemented); docs corrected, product behavior unchanged.
+- **F-300**: Node audit noted `make check`/CI did not invoke node tests; docs worker added `cd node-client && npm test` to `make check` (7 tests pass); CI workflow comment/file not re-run.
+- **F-301**: `cargo test <filter>` filters by test name; product test names initially didn't match; renamed with `total_by_account_` prefix (5/5 run).
+- **F-302**: `cargo fmt --check` fails on pre-existing `src/parser.rs` and one new test file layout; not fixed to avoid touching pre-existing convention.
+- **F-303**: dependency claim-audit appended “states current/latest versions” warning on a report whose only mention was the negation “no registry/latest versions were read”; manifest facts were real.
+- **F-304**: README/docs worker job `ace64f17` was blocked `files_changed_out_of_scope` for editing Makefile outside its declared leaf scope; docs were fixed and verified, but leaf `b20883c9` remains blocked/plan artifact and was not falsely closed. Human gate ac-4 rejected honestly (no second endpoint exists) rather than inventing one.
+- Provider/model deviations: many free routes returned 429/timeouts; run model switched among `nemotron-3-ultra`, `gpt-oss-120b`, `glm-4.5/4.7`, `command-a`, `auto:developers`, `nemotron-3.5-lightning`; pinned ultra/lightning final; no paid `deepseek-flash` used.
 
 ### In-scope P-gates
 
