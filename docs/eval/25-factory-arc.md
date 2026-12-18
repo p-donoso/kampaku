@@ -1176,3 +1176,31 @@ Model routing moved from pinned nemotron/poolside (429 free-tier pauses) to `aut
 
 **s25r45 is not clean**: F-288/F-289 remain open, F-290/F-291 fixed mid-run, and beat 5 needed operator
 overrides; suite 25 remains **NOT 10/10**.
+
+### `s25r45` beats 7–8 (2026-12-17/18) — second language and brownfield slice with operator recovery
+
+- **Beat 7 (NodeJS CLI client)**: after fixing F-291 in `b3635b8`, re-requesting the expansion created
+  distinct pending row `90fe8f28…`; operator approved only that row. The front-office turn `b7c` timed out at
+  the 3000s client ceiling with no durable plan; operator created one work item (public REST) "Implement
+  NodeJS CLI client"; the splitter misread "Node.js" as a deliverable path (F-292, fixed `550aee6` in source)
+  and was cancelled; re-created using "NodeJS" without duplicate basenames, job `3e511504` succeeded and
+  landed only `node-client/package.json`, `node-client/index.js`, `node-client/index.test.js` (work item
+  `e85e0f7f` done). Verified `cd node-client && npm test` **5 pass / 0 fail** and root `make check` exit 0.
+- **Beat 8 (brownfield Rust)**: `b8` created `ledgerbox-lead`, asked a path-typo boolean question; operator
+  answered durable path `/home/pdonoso/kampaku-projects/s25r45/brownfield-rust`; `b8b` (2748s budget stop)
+  created project `ledgerbox` (`3c104da6…`) linked to baseline `4df4efe`, toolchain cargo test/build/check,
+  published `enhancement-specification`, `project-vision`, `architecture-overview`, `dev-setup`, and 4 work
+  items (no scaffold written — F-287 fix held; Cargo.toml/Cargo.lock untouched). Job `2e97e25e` succeeded but
+  changed `total`'s signature to `&str`, breaking existing tests (`/healthz` not relevant); operator rejected
+  the lead's aggregate gate ("Require changes first"), created a repair leaf preserving `total(lines: &[&str])`
+  (job `6feb2cf3` succeeded; note F-293: the repair leaf's first description phrase "other than src/lib.rs"
+  froze the file and needed a description rewrite), cancelled/replaced the bad leaf (override done), then
+  stepped tests leaf `ab73eaf3` (job `1efa51cf`, 4 new tests), accepted manual criteria via `projects closure`,
+  stepped verify leaf `e1252e75` (job `c2aaaadd`), and audit phase `d7ed65b3` (job `ca976042`, read-only pass).
+  Verified `cargo test` **8 passed / 0 failed**; diff only `src/lib.rs` (+8/-1) and `tests/parser.rs` (+31);
+  no scaffold imposed; `ledgerbox` container done.
+
+Fixes landed while driving: F-288 (`7cf4eca`, concurrent dispatch guard, lock red→green), F-289/F-292
+(`550aee6`, durable design decisions prompt + runtime names not paths, locks green). F-293 (scoped prohibition
+"other than X" freezes X) remains open. **Beat 9 (`b9`) running in background**; beats 10–14 and full matrix
+pending; suite 25 remains **NOT 10/10**.
