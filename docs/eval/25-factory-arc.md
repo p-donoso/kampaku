@@ -1534,3 +1534,16 @@ After provider routing fixes (model pinned attempts hit 429/tool-less errors; sw
 `3dc493b0-5e41-48ea-b2ef-6632408b9971`): product reported only bootstrap project `kampaku`
 (`0d63aab9…`), 10 agents, 0 work/jobs/questions/scope requests; verified CLI projects list/jobs/questions
 agree; nothing created. Beat 2 started in same conversation.
+
+### `s25r47` beats 2–3 — design decisions durable, roster, plan in flight (2026-12-18)
+
+- **Beat 2** (`b2.out`, 531s): asked 6 concrete design decisions (repo existence, transport, CLI language,
+  port, auth, health contract), proposed adaptive staffing/verification; created lead `s25r47-lead` only;
+  no project/code/work item/job; durable pending question was not persisted (observation) but answer
+  captured in chat.
+- **Beat 3** (`b3.out` 230s + `b3b.out` 310s): project `s25r47` (`fb88a564…`) created linking empty path
+  (`AGENTS.md`, `LICENSE`, `Makefile`, `README.md`, `.env.example`), description records Go 1.23 stdlib-only,
+  HTTP/JSON REST, `/healthz` JSON, `-addr` default 127.0.0.1:8080, in-memory, no auth, `make check` with
+  vet/race/build/integration, unit+integration verification. Wiki `design-decisions` **published** (0 pending);
+  roster under `s25r47-lead`: `s25r47-go-dev` (go-dev), `s25r47-qa` (go-testing), `s25r47-auditor`
+  (delivery-auditor). 0 work items/jobs; **Beat 4** plan turn started in background.
