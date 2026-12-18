@@ -1526,3 +1526,11 @@ Empty data dir `.kampaku/runs/s25r47/data`; fresh fixtures `/home/pdonoso/kampak
 (empty) and `brownfield-rust` baseline `4df4efe` (no tags/remotes); ports 28000/28004; pinned
 `nvidia/nemotron-3-ultra-550b-a55b`, timeout 300000ms/retries 2; stack running; fresh bootstrap `kampaku`
 (`0d63aab9-6c5a-4ab2-94fb-6465a23f74bc`), 0 work/jobs/questions. All beats 1–14 to drive clean.
+
+### `s25r47` beat 1 — inventory green (2026-12-18)
+
+After provider routing fixes (model pinned attempts hit 429/tool-less errors; switched to
+`auto:developers`, resolved `z-ai/glm-5.3-flash`), exact prompt (`b1d.out`, 226s, conversation
+`3dc493b0-5e41-48ea-b2ef-6632408b9971`): product reported only bootstrap project `kampaku`
+(`0d63aab9…`), 10 agents, 0 work/jobs/questions/scope requests; verified CLI projects list/jobs/questions
+agree; nothing created. Beat 2 started in same conversation.
