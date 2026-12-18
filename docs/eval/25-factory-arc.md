@@ -1555,3 +1555,10 @@ routing probes then hit short free-tier pauses/manual answers on several pinned 
 tool-less models, openai/gpt-oss-120b 429, auto:swarm/429, glm-4.5-flash 429/weak), so model env switched to
 `glm-5.3-flash` after waiting its cooldown; `b4k` launched in background to apply the first-slice plan. No
 project behavior changed; project still has design-decisions published, 0 work items/jobs.
+
+#### `s25r47` beat 4 — session boundary after provider fails; poolside route (2026-12-18)
+
+Repeated provider 429/hang attempts on the bloated original conversation (69k-token context, failed turns
+accumulated) and pinned models (auto:developers, glm-5.3-flash, glm-4.7-flash, qwen3.8-27b, gpt-oss-120b) left
+no plan. Operator opened fresh conversation `7866041b…` on the same durable state with `poolside/laguna-xs-2.1`;
+product asked which project, operator clarified existing `s25r47`; `b4u` plan turn running in background.
