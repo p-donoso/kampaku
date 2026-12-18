@@ -1370,3 +1370,12 @@ CLI/QA leaves `todo`.
   --by operator` after verifying artifacts/exit 0) and peer review (accepted via `--peer --accept --by
   operator` with review notes). Leaf `767d6939` now `done`; container `9471e5ed` `in_progress`; CLI/QA leaves
   `todo`; 0 blockers. Recovery disclosed; product code fix for F-294 still pending.
+
+#### `s25r46` beat 5 — CLI leaf landed/done (2026-12-18)
+
+`projects step s25r46` ran `wi-cli-skeleton` job `ad515777…` **succeeded** (`build`/`test` true) writing
+`cmd/cli/main.go` (`-addr` flag default `127.0.0.1:8080`, GET `/healthz`, prints body) and
+`.github/workflows/ci.yml` (Go 1.23 setup + `make check`). Job hit iteration limit without final message;
+closure required manual ac-2 ("cmd/cli/main.go and ci.yml exist"), accepted by operator via documented
+`projects closure 3d328cc6… --criterion ac-2 --accept --by operator --notes ...` after verifying files.
+Leaf `3d328cc6` now **done**; container `9471e5ed` `in_progress`; QA leaf `82f27e77` `todo`.
