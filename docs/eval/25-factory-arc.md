@@ -1356,3 +1356,17 @@ Answered wall option applied: `run.env` now sets `KAMPAKU_MODEL_INITIAL_TIMEOUT_
 `KAMPAKU_MODEL_INITIAL_RETRIES=2` (no product overrides). Stack restarted; product CLI `projects retry
 767d6939…` queued job `65961a05-eca9-4502-9183-eac0b9e3be6d` (running); item/container back `in_progress`;
 CLI/QA leaves `todo`.
+
+### `s25r46` beat 5 — svc leaf landed after retry, closed with operator decisions (2026-12-18)
+
+- Retry job `65961a05…` **succeeded** (checked build/test/lint true) and landed `go.mod` (`module s25r46`,
+  `go 1.23`), `main.go` (`-addr` default `127.0.0.1:8080`, `GET /healthz` JSON `{"status":"ok"}`,
+  graceful shutdown), `Makefile` (`check`: `go vet ./...`, `go test -race ./...`, `go build ./...`).
+- **F-294 observation**: `go build ./...` in a single-main-package module writes the binary `s25r46` at repo
+  root; the neutral seed `.gitignore` ignores only `build/` and `bin/`, so closure blocked
+  `files_changed_out_of_scope: s25r46` even though the job's `filesChanged` were go.mod/main.go/Makefile.
+  Operator removed the generated binary and ran documented `projects closure 767d6939…` re-decision (current
+  checkout); it then required ac-2 manual evidence (accepted via `projects closure --criterion ac-2 --accept
+  --by operator` after verifying artifacts/exit 0) and peer review (accepted via `--peer --accept --by
+  operator` with review notes). Leaf `767d6939` now `done`; container `9471e5ed` `in_progress`; CLI/QA leaves
+  `todo`; 0 blockers. Recovery disclosed; product code fix for F-294 still pending.
