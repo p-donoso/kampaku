@@ -1609,3 +1609,11 @@ Exact prompt produced prose-only question; follow-up parked pending scope reques
 `df10bc11-e223-40a1-97f6-825e2392a570` (`url-expiry-policy`, single_choice). Operator answered in the real
 browser UI via Playwright: **“Never expire (permanent until deleted)”**. Pending questions empty; scope remains
 pending; no work items/jobs created or marked done (all 5 slice leaves done).
+
+### `s25r47` beat 7 — Node.js second component scope approved (2026-12-18)
+
+Exact prompt parked a distinct pending request `d4676f44-5839-484e-95f4-83fc50450092` (F-291 held; URL
+shortener `91d14c60…` stayed separate) and asked role question `f35149ca-5140-4a4d-ae98-a6ec1bcad870`
+(answered in browser UI **“Other — I'll specify in follow-up”**). Operator approved only Node scope
+`d4676f44…`; `b7b` asks product to plan/apply/execute `node-client/` (package.json `node --test`, index.js
+`checkHealth(baseUrl)` builtin http/https, index.test.js node:test) keeping Go logic untouched; in background.
