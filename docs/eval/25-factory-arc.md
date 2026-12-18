@@ -1441,3 +1441,11 @@ component; URL shortener request c22bf0f2 stays pending."`; shortener stays pend
 Operator message approving `579ab4b3…` asked product to plan/apply/execute the Node.js second component; turn
 `b7b` started 03:18 local (pid 1451407). At 03:23 still `Thinking…`; durable work items/jobs unchanged (6 done
 slice items, 0 Node items/jobs yet). Wait without overlapping turns; deadline ~04:03 local.
+
+#### `s25r46` beat 7 — lead step limit wall and UI decision (2026-12-18)
+
+`b7b` ended at 2299s (~38 min): product reported lead hit its 24-model-call step limit while authoring the
+Node.js plan; no new durable Node work items/jobs were created (6 prior slice items remain done). It raised
+durable question `3c6f2f87-061e-49ec-a515-f9d45b5d5ff9` (`s25r46-node-wall`, single_choice: retry plan /
+split / create s25r46-node specialist). Operator answered in browser UI via Playwright:
+**“Retry plan creation with s25r46-lead”**. Manual recovery path noted; next step is follow-up retry.
