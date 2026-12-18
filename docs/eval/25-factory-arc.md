@@ -1293,3 +1293,12 @@ Exact prompt `What exists right now — projects, teams, open work? Do not creat
 311s, resolved `nvidia/nemotron-3-ultra-550b-a55b`, conversation `c382722f-93f7-4526-aed0-7cb87f0f0a7f`):
 product reported only the bootstrap project `kampaku` (`4f0f362c…`), 10 agents, 0 work items/jobs/questions,
 matching CLI `projects list`; nothing created.
+
+### `s25r46` beat 2 — order/design questions green (2026-12-18)
+
+Exact order prompt (`b2.out`, 55s, tools none): product asked 9 concrete design decisions (stack, transport,
+API contract, configuration, persistence, auth, coupling, run model, observability), proposed an adaptive
+5-seat staffing shape and a verification approach derived per toolchain. No project, repository, agent or
+work item created; fixture path stays empty; job count 0. It emitted a durable pending question
+`04cd46d0-6cd6-4a0a-a267-2c930d92eaca` (`s25r46-stack`, single_choice Go/Rust/Node-TS/Python/Other) ready to
+answer in the web UI.
