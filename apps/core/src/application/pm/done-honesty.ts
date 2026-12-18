@@ -519,6 +519,25 @@ export function evaluateCriterionEvidenceGate(
   return { block: false };
 }
 
+
+/**
+ * Whether a changed path is covered by one declared allowed path. A bare declared filename (no directory)
+ * also covers the file with that basename inside a package directory the worker chose for it — suite 25
+ * `s25r46` beat 5 measured `cli_test.go` placed at `cmd/cli/cli_test.go` (F-295).
+ */
+function pathWithinAllowed(path: string, allowed: string, root: string): boolean {
+  const absolute = isAbsolute(path) ? resolve(path) : resolve(root, path);
+  const rel = relative(root, absolute);
+  const target = relative(root, resolve(root, allowed));
+  if (rel === target || rel.startsWith(`${target}${sep}`)) return true;
+  const normalized = allowed.replace(/^\.\//, "");
+  if (!normalized.includes("/") && !normalized.includes("\\") && rel !== "" && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)) {
+    const basename = rel.split(sep).pop();
+    if (basename === normalized) return true;
+  }
+  return false;
+}
+
 export function shouldBlockDishonestSuccess(
   workItem: WorkItemRecord,
   result?: JobResultRecord,
@@ -543,12 +562,11 @@ export function shouldBlockDishonestSuccess(
     }
   }
   if (evidenceGate.allowedPaths && evidenceGate.allowedPaths.length > 0) {
-    const outOfScopeClaims = filesChanged.filter((path) => !isIncidentalCheckoutPath(path) && !evidenceGate.allowedPaths!.some((allowed) => {
+    const outOfScopeClaims = filesChanged.filter((path) => {
+      if (isIncidentalCheckoutPath(path, evidenceGate.checkoutPath)) return false;
       const root = evidenceGate.checkoutPath ? resolve(evidenceGate.checkoutPath) : process.cwd();
-      const rel = relative(root, isAbsolute(path) ? resolve(path) : resolve(root, path));
-      const target = relative(root, resolve(root, allowed));
-      return rel === target || rel.startsWith(`${target}${sep}`);
-    }));
+      return !evidenceGate.allowedPaths!.some((allowed) => pathWithinAllowed(path, allowed, root));
+    });
     if (outOfScopeClaims.length > 0) {
       return {
         block: true,
@@ -594,7 +612,7 @@ export function shouldBlockDishonestSuccess(
       ]);
       const changedPaths = readCheckoutChangedPaths(evidenceGate.checkoutPath);
       if (!changedPaths) throw new Error("git status failed");
-      const outsideBaseline = changedPaths.filter((path) => !alreadyChanged.has(path) && !isIncidentalCheckoutPath(path));
+      const outsideBaseline = changedPaths.filter((path) => !alreadyChanged.has(path) && !isIncidentalCheckoutPath(path, evidenceGate.checkoutPath));
       const expanded = outsideBaseline.flatMap((path) => {
         const absolute = resolve(evidenceGate.checkoutPath!, path);
         if (!existsSync(absolute)) return [];
@@ -608,11 +626,10 @@ export function shouldBlockDishonestSuccess(
           return listing.stdout.toString("utf8").split("\0").filter(Boolean);
         } catch { return []; }
       });
-      const outOfScope = expanded.filter((path) => !evidenceGate.allowedPaths!.some((allowed) => {
-        const rel = relative(resolve(evidenceGate.checkoutPath!), resolve(evidenceGate.checkoutPath!, path));
-        const target = relative(resolve(evidenceGate.checkoutPath!), resolve(evidenceGate.checkoutPath!, allowed));
-        return rel === target || rel.startsWith(`${target}${sep}`);
-      }));
+      const root = resolve(evidenceGate.checkoutPath);
+      const outOfScope = expanded.filter(
+        (path) => !evidenceGate.allowedPaths!.some((allowed) => pathWithinAllowed(path, allowed, root)),
+      );
       if (outOfScope.length > 0) {
         return {
           block: true,

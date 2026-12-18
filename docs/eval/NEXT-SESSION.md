@@ -30,7 +30,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 22 | **10/10 re-assessment** — beats 4–6 green on `s22r45` (dotenv 18.0.10 + quiet:true, tests 6/6, license report via installed metadata); beats 1–2 `s22r40`, beat 3 `s22r42` | F-259/F-270/F-271/F-272 resolved; F-273 stall observation #235 open non-blocking; plan operator-applied |
 | 23 | **10/10** | tag `2eca05a`, clean-clone reproduction, sabotage |
 | 24 | **10/10** | cuts 1–6 re-driven; 7–8 unchanged code, `s24r5` |
-| 25 | **F-296 fixed** with lock (`update_work_item` refuses rewriting settled done/cancelled items; targeted 10/10, typecheck 0); `b7e` failed provider 429, `s25r46` state corrupted by F-296 (old IDs repurposed, only Node package.json landed) | rebuild/matrix; fresh clean post-F-296 rerun `s25r47` required; NOT 10/10 |
+| 25 | **F-294/F-295 fixed** with red→green locks (ELF check outputs incidental; bare declared filenames match package path), targeted 31/31, typecheck 0; F-296 fixed earlier; `s25r46` corrupted | run full matrix, prepare fresh clean `s25r47` post-fixes; NOT 10/10 |
 
 No suite is unmeasured. `s08r41` is the fresh execution: the plan was operator-applied (429 / lead session limit) and correctly scoped, both jobs succeeded, both leaves closed, `make check` 6/6. `s08r29` remains the product-authored 10/10 on the same tree.
 

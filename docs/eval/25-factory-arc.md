@@ -1499,3 +1499,15 @@ reused). Only `node-client/package.json` exists; index.js/index.test.js absent. 
   `apps/core/tests/agents/update-work-item-settled.test.ts` + `eval-survive-interruption.test.ts` (10/10),
   `typecheck` 0. `s25r46` is now visibly corrupted by F-296 (old IDs/titles overwritten), so a clean post-F-296
   rerun (`s25r47`) is required for 10/10; no false claim.
+
+#### F-294/F-295 fixed after `s25r46` (2026-12-18)
+
+- **F-294**: compiled check byproducts are now incidental in closure: `isIncidentalCheckoutPath(path,
+  checkoutPath)` recognizes ELF/Mach-O/PE executable magic (with traversal guard), so a root binary produced
+  by `go build ./...` (`s25r46`) is not treated as an out-of-scope deliverable. Red→green lock
+  `apps/core/tests/pm/incidental-build-binary.test.ts`; done-honesty call sites pass checkout path.
+- **F-295**: a bare declared filename without directory (e.g., `cli_test.go`) now covers a same-basename file
+  placed in a package directory (e.g., `cmd/cli/cli_test.go`) via shared path matcher used by both claim and
+  checkout-scope checks. Red→green lock `apps/core/tests/pm/scope-bare-basename.test.ts`.
+- Targeted tests 31/31 green; `typecheck` 0. `s25r46` remains corrupted by F-296 (old IDs repurposed); a fresh
+  clean post-F-294/F-295/F-296 run `s25r47` is required for 10/10.
