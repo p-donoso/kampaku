@@ -1406,3 +1406,13 @@ placed CLI tests under `cmd/cli/` (**F-295 observation**); operator moved the te
 cmd/cli, re-decided closure (`projects closure 82f27e77`), then accepted manual ac-2 and peer review via
 documented `projects closure --criterion/--peer --accept --by operator` after reviewing test content/checks.
 QA leaf `82f27e77` **done**; container `9471e5ed` `in_progress`; audit phase `984ba74e…` `todo`; no blockers.
+
+#### `s25r46` beat 5 completed — Walking Skeleton slice done (2026-12-18)
+
+Audit phase `984ba74e…` job `de86c37f…` **succeeded** (read-only, verdict pass 10/10) anchoring `Makefile`
+(vet/race/build), `main.go` (`/healthz` JSON/405/graceful shutdown), `cmd/cli/main.go`, `main_test.go`,
+`cli_test.go`, `integration_test.go`, `go.mod` stdlib Go 1.23. Container `9471e5ed…` and audit item now **done**;
+0 blockers/pending questions; all slice leaves done. Platform `git status --porcelain` unchanged (only
+pre-existing roadmap edits). Root binary `s25r46` (from `go build ./...`) removed before next slice.
+Recoveries/proxies disclosed for this beat: timeout env increase/retry, F-294 root binary closure re-decision
++ operator criterion/peer acceptances, F-295 nested test path move + operator criterion/peer acceptances.
