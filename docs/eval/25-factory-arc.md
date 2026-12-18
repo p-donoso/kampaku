@@ -1449,3 +1449,10 @@ Node.js plan; no new durable Node work items/jobs were created (6 prior slice it
 durable question `3c6f2f87-061e-49ec-a515-f9d45b5d5ff9` (`s25r46-node-wall`, single_choice: retry plan /
 split / create s25r46-node specialist). Operator answered in browser UI via Playwright:
 **“Retry plan creation with s25r46-lead”**. Manual recovery path noted; next step is follow-up retry.
+
+#### `s25r46` server restart interrupted Node retry; stack restored (2026-12-18)
+
+The harness server restarted (~11:20 local) during the `b7c` Node plan-retry turn; the command was killed and
+`b7c` produced no durable changes (no Node work items/jobs/files; 6 prior slice items done; 0 questions). Stack
+restarted on the same fresh data dir `s25r46` (core/worker/web healthy, worker registered); next tick re-sends
+the concise Node plan retry.
