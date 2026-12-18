@@ -375,12 +375,23 @@ function isPathProhibited(text: string, index: number): boolean {
   // deleted or untracked path."* — the sentence that **proves** the change froze the file the leaf exists to
   // change, so the plan refused its own write, the job died `WORKER_INCOMPLETE_MUTATIONS`, and the item could not
   // close. The same words in a plan ("no other", "nothing else", "every other") always mean the opposite.
-  const afterPath = triggers.some(
-    (trigger) => trigger.start >= index && !EXCLUSIONARY_TRIGGER.test(text.slice(trigger.start, trigger.end)),
-  );
+  const occurrences = pathOccurrences(text);
+  const afterPath = triggers.some((trigger) => {
+    if (trigger.start < index) return false;
+    if (EXCLUSIONARY_TRIGGER.test(text.slice(trigger.start, trigger.end))) return false;
+    // A prohibition after a list of paths applies to the last path it names, not to every path earlier in
+    // the same sentence: "Repair src/lib.rs ... and tests/parser.rs compile unchanged" freezes only the latter.
+    return !occurrences.some((occurrence) => occurrence.index > index && occurrence.index < trigger.start);
+  });
   const lastInstruction = instructions.filter((position) => position < index).pop() ?? -1;
 
   if (beforePath.length > 0) {
+    // **An exclusion names the one path the prohibition does not cover.** "Do not change X or any file
+    // other than Y" protects X and leaves Y writable; it must not freeze Y (suite 25 / F-293).
+    const lastBeforeTrigger = beforePath[beforePath.length - 1];
+    if (/\b(?:other than|except(?: for)?|apart from|besides)\b/i.test(text.slice(lastBeforeTrigger.start, index))) {
+      return false;
+    }
     // **A prohibition that names its own object is about that object.** `no new dependency, per CONTRIBUTING.md`
     // states a rule about dependencies; it does not freeze the document it cites, and `no framework` does not freeze
     // the test file the same sentence hands over. Read as a blanket prohibition, each of these froze a path the

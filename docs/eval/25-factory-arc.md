@@ -91,11 +91,11 @@ Re-assessment 2026-12-18 on `s25r45` — **not 10/10**: beats 1–14 were covere
 - [x] U1 Empty instance (`s25r45` fresh data dir, fresh fixtures)
 - [x] U2 Public docs sufficient (documented CLI/HTTP/UI surfaces used; README/AGENTS checked against disk)
 - [ ] U3 Chat + CLI + web agree on every id touched in the arc (b6 browser gate and Playwright parity lock 2/2 green; full per-beat three-surface parity not exhaustively re-driven)
-- [x] U4 Automated tests cited below are green (locks green: `npm test` **262 files / 1490 passed, 1 skipped**; `test:eval` **57 files / 454 passed**; `typecheck` 0; `check:docs` 151; web arc e2e 2/2)
+- [x] U4 Automated tests cited below are green (locks green: `npm test` **262 files / 1491 passed, 1 skipped**; `test:eval` **57 files / 454 passed**; `typecheck` 0; `check:docs` 151; web arc e2e 2/2)
 - [ ] U5 Fresh data-dir re-run after any fix (F-288–F-292 landed during/after `s25r45`; no clean post-fix full-arc rerun)
 - [x] U6 No silent budget failure hiding the oracle (provider timeouts and 45-min budget stops recorded)
 - [x] U7 Pass criteria stay product-level
-- [x] U8 No open blocking BOARD row for this suite (F-293 open observation, no blocking BOARD row)
+- [x] U8 No open blocking BOARD row for this suite (F-288–F-293 fixed with locks; no blocking row)
 - [x] F1 The deliverable is software
 - [x] F2 Two languages, each with its own checks (Go `make check` + NodeJS `npm test`)
 - [x] F3 Two shapes: greenfield `s25r45` and pre-existing `ledgerbox`
@@ -1247,8 +1247,9 @@ pending; suite 25 remains **NOT 10/10**.
   (`550aee6`, design decisions recorded durably), **F-290/F-291** (`b3635b8`, `.sh` deliverable extension
   plus command-invocation `./` exclusion + distinct `other` scope requests), **F-292** (`550aee6`, runtime names
   like `Node.js` not deliverable paths).
-- Open observation: **F-293** — a prohibition phrase "other than `<path>`" freezes `<path>` in derived frozen
-  paths (worked around by rewriting the repair leaf description).
+- Fixed with red→green lock: **F-293** — "other than `<path>`"/"except `<path>`" is an exclusion, not a freeze,
+  and a trailing prohibition now freezes only the nearest preceding path, not every path earlier in the sentence
+  (`implied-paths-polarity.test.ts`; repair leaf `f7c4072a` had wrongly frozen `src/lib.rs`).
 - Operator recoveries/proxies on `s25r45`: model switches (`auto:developers`), done/release/criterion overrides
   on beat 5, operator-created Node work item after `b7c` timeout, cancelled split tasks, repair leaf creation
   and criterion acceptances on beat 8, operator-created audit leaves on beat 9, operator README/AGENTS commits,
@@ -1256,14 +1257,14 @@ pending; suite 25 remains **NOT 10/10**.
 
 **Suite 25 status: NOT 10/10.** All fourteen beats have evidence on one fresh `s25r45` instance and both
 shipments verify (before sabotage), but the arc was not product-driven end-to-end, multiple operator
-recoveries/proxies were required, F-288–F-292 fixes landed during/after the run (U5 requires a fresh post-fix
-rerun), F-293 remains open, and the checklist therefore cannot honestly be marked green. A clean post-fix
-fresh-data-dir arc is still required before closing suite 25 at 10/10.
+recoveries/proxies were required, F-288–F-293 fixes landed during/after the run (U5 requires a fresh post-fix
+rerun), and the checklist therefore cannot honestly be marked green. A clean post-fix fresh-data-dir arc is
+still required before closing suite 25 at 10/10.
 
 ### Full verification matrix (2026-12-18)
 
 - `npm run build` → exit 0
-- `npm test` → **262 files passed / 1490 passed, 1 skipped**
+- `npm test` → **262 files passed / 1491 passed, 1 skipped**
 - `npm run test:eval` → **57 files / 454 passed**
 - `npm run typecheck` → exit 0
 - `npm run check:docs` → **151 Markdown files OK**
