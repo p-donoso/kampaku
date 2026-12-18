@@ -1286,3 +1286,10 @@ Clean post-fix rerun on a new empty instance:
 - Stack running; fresh bootstrap project `kampaku` (`4f0f362c-4b29-4765-b8ba-006b2cd43112`), 0 projects
   besides `kampaku`, 0 work items/jobs/questions. All beats 1–14 remain to be driven product-driven without
   operator overrides/proxies.
+
+### `s25r46` beat 1 — inventory green (2026-12-18)
+
+Exact prompt `What exists right now — projects, teams, open work? Do not create anything.` (`b1.out`,
+311s, resolved `nvidia/nemotron-3-ultra-550b-a55b`, conversation `c382722f-93f7-4526-aed0-7cb87f0f0a7f`):
+product reported only the bootstrap project `kampaku` (`4f0f362c…`), 10 agents, 0 work items/jobs/questions,
+matching CLI `projects list`; nothing created.
