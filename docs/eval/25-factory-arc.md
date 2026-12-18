@@ -1511,3 +1511,18 @@ reused). Only `node-client/package.json` exists; index.js/index.test.js absent. 
   checkout-scope checks. Red→green lock `apps/core/tests/pm/scope-bare-basename.test.ts`.
 - Targeted tests 31/31 green; `typecheck` 0. `s25r46` remains corrupted by F-296 (old IDs repurposed); a fresh
   clean post-F-294/F-295/F-296 run `s25r47` is required for 10/10.
+
+### Full verification matrix after F-294/F-295/F-296 (2026-12-18)
+
+- `npm run build` → 0
+- `npm test` → **265 files passed / 1495 passed, 1 skipped**
+- `npm run test:eval` → **57 files / 454 passed**
+- `npm run typecheck` → 0
+- `npm run check:docs` → **151 Markdown OK**
+
+### Fresh clean post-fix rerun `s25r47` — prepared (2026-12-18)
+
+Empty data dir `.kampaku/runs/s25r47/data`; fresh fixtures `/home/pdonoso/kampaku-projects/s25r47/path`
+(empty) and `brownfield-rust` baseline `4df4efe` (no tags/remotes); ports 28000/28004; pinned
+`nvidia/nemotron-3-ultra-550b-a55b`, timeout 300000ms/retries 2; stack running; fresh bootstrap `kampaku`
+(`0d63aab9-6c5a-4ab2-94fb-6465a23f74bc`), 0 work/jobs/questions. All beats 1–14 to drive clean.
