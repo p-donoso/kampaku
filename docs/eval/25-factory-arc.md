@@ -1466,3 +1466,15 @@ observation**: these are the same IDs/titles overwritten from the completed Go s
 now shows old jobs under new Node titles), so the prior slice items were repurposed rather than a new plan
 appended. `b7d` still running; no new jobs/files yet. Wait for completion before any next step; deadline
 ~12:08 local.
+
+#### `s25r46` beat 7 — Node plan partially executed, F-296 repurposed IDs (2026-12-18)
+
+`b7d` ended (345s) reporting lead step limit again; durable state: **F-296** confirmed — applying the Node
+plan repurposed existing completed work-item IDs `9471e5ed…`/`767d6939…`/`3d328cc6…`/`82f27e77…`/`984ba74e…`
+(new titles incl. “Node.js Client Component Phase” and “Audit phase — Node.js Client Component”) while retaining
+old descriptions/AC/assignees from the Go slice. Job `64a5c798…` **succeeded** and landed
+`node-client/package.json` (`s25r46-node-client`, `test: node --test`, license MIT, no deps); item `767d6939`
+shows done (old Go AC mixed). Remaining leaves `82f27e77` (index.js), `984ba74e` (index.test.js), `3d328cc6`
+(audit phase Node) `todo`; no Go files changed. `b7d` raised durable question
+`09be4233-2f03-4ba7-a620-7a6dce37cab4` (`s25r46-node-exec`); operator answered in browser UI via Playwright:
+**“Delegate leaves to specialists directly (s25r46-service for index.js, s25r46-qa for package.json + index.test.js)”**.
