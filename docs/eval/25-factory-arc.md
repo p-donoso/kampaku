@@ -1456,3 +1456,13 @@ The harness server restarted (~11:20 local) during the `b7c` Node plan-retry tur
 `b7c` produced no durable changes (no Node work items/jobs/files; 6 prior slice items done; 0 questions). Stack
 restarted on the same fresh data dir `s25r46` (core/worker/web healthy, worker registered); next tick re-sends
 the concise Node plan retry.
+
+#### `s25r46` beat 7 retry in progress — Node plan applied but reused existing item IDs (2026-12-18)
+
+`b7d` (started 11:23 local) already shows a durable Node plan: container `9471e5ed…` now titled
+**Node.js Client Component Phase** (`in_progress`) with leaves `767d6939…` Create node-client/package.json,
+`82f27e77…` Create node-client/index.js, `984ba74e…` Create node-client/index.test.js (all `todo`). **F-296
+observation**: these are the same IDs/titles overwritten from the completed Go slice/audit items (jobs list
+now shows old jobs under new Node titles), so the prior slice items were repurposed rather than a new plan
+appended. `b7d` still running; no new jobs/files yet. Wait for completion before any next step; deadline
+~12:08 local.
