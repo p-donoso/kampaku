@@ -1341,3 +1341,11 @@ Exact prompt `I approve. Execute only the first slice. Tell me if you hit a wall
 Visible job progress at 02:08: item `767d6939…` (wi-svc-skeleton) is `in_progress` and worker job
 `e9756cfd-2131-47d7-978f-37a703e131a0` is **running**; container `9471e5ed…` in progress; other leaves `todo`;
 0 artifacts yet. No operator override used so far.
+
+#### `s25r46` beat 5 — wall reported and answered (2026-12-18)
+
+Worker job `e9756cfd…` for `767d6939` failed `MODEL_INITIAL_TIMEOUT` (model endpoint did not respond within
+120000ms after 1 attempt; attempts 3) with no files/checks; container and svc leaf `blocked`, CLI/QA `todo`.
+`b5` reported the wall honestly and raised durable question `3ac3f94f-e4e6-4e19-b5c0-30fdd9cf0307`
+(`s25r46-wall`). Operator answered in the browser UI via Playwright: **“Increase model timeout (env change)”**.
+No product override/manual seed used; next step is environment-only timeout increase + retry via product surface.
