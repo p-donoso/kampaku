@@ -1478,3 +1478,11 @@ shows done (old Go AC mixed). Remaining leaves `82f27e77` (index.js), `984ba74e`
 (audit phase Node) `todo`; no Go files changed. `b7d` raised durable question
 `09be4233-2f03-4ba7-a620-7a6dce37cab4` (`s25r46-node-exec`); operator answered in browser UI via Playwright:
 **“Delegate leaves to specialists directly (s25r46-service for index.js, s25r46-qa for package.json + index.test.js)”**.
+
+#### `s25r46` beat 7 — b7e in progress; F-296 causes old job/closure reuse (2026-12-18)
+
+`b7e` started 11:33 local (delegate remaining Node leaves to specialists); at 11:38 still `Thinking…`.
+Durable state shows F-296 impact: leaf `82f27e77…` (now “Create node-client/index.js”) is `blocked` on
+`peer_review_required` with **no new job/file for index.js** (old job `87ede4c7…` from the repurposed QA item
+still maps to this ID); triage item `d2584ee8…` todo; audit-phase item `3d328cc6…` shows done (old CLI item
+reused). Only `node-client/package.json` exists; index.js/index.test.js absent. Wait for `b7e` outcome.
