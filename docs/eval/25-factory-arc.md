@@ -1302,3 +1302,16 @@ API contract, configuration, persistence, auth, coupling, run model, observabili
 work item created; fixture path stays empty; job count 0. It emitted a durable pending question
 `04cd46d0-6cd6-4a0a-a267-2c930d92eaca` (`s25r46-stack`, single_choice Go/Rust/Node-TS/Python/Other) ready to
 answer in the web UI.
+
+### `s25r46` beat 3 — design decisions recorded durably (2026-12-18, b3 still finishing)
+
+Durable question `04cd46d0…` (`s25r46-stack`) answered **Go** in the browser UI (Playwright), then operator
+sent all design choices in the same conversation. Durable state verified through public CLI:
+- project `s25r46` (`33225111-8664-4d9e-a055-1dbc3b499d51`) linked to `/home/pdonoso/kampaku-projects/s25r46/path`,
+  description records Go 1.23 stdlib-only HTTP/JSON REST, `GET /healthz` 200 `{"status":"ok"}`, `-addr` default
+  `127.0.0.1:8080`, in-memory, no auth, Makefile `make check` (vet, race tests, build, integration), unit +
+  integration verification;
+- wiki page `design-decisions` exists with matching full content (currently `proposal` pending lead publish);
+- roster under `s25r46-lead`: `s25r46-service`, `s25r46-cli`, `s25r46-qa`, `s25r46-auditor`; 0 jobs/pending
+  questions; no application code written yet. `b3` chat turn still running/publishing; beat 4 must wait for it
+  to finish (no overlapping turn).
