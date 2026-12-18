@@ -1570,3 +1570,17 @@ cache answered from the pre-delegation snapshot, so the reply claimed 6 work ite
 durable state had 0. Fix: `TurnToolCalls` resets cached reads after any state-mutating tool (keeping that
 mutating call registered in the repeat guard), so a follow-up `get_project` is fresh; read-only tools keep
 duplicate suppression. Red→green lock in `turn-budget.test.ts` (+ durable-state test green), typecheck 0.
+
+### `s25r47` beat 4 — durable plan applied (2026-12-18)
+
+Fresh conversation `8f27728c…` after provider routing stabilized on `nemotron-3-ultra-550b` (nvidia route
+resolved `nvidia/nemotron-3-ultra-550b-a55b`): prompt `Create the project and the seed... show the plan...
+Do not mark anything done` (`b4y.out`, 1417s). F-297 invalidation let the post-delegation `get_project` read
+fresh state. Durable plan applied: **5 work items all `todo`**, **0 jobs**, nothing done:
+- `c2db4084-a546-465e-9e73-e9818502ffed` Makefile: add Go check targets (s25r47-go-dev)
+- `857555dc-c1ef-49b1-bded-d36162419d7c` go.mod: initialize module (go-dev)
+- `37955869-cc2b-4f01-aadf-b6f3e49eb109` internal/healthz: handler + unit test (go-dev)
+- `b710d270-439f-4ad5-aa19-9c6b4241587a` cmd/server + cmd/client: server and CLI (go-dev)
+- `dd5a51ff-321d-44b0-b541-eaa5b0ada368` integration test + docs (s25r47-qa)
+Wiki coherence-plan published (planned/not built), design-decisions published. Observation: no approval
+question gate was raised (execution waits on explicit `step/play`). Beat 5 started next in same conversation.
