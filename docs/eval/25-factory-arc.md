@@ -1562,3 +1562,11 @@ Repeated provider 429/hang attempts on the bloated original conversation (69k-to
 accumulated) and pinned models (auto:developers, glm-5.3-flash, glm-4.7-flash, qwen3.8-27b, gpt-oss-120b) left
 no plan. Operator opened fresh conversation `7866041b…` on the same durable state with `poolside/laguna-xs-2.1`;
 product asked which project, operator clarified existing `s25r47`; `b4u` plan turn running in background.
+
+#### F-297 fixed after `s25r47` beat 4 fake plan claim (2026-12-18)
+
+`b4u` delegated a plan, then called `get_project` again with identical arguments; the intra-turn duplicate
+cache answered from the pre-delegation snapshot, so the reply claimed 6 work items were persisted while
+durable state had 0. Fix: `TurnToolCalls` resets cached reads after any state-mutating tool (keeping that
+mutating call registered in the repeat guard), so a follow-up `get_project` is fresh; read-only tools keep
+duplicate suppression. Red→green lock in `turn-budget.test.ts` (+ durable-state test green), typecheck 0.

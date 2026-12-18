@@ -48,6 +48,7 @@ import {
 import { getToolLabel } from "./tool-labels.js";
 import {
   boundToolResult,
+  toolCallMayMutateState,
   clearStaleToolResults,
   duplicateCallNotice,
   TurnToolCalls,
@@ -981,6 +982,12 @@ async function runLlmChat(
             const detail = error instanceof Error ? error.message : String(error);
             toolContent = JSON.stringify({ ok: false, error: detail });
             accounting.toolCall({ name: toolName, elapsedMs: Date.now() - toolStartedAt });
+          }
+          // A mutating tool can change what a previously cached read would return: clear stale reads and
+          // keep only this mutating call in the repeat guard (suite 25 `s25r46` F-297).
+          if (toolCallMayMutateState(toolName)) {
+            turnCalls.reset();
+            turnCalls.mark(toolName, toolCall.function.arguments);
           }
         }
         const toolChatMessage = {
