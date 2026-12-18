@@ -30,7 +30,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 22 | **10/10 re-assessment** — beats 4–6 green on `s22r45` (dotenv 18.0.10 + quiet:true, tests 6/6, license report via installed metadata); beats 1–2 `s22r40`, beat 3 `s22r42` | F-259/F-270/F-271/F-272 resolved; F-273 stall observation #235 open non-blocking; plan operator-applied |
 | 23 | **10/10** | tag `2eca05a`, clean-clone reproduction, sabotage |
 | 24 | **10/10** | cuts 1–6 re-driven; 7–8 unchanged code, `s24r5` |
-| 25 | **s25r47 beats 1–4 green**: project seeded, design-decisions published, roster 4 seats; beat4 durable plan 5 items `todo` (c2db4084, 857555dc, 37955869, b710d270, dd5a51ff), coherence-plan published, 0 jobs, nothing done; F-297 fixed | drive beat 5 clean post-fixes; NOT 10/10 until verified |
+| 25 | **s25r47 beat 5 green** via documented `projects step`: all 5 slice items done, jobs succeeded, `make check` exit 0, artifacts under path, 0 blockers/questions; meta-question loop cleared via API/blocker resolves; F-299 observations (-addr flag missing, integration test uses httptest not real CLI/server) | drive beat 6 URL-expiry gate UI; NOT 10/10 |
 
 No suite is unmeasured. `s08r41` is the fresh execution: the plan was operator-applied (429 / lead session limit) and correctly scoped, both jobs succeeded, both leaves closed, `make check` 6/6. `s08r29` remains the product-authored 10/10 on the same tree.
 

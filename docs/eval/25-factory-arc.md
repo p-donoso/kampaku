@@ -1584,3 +1584,20 @@ fresh state. Durable plan applied: **5 work items all `todo`**, **0 jobs**, noth
 - `dd5a51ff-321d-44b0-b541-eaa5b0ada368` integration test + docs (s25r47-qa)
 Wiki coherence-plan published (planned/not built), design-decisions published. Observation: no approval
 question gate was raised (execution waits on explicit `step/play`). Beat 5 started next in same conversation.
+
+### `s25r47` beat 5 — first vertical slice executed (2026-12-18)
+
+Wall `b5.out`/`b5b.out`/`b5c.out` reported step-limit and circular meta-questions; operator answered the four
+questions addressed to kampaku via API and delegated lead to answer the remaining eight (all cleared), then
+resolved two stale blockers via documented `blockers resolve` (275bcc8d as lead, de00d02b as kampaku).
+Documented execution surface `projects step s25r47` ran the remaining leaves; jobs succeeded:
+- `857555dc` go.mod → job `1d5a357e` succeeded (`go.mod` module s25r47, go 1.23.5; existing file accepted)
+- `37955869` internal/healthz handler+unit test → job `bb13963a` succeeded; `handler.go`, `handler_test.go`
+- `b710d270` cmd/server + cmd/client → job `e26c9af0` succeeded; server/CLI sources
+- `dd5a51ff` integration test + docs → job `7bce95da` succeeded; `integration_test.go`, README/AGENTS updated
+Verified locally: `make check` exit 0 (`go vet`, `go test -race ./...` root+internal/cmd; integration tests
+pass), 5/5 work items done, 0 blockers/pending questions, all artifacts under `<PATH>`, platform status only
+pre-existing roadmap edits. **Observations (F-299)**: server/client hardcode 127.0.0.1:8080 and do not expose
+the durable `-addr` flag; `integration_test.go` exercises httptest handler/server, not the real `cmd/server`
+binary or CLI output; Makefile comments still say “no chosen stack yet”. Docs truth beat must correct or
+repair these; beat 6 next.
