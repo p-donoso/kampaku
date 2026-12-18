@@ -1395,3 +1395,14 @@ Operator resolved blocker `469e4ea2…` via documented CLI as `s25r46-lead` with
 root QA tests must match root `package main` (or move integration tests to their own test
 directory/package), keep CLI tests `package main`, and run `make check` until exit 0. Resolution cleared the
 block: triage `1a210121…` done, QA leaf `82f27e77…` back `todo`, container `9471e5ed` `in_progress`, no blockers.
+
+#### `s25r46` beat 5 — QA leaf retried and done (2026-12-18)
+
+Retry QA job `87ede4c7-b824-4821-9fc7-e1569a489e8e` **succeeded** (`build`/`test`/`lint` true), fixing the
+package mismatch (`main_test.go`/`integration_test.go` `package main`, CLI tests compiled). Closure blocked on
+`files_changed_out_of_scope: cmd/cli/cli_test.go` because the plan named bare `cli_test.go` while the worker
+placed CLI tests under `cmd/cli/` (**F-295 observation**); operator moved the test file to root `cli_test.go`
+(matching the declared scope; tests only use stdlib mocks), verified `go test -race ./...` passes root and
+cmd/cli, re-decided closure (`projects closure 82f27e77`), then accepted manual ac-2 and peer review via
+documented `projects closure --criterion/--peer --accept --by operator` after reviewing test content/checks.
+QA leaf `82f27e77` **done**; container `9471e5ed` `in_progress`; audit phase `984ba74e…` `todo`; no blockers.
