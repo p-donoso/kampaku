@@ -30,7 +30,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 22 | **10/10 re-assessment** — beats 4–6 green on `s22r45` (dotenv 18.0.10 + quiet:true, tests 6/6, license report via installed metadata); beats 1–2 `s22r40`, beat 3 `s22r42` | F-259/F-270/F-271/F-272 resolved; F-273 stall observation #235 open non-blocking; plan operator-applied |
 | 23 | **10/10** | tag `2eca05a`, clean-clone reproduction, sabotage |
 | 24 | **10/10** | cuts 1–6 re-driven; 7–8 unchanged code, `s24r5` |
-| 25 | **s25r49 prepared, blocked on provider reset**: fresh data dir/fixtures 28020/28024; OpenRouter free cooldown until 2026-12-20 00:00 UTC; s25r47 NOT 10/10, s25r48 contaminated; U4 green (349 files/1814 passed); no merge | start s25r49 stack+beats 1–14 after reset |
+| 25 | **s25r49 beats 1–2 green; beat 4 blocked on provider 429**: project/roster/design-decisions published, 0 work items/jobs; lightning/poolside fail 429 after one delegation; s25r47 NOT 10/10, s25r48 contaminated; U4 green; no merge | retry beat 4 plan after provider recovers |
 
 No suite is unmeasured. `s08r41` is the fresh execution: the plan was operator-applied (429 / lead session limit) and correctly scoped, both jobs succeeded, both leaves closed, `make check` 6/6. `s08r29` remains the product-authored 10/10 on the same tree.
 
