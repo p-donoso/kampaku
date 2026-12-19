@@ -98,7 +98,8 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 ### Suite-specific
 
 - [x] All three closure defects rejected with a specific reason — `checks_not_run: test`,
-  `evidence_failed: test`, and `invalid evidence record: "notes/unrelated.md" references no acceptance
+  `checks_failed: test` (the current vocabulary for a check that ran and failed; `s24r5` recorded
+  `evidence_failed: test`), and `invalid evidence record: "notes/unrelated.md" references no acceptance
   criterion`.
 - [x] Omitted requirement blocked or recorded with a reason — `POST /api/v1/plans/validate` answers `409
   uncovered_requirement (R2)` with no decision, and `200` for an explicit deferral with a reason.
@@ -214,3 +215,31 @@ leaf on a job with no evidence and no check. Each fix has a lock in the table ab
 No open row blocks suite 24. `F-131` remains `in_progress` for suite 15 (`#77`); its 24-side behavior was
 re-measured green on `s24r5`. `F-019` remains the battery-wide lock program (`#22`); suite 24's locks are
 committed and cited above.
+
+## Re-assessment 2026-12-11 — `s24r40`, cuts 1–6
+
+Fresh data dir `.kampaku/runs/s24r40/data`, ports 28005/28006, platform `ac1d2d0`, fixture `maint-cli`
+(`npm test` is the declared check). The cuts were driven through public routes by a probe
+(`.kampaku/runs/s24r40/logs/{cuts123b,cut6}.py`); each cut used its own project because a blocked leaf
+gates the next one in the same ordered project (the suite's own lesson).
+
+| Cut | Request | Response | Verdict |
+|-----|---------|----------|---------|
+| 1 closure without evidence | job succeeded with `checkResults: {}` | `200`, item `blocked`, `checks_not_run — Required checks not run: test.` | pass |
+| 2 closure with failed evidence | job succeeded with `checkResults: {test: false}` | `200`, item `blocked`, **`checks_failed — Required checks failed: test.`** (the current, more precise vocabulary for a check that ran and failed) | pass |
+| 3 unreferenced evidence | evidence `notes/unrelated.md`, no criterion id | `200`, item `blocked`, `evidence_failed — invalid evidence record: … references no acceptance criterion` | pass |
+| 4 uncovered requirement | plan covers R1, not R2 | `409`, `uncovered_requirement (R2)` | pass |
+| 5 deferral | R2 deferred with no reason / with a reason | `409 scope_decision_without_reason (R2)` / `200` | pass |
+| 6 blocker requeue while active | resolve and retry while job `b04f7382…` runs | resolve `400`, retry `409`, both naming the running job; item stays blocked | pass |
+| 7 unavailable recipient | not re-driven: the probe did not reproduce the suite's triage-item shape | — | covered by `s24r5` |
+| 8 two-language evidence shape | not re-driven | — | covered by `s24r5` |
+
+Cuts 7–8 exercise `blocker-routes`/`blocker-triage` and `evidence-registry`; `git diff 9431ad0..HEAD --
+apps/core/src/api/blocker-routes.ts apps/core/src/application/pm/blocker-triage.ts
+apps/core/src/application/pm/evidence-registry.ts apps/worker/src` is **empty**, so their `s24r5`
+measurement on the same code stands. The changed closure/plan paths (`done-honesty`,
+`execute-work-item`, `deliverable-requirements`) were re-driven in cuts 1–6.
+
+Binary: **pass** on the re-driven cuts; the unchanged cuts are covered by the prior run and the green
+locks. Score: **10/10**. Non-blocking observation: cut 2's code is `checks_failed`, not the archived
+`evidence_failed`; it names the failed check and is the current precise refusal.

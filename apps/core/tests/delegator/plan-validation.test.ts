@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { complexityBudget, countIntentFeatures, resolvePlanGranularity } from "../../src/delegator/plan-granularity.js";
 import {
   dropInvalidLeaves,
+  hasVerifiableAcceptanceCriterion,
   isOverweightPlannedLeaf,
   validatePlan,
 } from "../../src/delegator/plan-validation.js";
@@ -168,6 +169,25 @@ describe("plan validation", () => {
     expect(result.issues.some((issue) => issue.code === "thin_description")).toBe(true);
     expect(result.issues.some((issue) => issue.code === "missing_verifiable_ac")).toBe(true);
     expect(findNodesNeedingExpansion(plan, "fine", "greenfield", "Build canvas, API, tests, wiki, CI").map((item) => item.title)).toContain("Do everything");
+  });
+
+  it("accepts the checkout's own declared check command, including `make check` (suite 10 / F-250)", () => {
+    // Measured 2026-12-11 on suite 10's `s10r20`: `textstats` declares exactly one check — `make check` via
+    // the root Makefile — and the planner's leaves that named it were refused `missing_verifiable_ac`,
+    // because the pattern knew `npm test`, `pytest` and `cargo test` but not `make check`. The lead retried
+    // five times and stopped at its budget with no plan (BOARD F-250). The plan validator and the runner
+    // must share one vocabulary: a check the runner resolves is evidence a criterion can be judged against.
+    for (const criterion of [
+      "`make check` exits 0.",
+      "`just check` exits 0.",
+      "`./run-tests.sh` exits 0.",
+      "`npm test` passes.",
+      "`pytest` passes.",
+    ]) {
+      expect(hasVerifiableAcceptanceCriterion([criterion]), criterion).toBe(true);
+    }
+    // The control: prose that names no observable result is still refused.
+    expect(hasVerifiableAcceptanceCriterion(["looks good"])).toBe(false);
   });
 
   it("accepts an acceptance criterion that names a produced technical artifact", () => {

@@ -18,13 +18,53 @@ const INCIDENTAL_DIRECTORIES = new Set([
   ".ruff_cache",
   ".pytype",
   ".hypothesis",
+  // Installed dependencies are a toolchain's own output, never a leaf's deliverable (suite 20 `s20r42`:
+  // the client fixture's `node_modules/@acme/orders-service` link showed as changed at closure).
+  "node_modules",
 ]);
 
 const INCIDENTAL_FILE = /\.py[co]$/i;
 
-export function isIncidentalCheckoutPath(path: string): boolean {
-  return path
-    .split(/[\\/]+/)
-    .filter((segment) => segment.length > 0)
-    .some((segment) => INCIDENTAL_DIRECTORIES.has(segment) || INCIDENTAL_FILE.test(segment));
+import { closeSync, openSync, readSync, statSync } from "node:fs";
+import { isAbsolute, join, relative, resolve } from "node:path";
+
+/** ELF, Mach-O or PE executable magic: compiled output of a declared build check, not a deliverable. */
+function compiledBinaryMagic(absolutePath: string): boolean {
+  try {
+    if (!statSync(absolutePath).isFile()) return false;
+    const fd = openSync(absolutePath, "r");
+    try {
+      const header = Buffer.alloc(4);
+      const read = readSync(fd, header, 0, 4, 0);
+      if (read < 2) return false;
+      const elf = read >= 4 && header[0] === 0x7f && header[1] === 0x45 && header[2] === 0x4c && header[3] === 0x46;
+      const machO = [0xfeedface, 0xfeedfacf, 0xcafebabe, 0xcefaedfe, 0xcffaedfe].some((magic) => {
+        const bytes = ((header[0]! << 24) | (header[1]! << 16) | (header[2]! << 8) | header[3]!) >>> 0;
+        return bytes === magic;
+      });
+      const pe = header[0] === 0x4d && header[1] === 0x5a;
+      return elf || machO || pe;
+    } finally {
+      closeSync(fd);
+    }
+  } catch {
+    return false;
+  }
+}
+
+export function isIncidentalCheckoutPath(path: string, checkoutPath?: string): boolean {
+  if (
+    path
+      .split(/[\\/]+/)
+      .filter((segment) => segment.length > 0)
+      .some((segment) => INCIDENTAL_DIRECTORIES.has(segment) || INCIDENTAL_FILE.test(segment))
+  ) {
+    return true;
+  }
+  if (!checkoutPath) return false;
+  const root = resolve(checkoutPath);
+  const absolute = isAbsolute(path) ? resolve(path) : resolve(root, path);
+  const rel = relative(root, absolute);
+  if (rel === "" || rel === ".." || rel.startsWith("..\\/") || isAbsolute(rel)) return false;
+  return compiledBinaryMagic(join(root, rel));
 }

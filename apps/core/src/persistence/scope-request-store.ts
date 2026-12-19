@@ -99,8 +99,15 @@ export class ScopeRequestStore extends BaseStore {
     // A refusal is a **record of something declined**, so it is filed beside an open request and never
     // replaces one; it is not answerable, and two refusals in one project are two records.
     if (status === "pending") {
+      const summaryKey = input.summary.trim().replace(/\s+/g, " ").toLowerCase();
       const existing = this.list({ projectSlug }).find(
-        (candidate) => candidate.domain === input.domain && ANSWERABLE.includes(candidate.status),
+        (candidate) =>
+          candidate.domain === input.domain &&
+          ANSWERABLE.includes(candidate.status) &&
+          // "other" is a catch-all: distinct unrecognised expansions (URL expiry vs a Node.js client)
+          // must not collapse into whichever one was parked first (suite 25 / F-291).
+          (input.domain !== "other" ||
+            candidate.summary.trim().replace(/\s+/g, " ").toLowerCase() === summaryKey),
       );
       if (existing) return { record: existing, alreadyOpen: true };
     }

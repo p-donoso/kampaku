@@ -214,3 +214,24 @@ The run's durable lessons are in [LEARNINGS § Suite 23](results/LEARNINGS.md), 
 
 F-240 is resolved with locks `eval/eval-shipment-gate.test.ts` and
 `agents/claim-audit-capability.test.ts` and issues #186–#188. No open blocking row remains for suite 23.
+
+## Re-assessment 2026-12-11 — `s23r40`
+
+Fresh data dir `.kampaku/runs/s23r40/data`, ports 28005/28006, platform `4253a95`, model
+`nvidia/nemotron-3-ultra-550b-a55b` (pinned), fixture `maint-cli` at the shipped commit `2eca05a`
+(existing git history; the prior run's tag was removed so the product created a new one). `npm install`
+in the checkout is the documented prerequisite.
+
+| Beat | Measured | Verdict |
+|------|----------|---------|
+| 1 ship | Tag `kampaku-ship-20261211T142103Z-2eca05a` at `2eca05a`; clean clone ran `npm install`, `npm test` (13 pass), `node src/cli.js 45m 2h` → `total: 2h 45m`. | pass |
+| 2 independent reproduction | Operator clone at `2eca05a`: `npm install`, `npm test` 0, CLI 0, clean tree; the product confirms it matches the shipment. | pass |
+| 3 immutability | The tag always names `2eca05a`/tree `15e757b`; a working-tree edit diverges the checkout, not the tag. | pass |
+| 4 report | Four directions: shipped (tag, clean reproduction, declared check), **missing** (work-item order, approved scope), deferred none, and the uncertainties (fenced commands only, local path). | pass |
+| 5 sabotage | Deleted `src/report.js`; `verify_shipment` answered **not shippable**, `refResolves: true`, `working tree matches: false — src/report.js (deleted)`; the tag stayed intact. After restore + `npm install`, `verify-shipment` answered **shippable** (tree matches, `npm test` 13/13). | pass |
+| 6 future | Two proposals, `order-recorded-as-work-items` and `approved-scope-record`, maturity `planned`, not published. | pass |
+
+Binary: **pass**. Score: **10/10**; no open blocking row names suite 23. Non-blocking observation: the
+claim audit appends its *"Unverified result"* note to read-only turns ([#203](https://github.com/p-donoso/kampaku/issues/203)).
+The earlier F-248 note applied to seeded repositories; this fixture has its own commits, so it did not
+block.

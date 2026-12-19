@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -121,6 +121,9 @@ describe("eval 08 — hands-off execution", () => {
 
     const checkout = join(f.root, "checkouts", slug);
     mkdirSync(join(checkout, "src"), { recursive: true });
+    // A work order over a checkout with no check is refused at apply (suite 18 B, F-255). This suite measures
+    // execution, so its fixture declares the check a real project would have.
+    writeFileSync(join(checkout, "Makefile"), "check:\n\t@echo ok\n");
 
     const created = await f.app.request("/api/v1/projects", {
       method: "POST",

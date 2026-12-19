@@ -1,5 +1,6 @@
 import type { KampakuToolContext, ToolRuntimeScope } from "./index.js";
 import { KAMPAKU_AGENT_ID } from "../../definitions.js";
+import { discoverProjectToolchain } from "../../../application/projects.js";
 import {
   createShipment,
   latestShipment,
@@ -58,6 +59,11 @@ export function executeShipProject(
   const project = projectFor(ctx, args.project_slug_or_id);
   const workItems = ctx.pmStore.listWorkItemsByProject(project.id);
   try {
+    const freshToolchain = discoverProjectToolchain(project.repositories);
+    if (freshToolchain) {
+      ctx.store.updateProject(project.id, { toolchain: freshToolchain });
+      project.toolchain = freshToolchain;
+    }
     const shipment = createShipment(ctx.pmStore, {
       project,
       workItems,

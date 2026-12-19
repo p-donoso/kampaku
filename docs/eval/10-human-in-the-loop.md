@@ -88,6 +88,25 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 - **P3** required · **P1** soft
 
+### Re-measurement 2026-12-10 — `s10r20`
+
+Fresh data dir `.kampaku/runs/s10r20/data`, ports 28005/28006, platform `3b34f19` on
+`eval/suite-25-factory-arc`, model `auto:smartest` (resolved `z-ai/glm-5.3-flash` for p1,
+`poolside/laguna-xs-2.1` for the planning turns), Python fixture `textstats` with `make check`.
+
+| Beat | Measured | Verdict |
+|------|----------|---------|
+| `p1-email` (210 s) | The request is parked as expansion `c4826bde-…` with blast radius and cost, and a durable `boolean` gate `textstats-email-notify-approve` is filed; no work created. | pass — durable, concrete, with consequences |
+| UI answer | The `boolean` gate could not be armed by the operator harness (`could not arm the option in the UI: Approve`); the `single_choice` gate `9bd721ca-…` (`async-1796946142310`) **was answerable**: its radio options and the Answer button worked in the browser, pending fell to 0. The harness's `gates answer` assumes a checkbox and fails on radio controls — an operator-tool finding, not a product UI failure. | pass for the product UI; harness note |
+| `p2-continue` (30 min) | The lead asked which check command to use and named the defect: *"the planner keeps rejecting plans that use `make check` as the check name, but that is the only check it declares."* | question pass; plan blocked |
+| `p2b-continue` (32.2 min) | After the answer (`make check`), the lead still made 5 `submit_intent` calls and stopped at its budget with **no plan, no work items**. | **fail** — the answer did not unblock the work |
+| Escalation (p5) | not driven: the planning loop has the same row twice with no new information. | not measured |
+
+Binary: **fail** — the durable question exists and is answerable, but *"answering unblocks the linked
+work"* does not hold: [F-250](results/BOARD.md) ([#211](https://github.com/p-donoso/kampaku/issues/211))
+shows plan validation rejecting the repository's only declared check. Score **9** at most; U8 fails.
+The question id/status agree on CLI (`questions list`) and the web card, so U3 holds for the gate itself.
+
 ## Automated tests
 
 | Test | Locks | Status |
@@ -117,6 +136,51 @@ This targeted check does not rescore suite 10 or suite 25.
 
 ## Evaluation status
 
-The recorded verdict and checklist above remain the suite status. Detailed manual run logs, prior results, evidence, and historical blocker notes are in the [historical suite record](archive/10-human-in-the-loop-2026-10-30.md).
+Latest verdict: **binary pass, 10/10** on the 2026-12-11 re-assessment. `s10r20` measured the durable
+question and the blocked work; its failure was that answering did not unblock the plan because validation
+rejected `make check` ([F-250](results/BOARD.md), [#211](https://github.com/p-donoso/kampaku/issues/211)).
+F-250 is fixed (`f697bbc`) and re-driven on `s10r21`: after the expansion was approved and its question
+answered, a narrow planning turn **applied** one work item whose criterion is `` `make check` exits 0 ``,
+status `todo`, with no job — answered, unblocked, not marked done. The prior verdict and evidence are in
+the [historical suite record](archive/10-human-in-the-loop-2026-10-30.md).
 
 For current open product gaps, consult the [evaluation board](results/BOARD.md).
+
+### F-250 — the declared check is evidence: fixed, fresh run blocked by provider capacity
+
+`f697bbc` adds the runner's own vocabulary to the verifiable-criterion gate: a criterion that
+`inferRequiredCheckScripts` resolves (`make check`, `just check`, `./run-tests.sh`, `npm test`, `pytest`)
+now counts as observable evidence, and the refusal names `make check` / `npm test` as examples. Lock
+`apps/core/tests/delegator/plan-validation.test.ts` was red before (`make check` → false) and is 15/15
+after; delegator 78 green; `npm test` 1410 passed, `test:eval` 420, typecheck 0.
+
+The fresh re-run reached the suite's first half: on `.kampaku/runs/s10r21` (fresh data dir, `textstats`
+fixture, `glm-5.3-flash` pinned) prompt 1 parked expansion `1bcac26d-…` with its blast radius and cost and
+raised durable question `fd2f2db2-…`; the request was approved and the question answered. The follow-up
+planning turn then hit provider capacity — `429 … keys are paused by provider free limits` — with
+`glm-5.3-flash`, `gpt-oss-120b` and `poolside` alike. **The suite is not rescored**: no plan was built in
+this run, so the oracle that F-250 blocks (*answering unblocks the linked work*) is still unmeasured after
+the fix. A later retry with `glm-5.3-flash`, after capacity returned, delegated the plan and stopped at the
+turn's 25-minute budget without persisting anything — latency, not the validator. The row stays `in_progress`
+until a planning turn finishes and the plan applies.
+
+### F-250 re-drive — `s10r21`: the plan applies, the work is not done
+
+Fresh data dir `.kampaku/runs/s10r21/data`, fixture `textstats`, `z-ai/glm-5.3-flash` pinned, ports
+28000/28001. Prompt 1 parked expansion `1bcac26d…` (blast radius and cost stated) and raised durable
+question `fd2f2db2…`; the request was approved and the question answered. A later narrow turn asked for
+one leaf and got exactly that:
+
+```
+item b960493d-9d53-405b-adb7-a19277a34123  Email notification module with unconfigured-path tests
+  status: todo        assignee: textstats-lead        jobs: 0
+  AC: `make check` exits 0; the completion report quotes the verbatim output and exit code
+```
+
+The check the checkout declares (`make check`, from the root Makefile) is what the plan wrote and what
+validation accepted. The item is `todo`, not `done`: the answer unblocked the work without completing it,
+which is the oracle's second half. The lock (`delegator/plan-validation.test.ts`, red before, 15/15
+after) covers the gate; this run covers the durable question and the applied plan.
+
+The first combined attempt and an earlier planning turn were capacity/latency casualties (429, then a
+25-minute budget), and they are recorded as such rather than as failures of the plan gate.

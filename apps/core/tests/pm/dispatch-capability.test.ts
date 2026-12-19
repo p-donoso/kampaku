@@ -80,6 +80,27 @@ describe("dispatch capability", () => {
     expect(order.reason).toMatch(/code\.agent/);
   });
 
+  it("never hands a seat a skill scoped to a different project", () => {
+    // Suite 25 beat 8 s25r43: dispatching ledgerbox-lead picked svc-cli's project-scoped nodejs-dev skill
+    // (code.agent) over the seed rust-dev skill, then assignSkill refused the cross-project assignment.
+    const foreignProjectSkill: CarrierSkill = {
+      slug: "nodejs-dev",
+      capabilities: ["code.agent", "nodejs.npm"],
+      projectScoped: true,
+      projectId: "svc-cli-project",
+    };
+    const seedRust: CarrierSkill = { slug: "rust-dev", capabilities: ["code.agent"], projectScoped: false };
+    const order = resolveDispatchCapability({
+      required: [WRITING_CAPABILITY],
+      assignee: lead,
+      seats: [lead],
+      carriers: [foreignProjectSkill, seedRust],
+      projectId: "ledgerbox-project",
+    });
+    expect(order.action).toBe("extend_seat");
+    expect(order.action === "extend_seat" && order.skillSlug).toBe("rust-dev");
+  });
+
   it("does not accept a skill that covers only half of what is missing", () => {
     const halfSkill: CarrierSkill = { slug: "half", capabilities: ["code.agent"], projectScoped: true };
     const order = resolveDispatchCapability({

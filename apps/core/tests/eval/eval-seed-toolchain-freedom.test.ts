@@ -116,6 +116,8 @@ describe("eval 06 — toolchain freedom: each project gets its own checks, and t
       }
     }
     // The Python checkout's ignore rules are Python's, and they are not the Node ones.
+    const neutralIgnore = readFileSync(join(neutral.repoPath, ".gitignore"), "utf8");
+    expect(neutralIgnore).toMatch(/^bin\/$/m);
     const pythonIgnore = readFileSync(join(python.repoPath, ".gitignore"), "utf8");
     expect(pythonIgnore).toMatch(/__pycache__\//);
     expect(pythonIgnore).not.toMatch(/node_modules/);

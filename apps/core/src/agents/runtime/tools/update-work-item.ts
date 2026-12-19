@@ -43,6 +43,22 @@ export function executeUpdateWorkItem(
     }
   }
 
+  // **A settled item keeps its history.** A new scope expansion is a new plan, not a rewrite of the titles,
+  // descriptions or states of completed/cancelled tasks; repurposing them remaps old jobs to new titles and
+  // lets closure reuse stale evidence (suite 25 `s25r46` beat 7, F-296).
+  if (existing.status === "done" || existing.status === "cancelled") {
+    const rewritesIdentity =
+      (args.title !== undefined && args.title !== existing.title) ||
+      (args.description !== undefined && args.description !== existing.description) ||
+      (args.status !== undefined && args.status !== existing.status);
+    if (rewritesIdentity) {
+      throw new Error(
+        `Work item ${existing.id} is settled (${existing.status}): it keeps its history. ` +
+          "Create a new plan/work item with submit_intent instead of repurposing a settled item.",
+      );
+    }
+  }
+
   try {
     const patch: Parameters<PmStore["updateWorkItem"]>[1] = {};
     if (args.title !== undefined) patch.title = args.title;
@@ -116,7 +132,7 @@ export const UPDATE_WORK_ITEM_TOOL = {
   function: {
     name: "update_work_item",
     description:
-      "Update an existing work item: cancel duplicates, reassign to another agent, reparent under a container, or refine title/description. Prefer this over submit_intent when fixing task tree hygiene on an existing project.",
+      "Update an existing open work item: cancel duplicates, reassign to another agent, reparent under a container, or refine title/description of open work. Settled (done/cancelled) items keep their history and cannot be repurposed; for new scope use submit_intent to apply a new plan.",
     parameters: {
       type: "object",
       properties: {

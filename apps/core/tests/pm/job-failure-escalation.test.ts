@@ -239,3 +239,80 @@ describe("escalateFailedJobToBlocker", () => {
     expect(blockers[0]?.description).toContain("without writing or updating any files");
   });
 });
+
+/**
+ * **A provider outage is explained, not left as a mutual block.**
+ *
+ * Measured 2026-12-11 on suite 15's `s15r40`: the job failed with only `{"message":"429 3 keys are paused by
+ * provider free limits..."}`. No code meant no blocker, so `projects blocked` said the leaf and its container held
+ * each other blocked and named no rule; only `release` cleared it (BOARD F-262).
+ */
+describe("a provider 429 escalates to a named, retryable blocker (suite 15 / F-262)", () => {
+  const dirs: string[] = [];
+  afterEach(() => dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })));
+
+  it("reports the outage with the recovery decision", () => {
+    const { dir, store, agentStore, pmStore, blockageStore } = createContext();
+    dirs.push(dir);
+    const lead = agentStore.createSubAgent({
+      slug: "lead",
+      name: "Lead",
+      parentId: KAMPAKU_AGENT_ID,
+      responsibilities: "Lead",
+      systemPrompt: "Lead",
+    });
+    const dev = agentStore.createSubAgent({
+      slug: "dev",
+      name: "Dev",
+      parentId: lead.id,
+      responsibilities: "Dev",
+      systemPrompt: "Dev",
+    });
+    const projectId = uuidv4();
+    const workItemId = uuidv4();
+    const jobId = uuidv4();
+    const now = new Date().toISOString();
+    store.createProject({
+      id: projectId,
+      slug: "maint-cli",
+      name: "Maint CLI",
+      status: "active",
+      repositories: [],
+      createdAt: now,
+      updatedAt: now,
+    });
+    pmStore.createWorkItem({
+      id: workItemId,
+      projectId,
+      title: "Add --version flag to CLI",
+      status: "in_progress",
+      priority: 0,
+      sortOrder: 0,
+      acceptanceCriteria: [],
+      dependsOn: [],
+      assigneeAgentId: dev.id,
+      jobId,
+      createdAt: now,
+      updatedAt: now,
+    });
+    const result: JobResultRecord = {
+      jobId,
+      leaseId: "lease-provider",
+      status: "failed",
+      output: { executor: "model" },
+      error: {
+        code: "MODEL_PROVIDER_UNAVAILABLE",
+        retryable: true,
+        message: "429 3 keys are paused by provider free limits, and the first comes back in about 1 minute.",
+      },
+      finishedAt: now,
+    };
+
+    escalateFailedJobToBlocker({ store, pmStore, agentStore, blockageStore }, pmStore.getWorkItem(workItemId)!, result);
+
+    const pending = blockageStore.listPending();
+    expect(pending).toHaveLength(1);
+    expect(pending[0]!.description).toMatch(/model provider is unavailable/i);
+    expect(pending[0]!.description).toMatch(/retry this leaf when the endpoint is back/i);
+  });
+});

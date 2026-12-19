@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   renderDurableState,
   resolveLeadSlug,
+  snapshotForPrompt,
   type DurableStateSnapshot,
 } from "../../src/agents/runtime/durable-state.js";
+import { createProject } from "../../src/application/projects.js";
+import { createTestContext } from "../helpers/test-context.js";
 
 /**
  * The block exists because the agent refused to plan for four consecutive turns, citing a planning
@@ -13,6 +16,49 @@ import {
  * So the two properties that matter are: the block carries the real entities, and it states that it
  * outranks anything the model remembers saying.
  */
+/**
+ * **A description changed outside the conversation is read, not remembered.**
+ *
+ * Measured 2026-12-10 on suite 02's `s02r20`: after `projects update intake-demo --description
+ * EVAL-SURFACE-MARKER-3`, the next chat turn answered `EVAL-SURFACE-MARKER-2` from the conversation's
+ * history; the turn after caught up. The block is the turn's ground truth, so it must carry the current
+ * description rather than only the slug and id (BOARD F-244).
+ */
+describe("the active project's current description", () => {
+  it("renders the description read from the store, so an external mutation is not answered from memory", () => {
+    const text = renderDurableState({
+      activeProject: { slug: "intake-demo", id: "cd505eee", description: "EVAL-SURFACE-MARKER-3" },
+      projects: [],
+      agents: [],
+      questionsAwaitingEmperor: 0,
+      questionsAwaitingAgent: 0,
+      pendingBlockers: 0,
+      workItemsByProject: {},
+      openGates: [],
+    });
+    expect(text).toContain("EVAL-SURFACE-MARKER-3");
+    expect(text).toMatch(/current description/i);
+  });
+
+  it("reads the description from the store at the start of the turn, after an external update", () => {
+    const context = createTestContext("kampaku-durable-description-");
+    try {
+      const project = createProject(context.store, {
+        slug: "intake-demo",
+        name: "Intake Demo",
+        status: "active",
+        description: "EVAL-SURFACE-MARKER-2",
+      } as never);
+      context.store.updateProject(project.id, { description: "EVAL-SURFACE-MARKER-3" });
+      const snapshot = snapshotForPrompt(context.toolContext, project.id);
+      expect(snapshot.activeProject?.description).toBe("EVAL-SURFACE-MARKER-3");
+      expect(renderDurableState(snapshot)).toContain("EVAL-SURFACE-MARKER-3");
+    } finally {
+      context.cleanup();
+    }
+  });
+});
+
 describe("renderDurableState", () => {
   const snapshot = (overrides: Partial<DurableStateSnapshot> = {}): DurableStateSnapshot => ({
     activeProject: null,
@@ -22,6 +68,11 @@ describe("renderDurableState", () => {
     questionsAwaitingAgent: 0,
     pendingBlockers: 0,
     workItemsByProject: {},
+    workItems: [
+      { id: "7422ac2b", status: "done", title: "Leaf B — CLI wiring: argparse create/resolve subcommands in src/app.py with test updates" },
+      { id: "0916e1e0", status: "done", title: "Fix server.js URL validation error and pass Node test suite" },
+      { id: "715b4950", status: "cancelled", title: "Add Node.js HTTP server component — slice 1" },
+    ],
     openGates: [],
     ...overrides,
   });
@@ -239,5 +290,57 @@ describe("renderDurableState", () => {
     const text = renderDurableState(snapshot());
     expect(text).toMatch(/never from recollection/i);
     expect(text).toMatch(/read it with a tool or say that you have not read it/i);
+  });
+});
+
+describe("durable state — shipment and work-item status truth (suite 25 beat 14)", () => {
+  const base = (overrides: Partial<DurableStateSnapshot> = {}): DurableStateSnapshot => ({
+    activeProject: { slug: "shorturl", id: "p1", description: "shorturl" },
+    projects: [{ slug: "shorturl", status: "planning", lead: "shorturl-lead", repositories: 1 }],
+    agents: [],
+    questionsAwaitingEmperor: 0,
+    questionsAwaitingAgent: 0,
+    pendingBlockers: 0,
+    workItemsByProject: { shorturl: 21 },
+    workItemStatusByProject: { shorturl: { done: 4, cancelled: 3, todo: 1, blocked: 0, in_progress: 0 } },
+    shipments: [{
+      project: "shorturl",
+      id: "ship-1",
+      versionRef: "refs/tags/kampaku-ship-20261215T143335Z-546a411",
+      commitSha: "546a411d298299312316a1fba751e20ed5920f4e",
+      label: "shorturl-node@1.0.0",
+      status: "not_shippable",
+      reason: "working tree differs from shipped commit 546a411: server.js (modified)",
+      commands: ["make check (README.md fenced block 1): ok"],
+      checks: ["make check: ok"],
+      missing: [],
+      deferred: [],
+      unsure: [],
+    }],
+    workItems: [
+      { id: "7422ac2b", status: "done", title: "Leaf B — CLI wiring: argparse create/resolve subcommands in src/app.py with test updates" },
+      { id: "0916e1e0", status: "done", title: "Fix server.js URL validation error and pass Node test suite" },
+      { id: "715b4950", status: "cancelled", title: "Add Node.js HTTP server component — slice 1" },
+    ],
+    openGates: [],
+    ...overrides,
+  });
+
+  it("renders the latest shipment, its status/reason, documented commands and the work-item status split", () => {
+    const text = renderDurableState(base());
+    expect(text).toContain("Shipments");
+    expect(text).toContain("kampaku-ship-20261215T143335Z-546a411");
+    expect(text).toContain("not_shippable");
+    expect(text).toContain("server.js (modified)");
+    expect(text).toContain("make check (README.md fenced block 1): ok");
+    expect(text).toMatch(/done=4/);
+    expect(text).toMatch(/cancelled=3/);
+    expect(text).toMatch(/never say there is no shipment/i);
+    expect(text).toMatch(/do not attribute other test commands to the shipment record/i);
+    expect(text).toMatch(/do not say all tests pass or all tests passing for/i);
+    expect(text).toMatch(/Do not describe Makefile targets or README content beyond/i);
+    expect(text).toContain("Leaf B — CLI wiring");
+    expect(text).toContain("Fix server.js URL validation error");
+    expect(text).toMatch(/0916e1e0 \[done\]/);
   });
 });

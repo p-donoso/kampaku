@@ -14,6 +14,9 @@ import {
   InitialResponseTimeoutError,
   isTimeoutLikeError,
 } from "./openai-compatible-chat.js";
+/** The provider itself is unavailable (429/5xx), not a defect in the checkout or the plan. */
+export const MODEL_PROVIDER_UNAVAILABLE_CODE = "MODEL_PROVIDER_UNAVAILABLE";
+
 import type { JobControl } from "../job-runner/control.js";
 import { assertJobContinuing, JobCancelledError, JobPausedError } from "../job-runner/control.js";
 import {
@@ -222,6 +225,19 @@ function buildEvidence(
  * @param control - Job lifecycle control checker.
  * @returns Result object containing status, tokens, output, or structured error.
  */
+/**
+ * Paths the job prompt declares, including a wildcard directory (`test/integration/*.go`) as that directory scope.
+ * Measured 2026-12-15 on suite 25's `s25r43` beat 5: the QA leaf named `test/integration/*.go`; the old regex
+ * skipped `*`, so the worker refused the new top-level `test` directory even though the work item named it.
+ */
+export function declaredPathsFromPrompt(prompt: string): string[] {
+  const paths = prompt.match(/[\w.-]+\/[\w./-]*\.[A-Za-z0-9]{1,6}\b|[\w-]+\.[A-Za-z0-9]{1,6}\b/g) ?? [];
+  const wildcardDirs = [...prompt.matchAll(/(?:^|[\s`'"([])([\w@./-]+\/)\*[\w.*-]*/g)]
+    .map((match) => match[1]!)
+    .filter((dir) => !dir.includes(".."));
+  return [...new Set([...paths, ...wildcardDirs])];
+}
+
 export async function runModelAgent(
   input: JobInput,
   sandboxPath: string,
@@ -292,7 +308,7 @@ export async function runModelAgent(
   const requiredChecks = resolveRequiredCheckScripts(input.prompt, input.requiredChecks);
   // The files this work item actually names, so a report the job invents cannot land at the root of the
   // checkout it was asked to repair (suite 19; see `assertReportPathDeclared`).
-  const declaredPaths = [...new Set(input.prompt.match(/[\w.-]+\/[\w./-]*\.[A-Za-z0-9]{1,6}\b|[\w-]+\.[A-Za-z0-9]{1,6}\b/g) ?? [])];
+  const declaredPaths = declaredPathsFromPrompt(input.prompt);
   // The checkout's own checks, so this job cannot make a check agree with the code instead of the reverse. Read
   // once, from the declarations on disk (`assertPathNotProtected`, suite 19 run `s19r7`).
   const protectedPaths = await projectCheckFiles(sandboxPath);
@@ -414,6 +430,7 @@ export async function runModelAgent(
       failedMutations,
       successfulMutations,
       policyRefusals: policyRefusalMessages,
+      declaredDeliverables: input.declaredDeliverables,
     });
     if (completionFailure) {
       log(`Job failed: ${completionFailure.message}`);
@@ -654,6 +671,23 @@ export async function runModelAgent(
             // Failed source fetches are returned to the model and cannot count as evidence.
           }
         }
+        if (call.function.name === "install_dependencies") {
+          // The package manager writes the lockfile: count the install as a mutation and record every root file it
+          // changed, so the ledger's filesChanged and the stall detector see a dependency change (suite 22 / F-270).
+          try {
+            const installed = JSON.parse(content) as { ok?: unknown; changedFiles?: unknown };
+            const changedFiles = Array.isArray(installed.changedFiles)
+              ? installed.changedFiles.filter((path): path is string => typeof path === "string")
+              : [];
+            if (installed.ok === true && changedFiles.length > 0) {
+              successfulMutations += 1;
+              mutationThisIteration = true;
+              for (const path of changedFiles) mutatedPaths.add(path);
+            }
+          } catch {
+            // Non-JSON output is not a recorded change.
+          }
+        }
         if (isMutationTool(call.function.name)) {
           const ok = parseToolMutationOk(content);
           if (ok === true) {
@@ -740,10 +774,20 @@ export async function runModelAgent(
 
     const message = error instanceof Error ? error.message : "Unknown executor error";
     log(`Job failed: ${message}`);
+    // **A provider outage is a named, transient failure.** Measured 2026-12-11 on suite 15's `s15r40`: the job
+    // carried `{"message":"429 3 keys are paused by provider free limits..."}` with no code, so the closure had
+    // nothing to explain the block and the leaf and its container held each other blocked with no rule (F-262).
+    const unavailable =
+      /\b429\b|keys are paused by provider|rate limit|failed to contact the ai provider|all routed providers rejected|neuron budget|provider_bad_request|\b(502|503)\b|service unavailable|connection error|econnrefused|econnreset|enotfound|fetch failed|socket hang up/i.test(
+        message,
+      );
     return {
       status: "failed",
       output: { executor: "model" },
-      error: { message },
+      error: {
+        ...(unavailable ? { code: MODEL_PROVIDER_UNAVAILABLE_CODE, retryable: true } : {}),
+        message,
+      },
     };
   }
 }

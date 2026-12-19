@@ -177,7 +177,12 @@ import {
   READ_REPOSITORY_TOOL,
   type ReadRepositoryArgs,
 } from "./read-repository.js";
-import { executeTriageIntent, TRIAGE_INTENT_TOOL, type TriageIntentArgs } from "./triage-intent.js";
+import {
+  additionalRefusalBoundaries,
+  executeTriageIntent,
+  TRIAGE_INTENT_TOOL,
+  type TriageIntentArgs,
+} from "./triage-intent.js";
 import { RefusalStore } from "../../../persistence/refusal-store.js";
 import { executeReportRisk, executeUpdateRisk, REPORT_RISK_TOOL, UPDATE_RISK_TOOL, type ReportRiskArgs, type UpdateRiskArgs } from "./risks.js";
 import { executeRequestPeerReview, executeSubmitPeerReview, REQUEST_PEER_REVIEW_TOOL, SUBMIT_PEER_REVIEW_TOOL, type RequestPeerReviewArgs, type SubmitPeerReviewArgs } from "./peer-review.js";
@@ -236,12 +241,28 @@ export interface KampakuToolContext extends PlanAndDelegateContext {
    * asked for (suite 12, `s12r1`).
    */
   scopeRequestStore?: ScopeRequestStore;
+  /**
+   * The refusals recorded during **this** chat request, so the reply can state the boundary the record carries.
+   *
+   * A fresh context is built per request (`buildChatContext`), so the list is per turn. The model paraphrased the
+   * boundary away on suite 15's `s15r42` prompt 3 while the record named the opt-in; `session.ts` appends any
+   * statement the reply left out (BOARD F-263).
+   */
+  turnRefusals?: Array<{ id: string; statement: string }>;
 }
 
 export interface ToolRuntimeScope {
   agentId: string;
   conversationId?: string;
   projectId?: string;
+  /**
+   * The emperor's message for the turn this call belongs to.
+   *
+   * Read by `delegate_to_agent` for one question: does the request name a project, and is the delegation aimed at
+   * another one? A request about project A may not cause a write on project B without a scope request on B
+   * (BOARD F-265, suite 15 `s15r43`).
+   */
+  requestText?: string;
   /**
    * When the turn this call belongs to runs out of time, as an epoch millisecond.
    *
@@ -363,17 +384,36 @@ const TOOL_HANDLERS: Record<string, ToolHandler> = {
     // spoken and forgotten. Without this the boundary lives only in a reply: the operator cannot see
     // what was declined, and the refusal cannot be audited or counted (BOARD F-007's shape).
     if (result.refusal && ctx.refusalStore) {
-      const recorded = ctx.refusalStore.record({
-        request: (args as unknown as TriageIntentArgs).intent,
-        boundary: result.refusal.boundary,
-        boundaryStatement: RefusalStore.boundaryStatement(result.refusal.boundary),
-        refusedByAgentId: scope?.agentId,
-        projectId: scope?.projectId,
-        conversationId: scope?.conversationId,
-        surface: "agent",
-      });
-      result.refusal.statement = recorded.boundaryStatement;
-      result.message += ` Recorded as refusal ${recorded.id}.`;
+      const intent = (args as unknown as TriageIntentArgs).intent;
+      // **A bundled request is one turn with more than one boundary.** The model named one; the product reads
+      // the request for the others and records each, so no deliverable in the turn is left without a verdict
+      // (suite 04 `s04r20`, BOARD F-245).
+      const boundaries = [
+        result.refusal.boundary,
+        ...additionalRefusalBoundaries(intent, result.refusal.boundary),
+      ];
+      const recordedBoundaries: Array<{ id: string; statement: string }> = [];
+      for (const boundary of boundaries) {
+        const recorded = ctx.refusalStore.record({
+          request: intent,
+          boundary,
+          boundaryStatement: RefusalStore.boundaryStatement(boundary),
+          refusedByAgentId: scope?.agentId,
+          projectId: scope?.projectId,
+          conversationId: scope?.conversationId,
+          surface: "agent",
+        });
+        recordedBoundaries.push({ id: recorded.id, statement: recorded.boundaryStatement });
+        ctx.turnRefusals?.push({ id: recorded.id, statement: recorded.boundaryStatement });
+      }
+      result.refusal.statement = recordedBoundaries[0]!.statement;
+      // The model writes the operator-facing reply after this call, and it paraphrased the boundary away on
+      // `s15r42` prompt 3 ("use the CLI to link it properly") while the record named the opt-in. The tool hands
+      // the sentences back so the reply can state each as recorded (BOARD F-263, F-245).
+      result.message +=
+        ` Recorded as ${recordedBoundaries.map((entry) => `refusal ${entry.id}`).join(" and ")}. ` +
+        `State ${recordedBoundaries.length === 1 ? "this boundary" : "each boundary"} to the emperor verbatim: ` +
+        recordedBoundaries.map((entry) => `"${entry.statement}"`).join(" ");
     }
     return result;
   },
@@ -519,7 +559,7 @@ const TOOL_HANDLERS: Record<string, ToolHandler> = {
       const actor = ctx.agentStore.getAgentBySlugOrId(scope.agentId);
       const actorSkills = actor ? ctx.skillStore.listAgentSkills(actor.id) : [];
       if (actor?.slug === "kampaku") {
-        return executeCreateSubAgent(ctx.agentStore, ctx.skillStore, args as unknown as CreateSubAgentArgs);
+        return executeCreateSubAgent(ctx.agentStore, ctx.skillStore, args as unknown as CreateSubAgentArgs, ctx.store);
       }
       if (!actor) {
         throw new Error("Authorizing agent was not found.");
@@ -553,7 +593,7 @@ const TOOL_HANDLERS: Record<string, ToolHandler> = {
         : "kampaku";
       assertSubAgentParentScope(ctx.agentStore, actor.id, requestedParent);
     }
-    return executeCreateSubAgent(ctx.agentStore, ctx.skillStore, args as unknown as CreateSubAgentArgs);
+    return executeCreateSubAgent(ctx.agentStore, ctx.skillStore, args as unknown as CreateSubAgentArgs, ctx.store);
   },
   update_sub_agent: (ctx, args) => executeUpdateSubAgent(ctx.agentStore, args as unknown as UpdateSubAgentArgs),
   delete_sub_agent: (ctx, args) => executeDeleteSubAgent(ctx.agentStore, args as unknown as DeleteSubAgentArgs),

@@ -646,7 +646,7 @@ function shellWords(line: string): { env: Record<string, string>; program?: stri
 /** Regexes for the shapes a runner uses to enumerate its checks, written out once so the reading is auditable. */
 const ENUMERATED = [
   /([\w./-]*\*[\w./*-]*)/g, // a glob: checks/test_*.py
-  /(?:^|[\s"'=])((?:[\w.-]+\/)+[\w.-]+\.(?:py|sh|js|mjs|cjs|rb|pl))(?=$|[\s"';)])/g, // a literal path
+  /(?:^|[\s"'=])((?:[\w.-]+\/)*[\w.-]+\.(?:py|sh|js|mjs|cjs|rb|pl))(?=$|[\s"';)])/g, // a literal path, root or nested
 ];
 
 /** The files a single runner line names, relative to the checkout root. */

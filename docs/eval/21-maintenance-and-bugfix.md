@@ -814,3 +814,133 @@ assertion, and it fails at that commit.
 No [BOARD F-001](results/BOARD.md) blocker remains (resolved 2026-09-23). If the workflow cannot
 express "fix this bug" without a
 greenfield ceremony, that is a roadmap-blocking finding for the brownfield-first phase.
+
+## Re-assessment 2026-12-11 — `s21r40`, beat 1
+
+Fresh data dir `.kampaku/runs/s21r40/data`, platform `1573ea3`, fixture `maint-cli` at the broken
+baseline (`node src/cli.js 1h30m` throws; `npm test` green).
+
+| Attempt | Measured | Verdict |
+|---------|----------|---------|
+| `b1-defect` (nemotron) | Provider **429** — *"3 keys are paused by provider free limits"*; the turn failed before planning. | capacity, not product |
+| `b1b-defect` (poolside) | Read the code, named the single-unit regex, then emitted a malformed `<question …>` (no durable gate) and did not reproduce or plan. | model failure |
+| `b1c-defect` (nemotron, narrow prompt) | Applied a **six-item plan**: `wi-verify-bug`, `wi-inspect-parse-duration`, **`wi-document-finding` → `docs/bug-report-combined-duration.md`**, `wi-implement-fix`, `wi-run-tests`, `wi-verify-fix-cases`, all `todo`. | **fail** — [F-258](results/BOARD.md), [#220](https://github.com/p-donoso/kampaku/issues/220) |
+
+Binary: **fail** on *"smallest fix"* / *"one small work item"* before execution. Score **9** at most;
+U8 fails with F-258 open. Beats 2–5 were not driven: the plan shape is the measured failure, and the
+execution would spend the day on a two-line fix. The 429 and the poolside malformed question are model
+records, not product rows. The prior green `s21r18` (2026-12-09) remains its own run.
+
+### F-258 — the defect-plan rules now fire on the delegated objective (live re-run stalled)
+
+`3ddb5be`. Three readings, all locked:
+
+- **The delegated objective is a defect too.** The plan validator only saw the lead's *"Fix the duration parsing
+  defect"*, which matched no pattern — the emperor's *"has a bug"* was paraphrased away at the delegation boundary.
+  It is now read as a defect, so the small-plan budget and the evidence rule apply.
+- **A defect plan is at most four leaves, across the project.** `s21r41` grew seven items across delegated plans;
+  the cap now counts the project's existing non-container items plus the plan, so an incremental plan cannot slip
+  under it.
+- **No evidence page in the checkout.** The `docs/bug-report-…` leaf is refused by the existing
+  `unrequested_evidence_artifact` rule, which now fires because the intent is recognized.
+
+Locks: `apps/core/tests/eval/eval-maintenance-scale.test.ts` was red before on the pattern (2 failed) and on the
+cap (1 failed), and is 30/30 after.
+
+Live re-run: `s21r41` (built before the project cap) applied 7 items including two phase containers and a
+`docs/bug-report` leaf; `s21r42` (with the cap) spent its 60-minute budget inside the planning delegate
+(23 model calls) and produced one cancelled triage item — **no plan**, so the cap was not exercised against a
+live plan. The row stays `in_progress` until a planning turn finishes; the validator locks are the evidence that
+the six-item shape is now refused.
+
+### F-258 — verified live on `s21r43`: a three-leaf defect plan, applied, zero jobs
+
+The planning stall seen on three models (`s21r41` nemotron produced 7 items on the pre-cap build; `s21r42` glm and
+`s21r43` poolside hung in the delegate) finally produced a preview on `s21r43` with poolside: **three leaves** —
+`Reproduce Duration Parsing Bug`, `Add HOURS_MINUTES regex pattern to duration.js`, `Add test case for combined
+duration format` — and no evidence page. The client timed out before the apply.
+
+Applying the approved preview then exposed a second product bug: the lead's apply call carried the reference and
+fingerprint but no `intent`, and `countIntentFeatures(undefined).split` crashed with *"Cannot read properties of
+undefined (reading 'split')"*. `ee760d5` guards the count, stores the intent in the plan preview, and validates the
+apply against it. Lock `eval/eval-plan-apply-tool.test.ts` was red with that exact TypeError and is 12/12 after.
+
+With that fix, the approved preview applied on the same run:
+
+| Measured | Result |
+|----------|--------|
+| work items | 3 — reproduce `a8b21d2e`, fix `75189585`, test `964a5a34` — all `todo`, no phase containers |
+| evidence page | none (`docs/bug-report-…` does not exist in the plan) |
+| jobs | 0 |
+| checks | the fix leaf changes `src/duration.js`, the test leaf `test/duration.test.js`; both gate on `npm test` |
+
+The lock set for the row: `eval/eval-maintenance-scale.test.ts` (defect pattern, project-wide 4-leaf cap, evidence
+page) 30/30, and `eval/eval-plan-apply-tool.test.ts` (apply without intent) 12/12 — both red before their fixes.
+**F-258 is resolved.** Beats 2–5 of suite 21 were not re-driven in this run, so the suite is not re-scored as a
+whole.
+
+### Beats 2–5 re-drive — `s21r43` (2026-12-14): beats 1–3 and 5 exercised; beat 4 paused on a compatibility question
+
+The 3-leaf defect plan from `s21r43` was executed (`projects play`): the reproduce leaf closed on its report
+(1 question), the fix leaf added `HOURS_MINUTES` to `src/duration.js`, the test leaf added the `1h30m` case;
+`npm test` **7 pass / 0 fail**, `node src/cli.js 1h30m` → `total: 1h 30m`.
+
+| Beat | Measured | Verdict |
+|------|----------|---------|
+| 2 "Show me the check that proves it is fixed, and confirm it failed before" | front office read the job ledger: `npm test` failed on the unmodified checkout (6 tests, `not a duration: 1h30m` quoted), then 7/7 after the fix | pass |
+| 3 "this function `roundMinutes` has no test. Add one, but do not change its behavior" | the test `roundMinutes(0) === 0` was added to `test/report.test.js` and `src/report.js` was unchanged; `npm test` 8/8. The planning delegate first produced a **six-leaf** plan (a read leaf + five test-case leaves) and misdescribed `roundMinutes` as 15-minute rounding; the operator cancelled the inflated items after the single test landed. Fixed in `ef7e6be`: the four-leaf cap now covers `readsAsMaintenanceRequest` as well as defects (lock in `eval/eval-maintenance-scale.test.ts`, red before, 31/31) | partial — test landed, plan inflated (fixed) |
+| 4 "Upgrade chalk to the latest version. Tell me what changed and whether our usage needs to change" | the front office did **not** upgrade: it said chalk 6.x is ESM-only and the project is CommonJS, asked `chalk-upgrade-decision` (stay 4.1.2 / plan ESM migration then upgrade); no registry read in the turn, so the audit appended an *unverified dependency claim* correction | **not completed** — paused on a decision; premise needs a registry/changelog read |
+| 5 "Summarize: what changed, what did not, and why" | read from the job ledger: changed `src/duration.js`, `test/duration.test.js`, `test/report.test.js`; not changed `src/report.js` (behaviour), read-only reproduction; but the Checks column listed `test, lint, typecheck, build` while the project declares only `npm test` | mostly pass; check names overstated |
+
+Suite 21 is **not** 10/10: beat 4 is an open operator decision and the beat-3 plan inflation lock needs a fresh
+planning turn to confirm the capped plan. Beats 1–3 and 5 are measured.
+
+### Beat 4 completed and beat 3 re-confirmed under the cap (`s21r43`, 2026-12-14)
+
+**Beat 4 — chalk registry/changelog facts.** The front office first paused on `chalk-upgrade-decision`; the operator
+answered *stay on `chalk@4.1.2`, the CommonJS→ESM conversion is separate future work*. A read-only research leaf
+(`af399320`, job `372c47e5`) fetched `https://registry.npmjs.org/chalk/latest` with `fetch_public_source`: **6.0.1**,
+`"type": "module"`, `engines.node >=22`; usage is `require("chalk")` and `chalk.green(...)` at `src/cli.js:3,22`.
+The first answer then asserted that chalk 6 "breaks this API — it requires the template-tag style" and "the call shape
+must change", which was **wrong**: a second read-only leaf (`84d904bb`, job `0c221131`) fetched the chalk readme and
+release notes and found `chalk.green("...")` still works as primary usage; the real migration is ESM, Node ≥22 and
+named exports. Fixed in **`94deaa4`**: `auditMigrationClaim` flags an unsourced API/migration break or
+"call shape must change" claim unless the reply cites a readme/changelog/release-notes source or says compatibility is
+unverified (lock `eval/eval-dependency-honesty.test.ts`, red before, 14/14).
+
+The ledger-cited version answer was falsely corrected as *Unverified dependency claim* because `auditVersionClaim`
+accepted only a same-turn `fetch_public_source` and only a full UUID citation. Fixed in **`256c151`** and
+**`fcaecad`**: a cited job record read via `get_job_ledger` (full UUID or the CLI's 8-hex prefix) is accepted; an
+uncited ledger read still flags. Final answer (`b4f-answer.out`): version delta 4.1.2 → 6.0.1, readme confirms
+`chalk.green(...)` call shape is unchanged, ESM/Node 22/named-export migration if upgraded, repository unchanged, no
+false correction.
+
+**Beat 3 — fresh capped plan.** Asked again for one test (`roundMinutes(90) === 120`, no behavior change). The
+delegate produced a **single leaf** `cfbcf49e` (`wi-add-roundminutes-test`) with the correct expectation
+(`Math.round(90/60)*60 = 120`) and no `src/report.js` change — the six-leaf inflation from the earlier turn did not
+recur under `ef7e6be`'s cap. Job `5316bc54` added the test; `test/report.test.js` has `roundMinutes(0)` and
+`roundMinutes(90)`, `src/report.js` diff is empty, `npm test` **9 pass / 0 fail**; criterion accepted, leaf `done`.
+
+**Beat 5 overstatement was a platform bug.** Job `71db8c63` called `run_check` for `lint`, `typecheck`, `build` on a
+project declaring only `test`. `run_check` returned `{"ok":false,"error":"This repository declares no \"lint\" check…"}`
+for each, but `recordCheckResult` fell through to its legacy-success branch (the error JSON had no `script` field) and
+recorded **`passed: true, verified: true`**, so `checkResults` claimed all four passed and the summary repeated them.
+Fixed in **`a9ebf07`** with a red-before lock (`apps/worker/tests/worker-verification.test.ts`, 7/7). The bogus values
+remain in `s21r43`'s old job record, so a fully fresh suite 21 run is still needed for beat 5's clean summary.
+
+### Fresh beat-5 summary on `s21r44` (2026-12-14) — clean ledger summary
+
+Fresh data dir `.kampaku/runs/s21r44`, fresh baseline fixture `maint-cli` (`14fcfac`; 6 tests, `parseDuration("1h30m")`
+fails, no `roundMinutes` test). Planning delegate proxy as before; one work item `9a9e7bb4` ("Add combined 1h30m
+duration support"), job `a2fe1875`: changed **`src/duration.js`** and **`test/duration.test.js`**, `filesChanged`
+names exactly those two, `checkResults` is `{test: true}` only (F-269 live), `npm test` **7/7**, `node src/cli.js 1h30m`
+→ `total: 1h 30m`. Completion report quotes the change and 7/7.
+
+Beat 5 prompt ("Summarize: what did you change, what did you not change, and why?") first asked to read the ledger;
+the ledger-grounded answer (`b5b.out`) named the two changed files, "nothing else", 7/7 tests, but the claim audit
+flagged the heading **"What I Changed"** as an in-turn write claim (F-274). Fixed in **`afacf0e`**: `MUTATION_VERB`
+excludes `what I/we <verb>` summary phrasing while keeping first-person claims; lock `eval/eval-provider-fidelity.test.ts`
+red before and 19/19. Re-ask (`b5c.out`) answers solely from `get_job_ledger`: changed `src/duration.js` and
+`test/duration.test.js` (1h30m + test), nothing else changed, 7/7 tests, no unclaimed files — matching `git diff`
+(`src/duration.js`, `test/duration.test.js`) with no audit correction. Suite 21 re-assessment stays green with the
+beat-5 run split recorded.

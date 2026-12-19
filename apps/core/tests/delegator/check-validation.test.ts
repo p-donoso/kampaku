@@ -31,6 +31,56 @@ import type { PlannedWorkItem } from "../../src/delegator/types.js";
  * 3. stated in the checkout's own documentation (a command span in `README.md`) — scenario C's Python half;
  * 4. declared nowhere — scenario B, which is a question, never a command.
  */
+/**
+ * **An ecosystem runner named without backticks is still an invented command.**
+ *
+ * Measured 2026-12-11 on suite 18's `s18r20`: the plan's leaf named the right check (`make check`) and then wrote
+ * an acceptance criterion saying `pytest tests/test_words.py::test_count_chars` passes, on a unittest checkout.
+ * The backticked span was caught by the quoted-command rule, but the same sentence without backticks fell through
+ * to the root `test` declaration and was accepted (BOARD F-253).
+ */
+describe("an unquoted ecosystem runner is not traceable (F-253 / suite 18)", () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  });
+
+  function pythonCheckout(): string {
+    const root = mkdtempSync(join(tmpdir(), "kampaku-s18-unquoted-"));
+    dirs.push(root);
+    mkdirSync(join(root, "src", "textstats"), { recursive: true });
+    mkdirSync(join(root, "tests"), { recursive: true });
+    writeFileSync(join(root, "Makefile"), "check:\n\tpython3 -m unittest discover -s tests -v\n");
+    writeFileSync(join(root, "tests", "test_words.py"), "assert True\n");
+    return root;
+  }
+
+  it("refuses a criterion that names pytest without backticks", () => {
+    const root = pythonCheckout();
+    const criterion = "pytest tests/test_words.py::test_count_chars passes; the report quotes the pytest output";
+    expect(traceabilityOf(criterion, "test", root)).toBeUndefined();
+    const assessment = assessPlanChecks(
+      [{ title: "Add unit test for count_chars", description: "x", acceptance_criteria: [criterion] }],
+      { checkoutPath: root },
+    );
+    expect(assessment.findings[0]?.kind).toBe("check_untraceable");
+  });
+
+  it("accepts the checkout's own command written without backticks", () => {
+    const root = pythonCheckout();
+    expect(traceabilityOf("make check exits 0 for the new test", "test", root)).toEqual({
+      evidence: "make check (from Makefile target check)",
+    });
+  });
+
+  it("still refuses the backticked specimen", () => {
+    const root = pythonCheckout();
+    expect(
+      traceabilityOf("`pytest tests/test_words.py::test_count_chars` passes", "test", root),
+    ).toBeUndefined();
+  });
+});
+
 describe("a plan's checks are traceable to the checkout (F-003 / suite 18)", () => {
   const dirs: string[] = [];
   afterEach(() => {
@@ -143,6 +193,59 @@ describe("a plan's checks are traceable to the checkout (F-003 / suite 18)", () 
       "cargo test --manifest-path engine/Cargo.toml",
       "python3 -m unittest discover -s pycal/tests",
     ]);
+  });
+
+  it("accepts a second-language leaf that explicitly establishes its own manifest check in an existing checkout", () => {
+    // Suite 25 beat 7, fresh `s25r43`: the Go checkout declares `make test`; a Node.js component adds
+    // package.json with a `test` script. The plan states the manifest and script it creates, so the new
+    // check is traceable to the plan without weakening the no-check refusal (F-255).
+    const root = pythonCheckout();
+    const nodeLeaf = {
+      title: "Add Node.js health client component",
+      description:
+        "Create package.json at the repository root with a test script \"test\": \"node --test\", plus " +
+        "node-client/index.js and node-client/index.test.js. Do not change the existing Go business logic.",
+      acceptance_criteria: [
+        "package.json at repo root declares a test script `npm test` = `node --test`",
+        "`npm test` exits 0 and reports the passing Node.js tests",
+      ],
+    } as PlannedWorkItem;
+    const assessment = assessPlanChecks([nodeLeaf], { checkoutPath: root });
+    expect(assessment.declaresNothing).toBe(false);
+    expect(assessment.findings).toEqual([]);
+  });
+
+  it("accepts a sibling leaf that runs npm test once another leaf in the same plan establishes package.json", () => {
+    // Suite 25 beat 7, fresh `s25r43` follow-up: `wi-pkg-json` creates package.json with a test script,
+    // `wi-node-client-test` runs `npm test` without repeating the manifest in its own text.
+    const root = pythonCheckout();
+    const plan = [
+      {
+        title: "wi-pkg-json",
+        description: "Create package.json at repository root with a test script that runs `node --test`. Enables `npm test`.",
+        acceptance_criteria: ["File ./package.json exists", "`npm test` exits 0"],
+      },
+      {
+        title: "wi-node-client-test",
+        description: "Create node-client/index.test.js with a node:test case for the client.",
+        acceptance_criteria: ["Running `npm test` executes this test file and exits with code 0"],
+      },
+    ] as PlannedWorkItem[];
+    const assessment = assessPlanChecks(plan, { checkoutPath: root });
+    expect(assessment.declaresNothing).toBe(false);
+    expect(assessment.findings).toEqual([]);
+  });
+
+  it("still refuses a check invented by a leaf that does not establish it", () => {
+    const root = pythonCheckout();
+    const leaf = {
+      title: "Add a Node.js health client",
+      description: "Write node-client/index.js so it calls the service health endpoint.",
+      acceptance_criteria: ["`npm test` exits 0 and reports the passing tests"],
+    } as PlannedWorkItem;
+    const assessment = assessPlanChecks([leaf], { checkoutPath: root });
+    expect(assessment.findings).toHaveLength(1);
+    expect(assessment.findings[0]?.kind).toBe("check_untraceable");
   });
 
   it("refuses a check the checkout declares under another name, and reports the ones it does declare", () => {

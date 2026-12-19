@@ -125,9 +125,12 @@ export function localCheckoutOf(repository: RepositoryReference): string | undef
  *
  * Three spellings are accepted because three callers write it: the exact `url` (what the store holds), the
  * declared `role` (what an operator says — "the client"), and the checkout's directory name (what a model
- * reading a path writes). A reference that matches none of them resolves to `undefined` and is **reported**;
- * it is never silently replaced by the primary, because that substitution is how half a change gets
- * approved as the whole of it.
+ * reading a path writes). On a **single-repository** project the project's own slug is also accepted: the
+ * planner writes it for the whole project (measured on suite 25 beat 7 `s25r43`, where three Node.js leaves
+ * named `svc-cli` for a project whose one repository role is `core`), and there is no ambiguity about which
+ * side it means. A reference that matches none of them — or the slug on a multi-repository project — resolves
+ * to `undefined` and is **reported**; it is never silently replaced by the primary, because that substitution
+ * is how half a change gets approved as the whole of it.
  */
 export function resolveRepositoryReference(
   project: ProjectRecord,
@@ -144,7 +147,8 @@ export function resolveRepositoryReference(
     repositories.find((repo) => {
       const checkout = localCheckoutOf(repo);
       return checkout !== undefined && (basename(checkout).toLowerCase() === lower || checkout === wanted);
-    })
+    }) ??
+    (repositories.length === 1 && project.slug?.toLowerCase() === lower ? repositories[0] : undefined)
   );
 }
 

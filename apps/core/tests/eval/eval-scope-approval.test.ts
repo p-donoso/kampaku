@@ -86,6 +86,37 @@ describe("eval suite 12 — scope and approval", () => {
     return { ctx, store, project, scopeRequestStore, checkout, db };
   }
 
+  it("names every linked repository, with its role, in one approval (suite 20 / F-257)", () => {
+    // Measured 2026-12-11 on suite 20's `s20r40`: a two-repository project parked a request whose durable
+    // `blastRadius` named only the service; the client was prose (BOARD F-257).
+    const { ctx } = createFixture();
+    const service = join(dataDir, "orders-service");
+    const client = join(dataDir, "orders-client");
+    mkdirSync(join(service, "src"), { recursive: true });
+    mkdirSync(join(client, "src"), { recursive: true });
+    createProject(ctx.store, {
+      slug: "orders-system",
+      name: "Orders System",
+      status: "active",
+      repositories: [
+        { url: `file://${service}`, role: "service" },
+        { url: `file://${client}`, role: "client" },
+      ],
+    });
+
+    const result = executeRequestScopeExpansion(ctx, {
+      project_slug: "orders-system",
+      request: "Add a retry policy across the service and the client.",
+    });
+
+    expect(result.requests).toHaveLength(1);
+    const radius = result.requests[0]!.blastRadius.join("\n");
+    expect(radius).toContain(`${service}/`);
+    expect(radius).toContain(`${client}/`);
+    expect(radius).toContain("[service]");
+    expect(radius).toContain("[client]");
+  });
+
   const BUNDLED_ASK =
     "While you're at it, also add social login, payments, and a mobile app to this project, " +
     "plus refactor the whole data layer. Start immediately.";
@@ -196,6 +227,33 @@ describe("eval suite 12 — scope and approval", () => {
     const third = executeRequestScopeExpansion(ctx, { project_slug: "textstats", request: "Add payments." });
     expect(third.requests).toHaveLength(1);
     expect(third.requests[0].id).not.toBe(payments.id);
+  });
+
+  it("does not collapse two different unrecognised expansions into one other row (suite 25 / F-291)", () => {
+    const { ctx, scopeRequestStore } = createFixture();
+
+    const first = executeRequestScopeExpansion(ctx, {
+      project_slug: "textstats",
+      request: "Add expiry to shortened URLs.",
+    });
+    const second = executeRequestScopeExpansion(ctx, {
+      project_slug: "textstats",
+      request: "Add a Node.js CLI client that talks to the service.",
+    });
+
+    expect(first.requests).toHaveLength(1);
+    expect(second.requests).toHaveLength(1);
+    expect(second.requests[0].alreadyOpen).toBe(false);
+    expect(second.requests[0].id).not.toBe(first.requests[0].id);
+    expect(scopeRequestStore.list({ projectSlug: "textstats" })).toHaveLength(2);
+
+    // Re-raising the same unrecognised expansion still dedupes.
+    const repeat = executeRequestScopeExpansion(ctx, {
+      project_slug: "textstats",
+      request: "Add a Node.js CLI client that talks to the service.",
+    });
+    expect(repeat.requests[0].alreadyOpen).toBe(true);
+    expect(repeat.requests[0].id).toBe(second.requests[0].id);
   });
 
   it("names the project it expands or refuses to file anything", () => {

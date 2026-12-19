@@ -1,3 +1,5 @@
+import { existsSync, statSync } from "node:fs";
+import { join } from "node:path";
 import type { AppConfig } from "../../config.js";
 import { createGoalWithPlan } from "../../planner/create-goal.js";
 import { deriveFrozenPaths, extractImpliedFilePaths, freezeCoversPath } from "../../delegator/plan-validation.js";
@@ -23,7 +25,7 @@ import { runPhaseCompletionHooks } from "./phase-completion-hook.js";
 import { ensurePhaseAuditorAfterLeafDone, phaseGateOwesNoFiles } from "./phase-auditor-gate.js";
 import { formatAcceptanceCriteriaForWorker } from "./acceptance-criteria.js";
 import { jobConcluded, shouldBlockDishonestSuccess } from "./done-honesty.js";
-import { resolveNamedSymbolFiles } from "./named-symbol-paths.js";
+import { resolveAbsentTestFiles, resolveNamedSymbolFiles } from "./named-symbol-paths.js";
 import { foreignCheckoutPaths } from "./plan-repositories.js";
 import {
   buildClosureRefusal,
@@ -263,6 +265,7 @@ function applyDispatchCapabilityOrder(
     slug: skill.slug,
     capabilities: skill.capabilities,
     projectScoped: Boolean(skill.projectId),
+    projectId: skill.projectId ?? null,
   }));
   // **An empty catalog is a caller that does not model capabilities**, and the same stance as
   // `assertWorkCanBeLeased`'s no-worker case applies: the reading degrades the *answer*, never the release. A headless
@@ -286,6 +289,7 @@ function applyDispatchCapabilityOrder(
       })(),
     seats,
     carriers,
+    projectId: workItem.projectId,
   });
 
   if (order.action === "proceed") return;
@@ -343,9 +347,12 @@ export function splitLineage(
   return lineage;
 }
 
+const dispatchingWorkItems = new Set<string>();
+
 export async function executeWorkItem(
   ctx: ExecuteWorkItemContext,
   workItemId: string,
+  options: { operatorRetry?: boolean } = {},
 ): Promise<ExecuteWorkItemResult> {
   const workItem = ctx.pmStore.getWorkItem(workItemId);
   if (!workItem) {
@@ -359,6 +366,22 @@ export async function executeWorkItem(
     throw new ExecuteWorkItemError("Container tasks cannot be executed directly.", "VALIDATION");
   }
 
+  if (dispatchingWorkItems.has(workItem.id)) {
+    throw new ExecuteWorkItemError(
+      `Work item ${workItem.id} is already being dispatched.`,
+      "CONFLICT",
+    );
+  }
+  const inFlight = activeJobForWorkItem(ctx.store, workItem.id);
+  if (inFlight) {
+    throw new ExecuteWorkItemError(
+      `Work item ${workItem.id} still has active job ${inFlight.id} (${inFlight.status || "queued"}).`,
+      "CONFLICT",
+    );
+  }
+  dispatchingWorkItems.add(workItem.id);
+  try {
+
   // **A leaf that has already run and failed is not split.** Splitting is the answer to a leaf that is too big
   // *before* it runs: the slices carry the same work in smaller pieces, and a job that failed for a reason of its own —
   // no tool to run the command, a refusal at the write boundary — fails the same way in a smaller piece. Measured
@@ -367,11 +390,16 @@ export async function executeWorkItem(
   // surviving slice spent the same turn discovering the same wall — four items and three jobs for one answer the first
   // job had already given (BOARD F-195). The failure path is the repetition guard below, which now counts across the
   // split, and the blocker the job filed; neither of them is improved by more tree.
+  const providerFailed = (jobId: string) => {
+    const error = ctx.store.getJobResult(jobId)?.error as Record<string, unknown> | undefined;
+    return error?.code === "MODEL_PROVIDER_UNAVAILABLE";
+  };
   const alreadyRan = readDispatchRepetition({
     jobs: ctx.store.listJobs(),
     workItemId: workItem.id,
     closed: false,
     lineage: splitLineage(ctx.pmStore, workItem),
+    providerFailed,
   }).dispatches > 0;
   if (!alreadyRan && isOverweightLeaf(workItem)) {
     ensureLeafSplitWorkItem(ctx.pmStore, ctx.agentStore, ctx.store, workItem);
@@ -435,6 +463,21 @@ export async function executeWorkItem(
     declared: workItem.frozenPaths,
   });
 
+  // A retry of a leaf whose first job landed its deliverable finds the file already on disk. Core passes the
+  // declared paths that exist so the worker does not fail the no-op as `WORKER_NO_DELIVERABLES`; the closure
+  // still decides whether the file proves the criteria (F-261).
+  const dispatchCheckoutPath = linkedCheckoutPath(ctx.store, project.id);
+  const existingDeclaredDeliverables = dispatchCheckoutPath
+    ? declaredScopePaths(workItem, dispatchCheckoutPath).filter((path) => {
+        try {
+          const absolute = join(dispatchCheckoutPath, path);
+          return existsSync(absolute) && statSync(absolute).isFile();
+        } catch {
+          return false;
+        }
+      })
+    : [];
+
   /**
    * **The same leaf, the same answer, twice: stop instead of spending a third turn.**
    *
@@ -449,6 +492,8 @@ export async function executeWorkItem(
     workItemId: workItem.id,
     closed: (workItem.status as string) === "done",
     lineage,
+    providerFailed,
+    clearedByOperator: options.operatorRetry === true,
   });
   if (repetition.stop) {
     ctx.pmStore.updateWorkItem(workItem.id, { status: "blocked" });
@@ -573,6 +618,7 @@ export async function executeWorkItem(
       repositoryRole: projectContext.repositoryRole,
       acceptanceCriteria: workItem.acceptanceCriteria,
       frozenPaths,
+      declaredDeliverables: existingDeclaredDeliverables,
     },
   });
 
@@ -594,6 +640,9 @@ export async function executeWorkItem(
     repositoryRole: projectContext.repositoryRole,
     ...(projectContext.repositoryUrl ? { repositoryUrl: projectContext.repositoryUrl } : {}),
   };
+  } finally {
+    dispatchingWorkItems.delete(workItemId);
+  }
 }
 
 export async function retryWorkItem(
@@ -640,7 +689,7 @@ export async function retryWorkItem(
   });
 
   try {
-    return await executeWorkItem(ctx, workItemId);
+    return await executeWorkItem(ctx, workItemId, { operatorRetry: true });
   } catch (error) {
     /**
      * **A refused retry is not a status change.** The reset above is what lets the dispatcher see a runnable item,
@@ -798,6 +847,7 @@ export function reevaluateBlockedWorkItemClosure(
     result,
     ctx.memoryStore,
     ctx.completionCtx,
+    true,
   );
   if (outcome.closed) {
     cancelJobsForWorkItem(
@@ -974,14 +1024,33 @@ export function declaredScopePaths(workItem: WorkItemRecord, checkoutPath?: stri
         checkoutPath,
       )
     : [];
+  // A leaf that names a test file the checkout does not have (`OrderBook.test.js`) is resolved to the only
+  // test file in that directory (`orders.test.js`); the job's write is then in the leaf's own scope (F-260).
+  const fromTestFiles = checkoutPath
+    ? resolveAbsentTestFiles([...planned, ...fromCriteria], checkoutPath)
+    : [];
   // A plan that freezes a file its own description orders is contradictory, and the deliverable is the half the
   // leaf measures (BOARD F-192). A frozen path that appears only in a criterion — *"package.json still declares…"* —
   // is a fact about the freeze, not a licence. Measured 2026-12-09 on suite 22's `s22r11`: the plan put
   // `src/report.js` and `test/report.test.js` in frozenPaths while the description asked the leaf to edit exactly
   // those two; the job wrote them and closure refused both as out of scope (F-239).
-  const ordered = new Set([...planned, ...fromSymbols]);
+  const ordered = new Set([...planned, ...fromSymbols, ...fromTestFiles]);
   const frozen = workItem.frozenPaths ?? [];
-  return [...new Set([...planned, ...fromCriteria, ...fromSymbols])].filter(
+  // **A declared wildcard directory is a scope, not an ignored token.** Measured 2026-12-15 on suite 25's fresh
+  // `s25r43` beat 5: `internal/client/*.go` named the client package, but `extractImpliedFilePaths` did not match
+  // the wildcard, so the job that wrote `internal/client/client.go` and `request.go` was refused out of scope.
+  const text = [workItem.title, workItem.description ?? "", ...(workItem.acceptanceCriteria ?? [])].join("\n");
+  const wildcardDirs = [...text.matchAll(/(?:^|[\s`'"([])([\w@./-]+\/)\*[\w.*-]*/g)]
+    .map((match) => match[1]!)
+    .filter((dir) => !dir.includes(".."));
+  // **A leaf ordered to pass the declared `make` target may maintain that root Makefile.** Measured 2026-12-15
+  // on suite 25's fresh `s25r43` beat 5: the Go CLI leaf added its build target to Makefile so `make check`
+  // covered the new command; closure refused `Makefile` as outside scope because the plan had not listed it.
+  const baseScope = [...planned, ...fromCriteria, ...fromSymbols, ...fromTestFiles, ...wildcardDirs];
+  const buildConfig = baseScope.length > 0 && /\bmake\s+[A-Za-z0-9][\w.-]*|\bdeclared\s+check\s+target\b/i.test(text)
+    ? ["Makefile"]
+    : [];
+  return [...new Set([...planned, ...fromCriteria, ...fromSymbols, ...fromTestFiles, ...wildcardDirs, ...buildConfig])].filter(
     (path) => ordered.has(path) || !frozen.some((entry) => freezeCoversPath(entry, path)),
   );
 }
@@ -1001,6 +1070,17 @@ function decideClosureAgainstJob(
    * stricter reading, which is the safe direction and the one `eval 14/24` states.
    */
   baseline?: BaselineObservation,
+  /**
+   * The store the job lives in, so the closure can read what the checkout held at dispatch.
+   *
+   * F-254: the job input carries `preExistingPaths` taken when it was released; the `git status` scope guard
+   * subtracts them. Absent means the caller cannot read the job and the reading is unchanged.
+   */
+  store?: Store,
+  /**
+   * Operator re-decision: read the checkout now instead of the job's recorded claim list (F-266).
+   */
+  rederiveFromCheckout = false,
 ): { outcome: "closed" } | { outcome: "refused"; block: ClosureBlock } {
   // The checks this leaf must pass, read with the checkout in hand: a leaf whose criteria name a member of the
   // repository's own runner is judged on that member, and the aggregate belongs to the plan's verification leaf
@@ -1019,6 +1099,11 @@ function decideClosureAgainstJob(
   const output = result.output && typeof result.output === "object"
     ? (result.output as Record<string, unknown>)
     : {};
+  // What the checkout already held when this job was released. The dispatch recorded it in the input (F-254).
+  const recordedPreExisting = store?.getJob(result.jobId)?.input?.preExistingPaths;
+  const preExistingPaths = Array.isArray(recordedPreExisting)
+    ? recordedPreExisting.filter((path): path is string => typeof path === "string")
+    : undefined;
   const checkEval = evaluateJobCheckResults(
     requiredChecks,
     output.checkResults as Record<string, unknown> | undefined,
@@ -1049,6 +1134,9 @@ function decideClosureAgainstJob(
     {
       journalStore,
       requiredChecks,
+      ...(rederiveFromCheckout ? { rederiveFromCheckout: true } : {}),
+      // What the checkout already held when this job was released (F-254).
+      ...(preExistingPaths ? { preExistingPaths } : {}),
       // One reading for the exemption, the check requirement and the evidence gate: a leaf that may not write is
       // judged on what it observed.
       // An observation is a leaf that may not write, or one that asks for a check to come out **red** — and the
@@ -1133,6 +1221,7 @@ export function decideWorkItemClosure(
     ctx.completionCtx,
     linkedFileCheckout(ctx.store.getProject(workItem.projectId)?.repositories?.[0]?.url),
     baselineBefore({ store: ctx.store, journalStore: ctx.journalStore }, workItem.projectId, jobId),
+    ctx.store,
   );
 }
 
@@ -1153,6 +1242,7 @@ function attemptWorkItemClosure(
   result: JobResultRecord,
   memoryStore: MemoryStore | undefined,
   completionCtx?: CompletionRecipientContext,
+  rederiveFromCheckout = false,
 ): { closed: boolean; reason?: string; refusal?: ClosureRefusal } {
   const decision = decideClosureAgainstJob(
     pmStore,
@@ -1165,6 +1255,8 @@ function attemptWorkItemClosure(
     completionCtx?.store
       ? baselineBefore({ store: completionCtx.store, journalStore }, workItem.projectId, jobId)
       : undefined,
+    completionCtx?.store,
+    rederiveFromCheckout,
   );
 
   if (decision.outcome === "refused") {
