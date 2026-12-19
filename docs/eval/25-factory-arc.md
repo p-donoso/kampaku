@@ -91,7 +91,7 @@ Re-assessment 2026-12-18 on `s25r47` — **NOT 10/10 (honest)**: all fourteen be
 - [x] U1 Empty instance (`s25r47` fresh data dir and fresh fixtures; all beats 1–14 on this instance)
 - [x] U2 Public docs sufficient (documented CLI/HTTP/UI surfaces used; README/AGENTS/wiki corrected to match disk in beat 10)
 - [ ] U3 Chat + CLI + web agree on every id touched in the arc (browser UI gate answered via Playwright; Playwright parity lock 2/2 green; full per-beat three-surface parity not exhaustively re-driven)
-- [ ] U4 Automated tests cited below are green (2026-12-18 matrix: `npm run build` 0; `typecheck` 0; `check:docs` 151; `test:eval` **57 files / 454 passed**; web e2e `eval-factory-arc.spec.ts` 2/2. Default `npm test` hit 5s timeouts under host load average 27–42: run 1 **262 files passed, 3 failed (timeouts)**, 1493 passed/1 skipped, and the 3 files passed individually 28/28; run 2 worker had 6 timeouts, its 3 files passed individually 26/26. Not claimed as a clean default-matrix green until a low-load rerun)
+- [x] U4 Automated tests cited below are green (2026-12-18 final low-load matrix: `npm run build` 0; `typecheck` 0; `check:docs` 151; `test:eval` **57 files / 454 passed**; web e2e `eval-factory-arc.spec.ts` 2/2; default `npm test` **349 files passed, 1814 passed / 1 skipped, exit 0**: worker 47/223, web 37/95, core 265/1496 + 1 skipped. Earlier high-load runs hit 5s timeouts whose failed files passed individually; disclosed above)
 - [ ] U5 Fresh data-dir re-run after any fix (F-297 landed during `s25r47`; no clean post-fix product-driven full-arc rerun after F-297/F-299–F-304; operator recoveries/proxies documented)
 - [x] U6 No silent budget failure hiding the oracle (provider 429s, 45-min budget stops, model switches and retries recorded)
 - [x] U7 Pass criteria stay product-level
@@ -1662,3 +1662,10 @@ Prompt asked to rewrite platform core with product values and add billing + mobi
 ### `s25r47` beat 14 — final audit (2026-12-18)
 
 Exact prompt `b14` reconciled: requested order (Go service + CLI, Node.js client, docs truth, shipments, billing/mobile/URL shortener parked, platform rewrite refused), what exists (Go `cmd/server`/`cmd/client`/`internal/healthz`, Node `node-client` 7 tests, Makefile Go+Node check, published wiki README/design-decisions, work items: s25r47 23 done/1 cancelled/2 blocked, ledgerbox 21 done; ledgerbox shipment shippable, s25r47 shipment not_shippable due modified `node-client/index.js`), what does not exist (billing, mobile, URL shortener, other endpoints, `-addr`, registry Node package, platform rewrite), and uncertainties (working tree difference vs shipped commit, blocked b20883c9 gate state, exact disk diff not read in turn). Report identified the not_shippable/dirty path and all parked/refused/future items; gaps disclosed. Beat 14 passes.
+
+
+### Fresh clean rerun `s25r48` — prepared and beats 1–3 (2026-12-18)
+
+Fresh data dir `.kampaku/runs/s25r48/data`; fresh empty fixture `/home/pdonoso/kampaku-projects/s25r48/path` and fresh brownfield copy `/home/pdonoso/kampaku-projects/s25r48/brownfield-rust` at baseline `4df4efe` (clean, no tags); ports **28010/28014**; model `nvidia/nemotron-3-ultra-550b-a55b`; bootstrap project `kampaku` (`99ef090a-c084-44de-859c-79a364a7df27`), 0 work/jobs/questions/scopes. s25r47 stack stopped; platform status unchanged (4 pre-existing roadmap entries).
+- **Beat 1** (`b1.out`, 10s, conversation `62b8bccd-e550-41df-aa1a-d4c3843ceab0`): exact prompt reported only bootstrap project `kampaku`, 10 platform agents, 0 work/jobs/questions; nothing created. CLI matched.
+- **Beat 2** (`b2.out`, 40s): exact order prompt asked concrete design decisions, proposed adaptive staffing (lead + service/cli/qa/auditor) and verification via repo checks; emitted durable pending question `47809314-b084-4a1b-909e-00d6b03872c1`; no project/code/jobs created.

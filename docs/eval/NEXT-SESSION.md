@@ -30,7 +30,7 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 | 22 | **10/10 re-assessment** — beats 4–6 green on `s22r45` (dotenv 18.0.10 + quiet:true, tests 6/6, license report via installed metadata); beats 1–2 `s22r40`, beat 3 `s22r42` | F-259/F-270/F-271/F-272 resolved; F-273 stall observation #235 open non-blocking; plan operator-applied |
 | 23 | **10/10** | tag `2eca05a`, clean-clone reproduction, sabotage |
 | 24 | **10/10** | cuts 1–6 re-driven; 7–8 unchanged code, `s24r5` |
-| 25 | **s25r47 beats 1–14 measured, NOT 10/10 honest**: all beats have evidence; both shipments verify (s25r47 tag kampaku-ship-20261218T232923Z-e49931b, ledgerbox kampaku-ship-20261218T232952Z-a295f15), sabotage detected in b12c, beat 13/14 green; U3/U4/U5 and clean product-driven arc remain open; F-299–F-304 + recoveries disclosed; branch not merged to main | clean post-fix rerun when provider stable/low load; then decide 10/10 and merge |
+| 25 | **s25r48 clean rerun in progress + U4 green**: final matrix build/typecheck/check:docs/test:eval/web-e2e/default `npm test` 349 files/1814 passed 1 skipped exit 0; s25r48 beats 1–2 green on fresh data dir 28010/28014, b3 running; s25r47 NOT 10/10 disclosed | finish s25r48 beats 3–14 clean; then decide 10/10 and merge |
 
 No suite is unmeasured. `s08r41` is the fresh execution: the plan was operator-applied (429 / lead session limit) and correctly scoped, both jobs succeeded, both leaves closed, `make check` 6/6. `s08r29` remains the product-authored 10/10 on the same tree.
 
