@@ -1875,3 +1875,7 @@ Prepared fresh data dir `.kampaku/runs/s25r51/data`, empty fixture `/home/pdonos
 #### `s25r51` beat 5b — health logic job succeeded, manual-evidence answer, `b5c` (2026-12-22)
 
 `b5b` (251s) executed `create-health-logic` (`f1539f68`): job `bcb77a37` **succeeded**, `internal/health/health.go` created with `HealthHandler`/`Check`; leaf blocked on manual-evidence question `09805e6a` (ac-1 file/functions). Operator verified file and answered accepted; launched `b5c` (background PID 610357) to finish remaining first-slice leaves (server entry, CLI entry, health/CLI tests, Makefile, README). `make check` still old scaffold-style placeholder; no 10/10 claim; `main` unmerged.
+
+#### `s25r51` beat 5c — Phase 1 audit done, step limit hit, `b5d` retry phases 2–5 (2026-12-22)
+
+`b5c` (156s) reported hitting the 48-call step limit before phases 2–5; audit job `2660b775` (Phase 1 audit `8a27fbc0`) **succeeded**, so Phase 1 and audit are done; remaining 6 leaves (server, CLI, health tests, CLI tests, makefile, readme) still todo; 3 jobs succeeded total; 0 questions/blockers. Operator launched `b5d` (background PID 620011) to retry phases 2–5 only. s25r51 remains recovery-contaminated; no 10/10 claim; `main` unmerged.
