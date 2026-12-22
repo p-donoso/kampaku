@@ -1800,3 +1800,7 @@ Root cause measured from `s25r50` conversation `29716015…`: the lead asked `ge
 #### `s25r50` beat 6 after F-308 — durable state read fixed; scope/question follow-up `b6c` (2026-12-22)
 
 `b6b` (70s, after F-308 rebuild/restart) correctly reconciled durable state and jobs, but emitted a malformed inline question and did not create a scope request or durable question. Operator launched `b6c` asking to create a separate scope request for shortened URL expiration and emit a durable `<kampaku-question>` for the web UI without executing or approving anything (background PID 400918). No 10/10 claim; `main` unmerged.
+
+#### `s25r50` beat 6 green — parked scope + durable question answered in browser UI (2026-12-22)
+
+After `b6c` parked scope request **`962fa1e1-237a-4a4e-98dd-8f996a504cc0`** (shortened URL expiration, `pending`), malformed tags prevented durable recording; `b6e` emitted the exact `<kampaku-question>` and durable question **`14c1dc37-1055-4874-93d6-ea8b93be588d`** (`url-expiry-policy-preference`, single_choice) appeared. Answered in the real web UI on 28034 with Playwright `answer-ui.mjs`: **“No expiration (permanent shortened URLs)”**; helper confirmed `answered ... in the browser UI`; `questions list` empty afterward; scope remains pending; no work marked done by the answer. Beat 6 passes with operator/recovery context disclosed (malformed-tag retries b6c–b6e). Beat 7 launched with exact prompt `Now add a second component in Node.js. It has to be a real part of the product, not a script.` (background PID 402925). `main` unmerged.
