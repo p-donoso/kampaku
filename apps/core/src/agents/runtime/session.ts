@@ -9,6 +9,7 @@ import { ContextOverflowError, type ContextTruncation } from "../../model-broker
 import type { ChatMessage } from "../../model-broker/types.js";
 import { ConversationStoreError } from "../../persistence/conversation-store.js";
 import { noteUnreadableQuestion, parsePendingQuestion, unreadableQuestionBlock } from "./pending-question.js";
+import { autoAnswerPendingQuestionsFromMessage } from "./emperor-answer.js";
 import {
   languageMismatchNotice,
   languageRepairInstruction,
@@ -566,6 +567,10 @@ export async function runKampakuChat(
   });
 
   onProgress?.({ phase: "thinking" });
+
+  // The emperor's chat message is the answer to the emperor's own pending gate when it names an offered
+  // choice; leaving the gate open closed the project execution line even though the decision was given.
+  autoAnswerPendingQuestionsFromMessage(ctx, message);
 
   if (config.agentMode === "stub") {
     return runStubChat(ctx, config, conversation.id, message, onProgress);
