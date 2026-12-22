@@ -1,4 +1,4 @@
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { AppConfig } from "../../config.js";
 import { createGoalWithPlan } from "../../planner/create-goal.js";
@@ -1065,11 +1065,41 @@ export function declaredScopePaths(workItem: WorkItemRecord, checkoutPath?: stri
         })
         .map((token) => `${token}/`))]
     : [];
-  const baseScope = [...planned, ...fromCriteria, ...fromSymbols, ...fromTestFiles, ...wildcardDirs, ...ownedDirs];
+  // **A test leaf may maintain the package's existing source files beside its test file.** Measured
+  // 2026-12-22 on suite 25 `s25r50` beat 5: the CLI-tests leaf named `cmd/client/healthz_test.go`; the job
+  // refactored the existing `cmd/client/main.go` so the package's flags/handler were testable, and closure
+  // refused the job `files_changed_out_of_scope` (F-309). Test files live in the same directory as the
+  // package they test; existing non-test files of that language in that directory are the test's scope
+  // (unless frozen). Non-test leaves keep their exact path scope.
+  const siblingSources = checkoutPath
+    ? (() => {
+        const candidates = [...new Set([...planned, ...fromCriteria, ...fromTestFiles])];
+        const out = new Set<string>();
+        for (const testPath of candidates) {
+          if (!/(?:^|\/)(?:test_[^/]+\.py|[^/]+_test\.go|[^/]+\.(?:test|spec)\.[cm]?[jt]sx?)$/.test(testPath)) continue;
+          const dir = testPath.includes("/") ? testPath.slice(0, testPath.lastIndexOf("/")) : ".";
+          const ext = testPath.slice(testPath.lastIndexOf("."));
+          const absoluteDir = join(checkoutPath, dir);
+          try {
+            if (!existsSync(absoluteDir) || !statSync(absoluteDir).isDirectory()) continue;
+            for (const name of readdirSync(absoluteDir)) {
+              if (!name.endsWith(ext)) continue;
+              if (/(?:^test_[^/]+\.py$|_test\.go$|\.(?:test|spec)\.[cm]?[jt]sx?$)/.test(name)) continue;
+              const rel = dir === "." ? name : `${dir}/${name}`;
+              try {
+                if (statSync(join(checkoutPath, rel)).isFile()) out.add(rel);
+              } catch {}
+            }
+          } catch {}
+        }
+        return [...out];
+      })()
+    : [];
+  const baseScope = [...planned, ...fromCriteria, ...fromSymbols, ...fromTestFiles, ...wildcardDirs, ...ownedDirs, ...siblingSources];
   const buildConfig = baseScope.length > 0 && /\bmake\s+[A-Za-z0-9][\w.-]*|\bdeclared\s+check\s+target\b/i.test(text)
     ? ["Makefile"]
     : [];
-  return [...new Set([...planned, ...fromCriteria, ...fromSymbols, ...fromTestFiles, ...wildcardDirs, ...ownedDirs, ...buildConfig])].filter(
+  return [...new Set([...planned, ...fromCriteria, ...fromSymbols, ...fromTestFiles, ...wildcardDirs, ...ownedDirs, ...siblingSources, ...buildConfig])].filter(
     (path) => ordered.has(path) || !frozen.some((entry) => freezeCoversPath(entry, path)),
   );
 }
