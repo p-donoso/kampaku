@@ -141,7 +141,7 @@ async function parsePlanResponse(
         validation_error: first.error instanceof Error ? first.error.message.slice(0, 600) : String(first.error),
       }),
     },
-  ]);
+  ], { deadlineAt: turn?.deadlineAt });
   const repaired = attempt(repair.content);
   if (!("error" in repaired)) return repaired;
   throw repaired.error;
@@ -217,7 +217,7 @@ export async function decomposeIntent(options: DecomposeIntentOptions): Promise<
           granularity,
         }),
       },
-    ]);
+    ], { deadlineAt: options.turn?.deadlineAt });
 
     // Through `parsePlannedProject`, not `plannedProjectSchema.parse`: a model that writes `"parent_ref":
     // null` for a parentless node is saying what it means, and the bare parse threw the whole plan away for

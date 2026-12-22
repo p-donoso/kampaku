@@ -405,7 +405,7 @@ export async function planAndDelegate(
           validation_issues: formatPlanValidationIssues(validation.issues),
         }),
       },
-    ]);
+    ], { deadlineAt: input.turn?.deadlineAt });
     const repaired = parsePlannedProject(JSON.parse(repair.content));
     if (input.projectSlug && repaired.project) repaired.project.slug = input.projectSlug;
     preparedPlan = { ...repaired, work_items: assignFormalPhaseKeys(repaired.work_items) };
@@ -823,6 +823,7 @@ export async function planAndDelegate(
     intent: input.intent,
     pmStore: ctx.pmStore,
     skillStore: ctx.skillStore,
+    turn: input.turn,
   });
 
   const workItemIdByTitle = new Map<string, string>();

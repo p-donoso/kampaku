@@ -11,6 +11,7 @@ import {
 import type { PlannedWorkItem } from "./types.js";
 import type { PmStore } from "../persistence/pm-store.js";
 import type { SkillStore } from "../persistence/skill-store.js";
+import type { TurnDeadline } from "../agents/runtime/turn-budget.js";
 
 export interface MatchAgentResult {
   agent: AgentRecord;
@@ -28,6 +29,8 @@ export interface MatchAgentOptions {
   pmStore?: PmStore;
   skillStore?: SkillStore;
   capacityLimit?: number;
+  /** The turn's clock, so routing cannot outlive the turn that asked for the plan. */
+  turn?: TurnDeadline | undefined;
 }
 
 const DOMAIN_KEYWORDS: Array<{ words: string[]; slugHints: string[] }> = [
@@ -266,7 +269,7 @@ export async function matchAgentsBatch(
           })),
         }),
       },
-    ]);
+    ], { deadlineAt: options.turn?.deadlineAt });
 
     const parsed = JSON.parse(response.content) as {
       assignments?: Array<{ title?: string; agent_slug?: string; reason?: string }>;
