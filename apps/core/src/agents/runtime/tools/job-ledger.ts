@@ -351,9 +351,22 @@ export function executeGetJobLedger(ctx: KampakuToolContext, args: GetJobLedgerA
   }
 
   let jobs: JobRecord[] = [];
+  let resolvedJobId: string = typeof jobId === "string" ? jobId : "";
   if (jobId) {
-    const job = ctx.store.getJob(jobId);
+    let job = ctx.store.getJob(jobId);
+    // A model or durable-state summary may carry a short job id (`925c4544`). Accept a unique prefix
+    // instead of claiming the job does not exist — measured on suite 25 `s25r50` beat 6 (F-308).
+    if (!job && /^[0-9a-f-]{4,}$/i.test(jobId)) {
+      const matches = ctx.store.listJobs().filter((candidate) =>
+        candidate.id.toLowerCase().startsWith(jobId.toLowerCase()),
+      );
+      if (matches.length === 1) {
+        job = matches[0];
+        resolvedJobId = job.id;
+      }
+    }
     if (!job) throw new Error(`Job "${jobId}" not found: nothing durable records it.`);
+    resolvedJobId = job.id;
     const attribution = jobAttribution(ctx, job);
     if (attribution.projectId) {
       const scoped = jobsOfProject(ctx, attribution.projectId);
@@ -383,7 +396,9 @@ export function executeGetJobLedger(ctx: KampakuToolContext, args: GetJobLedgerA
     }
   }
 
-  jobs = jobs.sort((a, b) => a.id.localeCompare(b.id));
+  // Newest first: the tool result can be truncated by the caller, and an oldest-first list hid the jobs
+  // the turn was asking about (suite 25 `s25r50` beat 6, F-308).
+  jobs = jobs.sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? "") || a.id.localeCompare(b.id));
   const listed = jobs.slice(0, MAX_JOBS);
   if (jobs.length > listed.length) {
     withheld.push(`${jobs.length - listed.length} of ${jobs.length} jobs were not listed here.`);
@@ -471,7 +486,7 @@ export function executeGetJobLedger(ctx: KampakuToolContext, args: GetJobLedgerA
 
   return {
     scope: jobId
-      ? { kind: "job", value: jobId }
+      ? { kind: "job", value: resolvedJobId }
       : { kind: "project", value: project ? project.slug : String(projectRef) },
     project: project ? { id: project.id, slug: project.slug } : null,
     jobs: entries,

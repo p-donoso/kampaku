@@ -248,6 +248,32 @@ describe("job ledger — what a job landed, checked against the checkout", () =>
     }
   });
 
+  it("resolves a unique job id prefix so a short durable id still reads", () => {
+    const { jobId } = projectWithAJob();
+    const ledger = executeGetJobLedger(context!.toolContext, { job_id: jobId.slice(0, 5) });
+    expect(ledger.scope).toEqual({ kind: "job", value: jobId });
+    expect(ledger.jobs.map((job) => job.jobId)).toEqual([jobId]);
+  });
+
+  it("lists the newest jobs first so a truncated read keeps the recent work", () => {
+    const { projectSlug, jobId, workItemId } = projectWithAJob();
+    context!.store.createJob({
+      id: "job-2",
+      taskId: "task-2",
+      status: "failed",
+      capabilities: ["code.agent"],
+      input: {
+        repositoryPath: checkout!,
+        project: { id: "project-1", slug: projectSlug },
+        context: { workItemId },
+      },
+      createdAt: new Date(Date.parse(new Date().toISOString()) + 60_000).toISOString(),
+    });
+    const ledger = executeGetJobLedger(context!.toolContext, { project_slug_or_id: projectSlug });
+    expect(ledger.jobs[0]?.jobId).toBe("job-2");
+    expect(ledger.jobs.map((job) => job.jobId)).toContain(jobId);
+  });
+
   it("refuses a ledger for work nothing records, naming what is missing", () => {
     projectWithAJob();
     expect(() =>
