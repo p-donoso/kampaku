@@ -9,6 +9,7 @@ import {
   platformContentObservations,
 } from "../../src/application/pm/platform-observations.js";
 import { identifyAcceptanceCriteria } from "../../src/application/pm/acceptance-criteria.js";
+import { parseCriterionChecks } from "../../src/application/pm/criterion-checks.js";
 import { evaluateCriterionEvidenceGate } from "../../src/application/pm/done-honesty.js";
 import type { WorkItemRecord } from "../../src/persistence/pm-store.js";
 
@@ -185,6 +186,35 @@ describe("the evidence Core reads for itself (suite 19 / s19r17)", () => {
       expect(isPresenceOnlyCriterion(text), text).toBe(false);
       expect(platformArtifactObservations(identifyAcceptanceCriteria([text]), root), text).toEqual([]);
     }
+  });
+
+  it("routes plural directory-existence criteria to the platform and requires every named directory", () => {
+    const root = mkdtempSync(join(tmpdir(), "kampaku-platform-dirs-"));
+    dirs.push(root);
+    const criteria = identifyAcceptanceCriteria([
+      "Directories cmd/service/, cmd/cli/, internal/router/, internal/handler/, internal/store/, internal/cli/ exist",
+    ]);
+    expect(parseCriterionChecks(criteria)).toEqual([
+      expect.objectContaining({ criterionId: "ac-1", kind: "artifact", automated: true }),
+    ]);
+    expect(platformArtifactObservations(criteria, root)).toEqual([]);
+
+    mkdirSync(join(root, "cmd", "service"), { recursive: true });
+    expect(platformArtifactObservations(criteria, root), "one directory cannot witness all six").toEqual([]);
+
+    for (const dir of ["cmd/cli", "internal/router", "internal/handler", "internal/store", "internal/cli"]) {
+      mkdirSync(join(root, dir), { recursive: true });
+    }
+    const records = platformArtifactObservations(criteria, root);
+    expect(records.map((record) => record.subject)).toEqual([
+      "artifact:cmd/service/",
+      "artifact:cmd/cli/",
+      "artifact:internal/router/",
+      "artifact:internal/handler/",
+      "artifact:internal/store/",
+      "artifact:internal/cli/",
+    ]);
+    expect(records.every((record) => record.passed && record.verificationMethod === "file-inspection")).toBe(true);
   });
 
   it("witnesses quoted literal content tokens in an existing file but not unquoted prose content", () => {

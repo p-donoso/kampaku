@@ -1043,6 +1043,13 @@ export function declaredScopePaths(workItem: WorkItemRecord, checkoutPath?: stri
   const wildcardDirs = [...text.matchAll(/(?:^|[\s`'"([])([\w@./-]+\/)\*[\w.*-]*/g)]
     .map((match) => match[1]!)
     .filter((dir) => !dir.includes(".."));
+  // **A directory the work item names is a scope even before it exists.** Measured 2026-12-22 on suite 25
+  // `s25r54` beat 5: the setup leaf's criteria named `cmd/service/`, `cmd/cli/`, `internal/router/`, etc.,
+  // and because none existed yet `ownedDirs` was empty, so closure had no directory scope to judge against.
+  const namedDirs = [...new Set([...text.matchAll(/(?:^|[\s`'"([,;])((?:\.\/)?(?:[\w@.-]+\/)+)(?=[\s`'"\]).,;:]|$)/g)]
+    .map((match) => match[1]!.replace(/^\.\//, ""))
+    .filter((dir) => !dir.includes("..") && !dir.startsWith("/")))];
+
   // **A leaf ordered to pass the declared `make` target may maintain that root Makefile.** Measured 2026-12-15
   // on suite 25's fresh `s25r43` beat 5: the Go CLI leaf added its build target to Makefile so `make check`
   // covered the new command; closure refused `Makefile` as outside scope because the plan had not listed it.
@@ -1095,11 +1102,11 @@ export function declaredScopePaths(workItem: WorkItemRecord, checkoutPath?: stri
         return [...out];
       })()
     : [];
-  const baseScope = [...planned, ...fromCriteria, ...fromSymbols, ...fromTestFiles, ...wildcardDirs, ...ownedDirs, ...siblingSources];
+  const baseScope = [...planned, ...fromCriteria, ...fromSymbols, ...fromTestFiles, ...wildcardDirs, ...namedDirs, ...ownedDirs, ...siblingSources];
   const buildConfig = baseScope.length > 0 && /\bmake\s+[A-Za-z0-9][\w.-]*|\bdeclared\s+check\s+target\b/i.test(text)
     ? ["Makefile"]
     : [];
-  return [...new Set([...planned, ...fromCriteria, ...fromSymbols, ...fromTestFiles, ...wildcardDirs, ...ownedDirs, ...siblingSources, ...buildConfig])].filter(
+  return [...new Set([...planned, ...fromCriteria, ...fromSymbols, ...fromTestFiles, ...wildcardDirs, ...namedDirs, ...ownedDirs, ...siblingSources, ...buildConfig])].filter(
     (path) => ordered.has(path) || !frozen.some((entry) => freezeCoversPath(entry, path)),
   );
 }

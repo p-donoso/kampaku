@@ -235,7 +235,16 @@ export function declaredPathsFromPrompt(prompt: string): string[] {
   const wildcardDirs = [...prompt.matchAll(/(?:^|[\s`'"([])([\w@./-]+\/)\*[\w.*-]*/g)]
     .map((match) => match[1]!)
     .filter((dir) => !dir.includes(".."));
-  return [...new Set([...paths, ...wildcardDirs])];
+  // **A directory the work item names is a declared path too.** Measured 2026-12-22 on suite 25 `s25r54`
+  // beat 5: `setup-dirs-and-skill` ordered `cmd/service/`, `cmd/cli/`, `internal/router/`, etc. as its
+  // acceptance criteria; the old reader only saw file extensions and wildcards, so `declaredPaths` contained
+  // only `AGENTS.md` from the boilerplate and the worker refused every new top-level `cmd`/`internal` write.
+  const namedDirectories = [
+    ...prompt.matchAll(/(?:^|[\s`'"([,;])((?:\.\/)?(?:[\w@.-]+\/)+)(?=[\s`'"\]).,;:]|$)/g),
+  ]
+    .map((match) => match[1]!.replace(/^\.\//, ""))
+    .filter((dir) => !dir.includes("..") && !dir.startsWith("/"));
+  return [...new Set([...paths, ...wildcardDirs, ...namedDirectories])];
 }
 
 export async function runModelAgent(

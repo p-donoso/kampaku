@@ -75,10 +75,20 @@ export function isPresenceOnlyCriterion(text: string): boolean {
 export function pathsNamedIn(text: string): string[] {
   const found: string[] = [];
   for (const span of text.matchAll(BACKTICKED_SPAN)) {
+    const spanned = span[1].trim();
+    // A backticked directory is a path of its own; a file inside a directory stays one file path, not also
+    // its parent directory, so one missing file never gets covered by the directory being present.
+    if (/^(?:\.\/)?(?:[\w@.-]+\/)+$/.test(spanned)) {
+      found.push(spanned.replace(/^\.\//, ""));
+      continue;
+    }
     for (const token of span[1].matchAll(PATH_SHAPED)) found.push(token[0]);
   }
   const prose = text.replace(/`[^`]+`/g, " ");
   for (const match of prose.matchAll(BARE_PATH)) found.push(match[1]);
+  for (const match of prose.matchAll(/(?:^|[\s(,])((?:\.\/)?(?:[\w@.-]+\/)+)(?=[\s,;.)\]]|$)/g)) {
+    found.push(match[1].replace(/^\.\//, ""));
+  }
   return [...new Set(found.map((path) => path.replace(/^\.\//, "").trim()).filter(Boolean))];
 }
 
@@ -174,10 +184,14 @@ export function platformArtifactObservations(
   for (const criterion of criteria) {
     if (!artifactCriteria.has(criterion.id)) continue;
     if (!isPresenceOnlyCriterion(criterion.text)) continue;
-    for (const named of pathsNamedIn(criterion.text)) {
-      const absolute = insideCheckout(checkoutPath, named);
-      if (!absolute) continue;
-      const isDirectory = statSync(absolute).isDirectory();
+    const namedPaths = pathsNamedIn(criterion.text);
+    if (namedPaths.length === 0) continue;
+    // Every path the criterion names must exist; one present directory cannot witness a six-directory
+    // criterion while the other five are absent.
+    const resolved = namedPaths.map((named) => ({ named, absolute: insideCheckout(checkoutPath, named) }));
+    if (resolved.some((entry) => !entry.absolute)) continue;
+    for (const { named, absolute } of resolved) {
+      const isDirectory = statSync(absolute!).isDirectory();
       records.push({
         criterionId: criterion.id,
         criterionIds: [criterion.id],

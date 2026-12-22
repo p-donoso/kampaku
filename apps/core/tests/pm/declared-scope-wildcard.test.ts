@@ -32,6 +32,28 @@ describe("declared scope expands wildcard directories (suite 25 / s25r43 beat 5)
     expect(declaredScopePaths(item)).toContain("Makefile");
   });
 
+  it("includes a directory the work item names even before that directory exists (suite 25 / s25r54 beat 5)", () => {
+    const item = {
+      id: "leaf4",
+      projectId: "p",
+      title: "setup-dirs-and-skill",
+      description:
+        "Create the complete project directory structure including cmd/service/, cmd/cli/, internal/router/, internal/handler/, internal/store/, and internal/cli/ directories.",
+      status: "todo",
+      priority: 0,
+      sortOrder: 0,
+      acceptanceCriteria: [
+        "Directories cmd/service/, cmd/cli/, internal/router/, internal/handler/, internal/store/, internal/cli/ exist",
+      ],
+      dependsOn: [],
+      createdAt: "",
+      updatedAt: "",
+    } as never;
+    const paths = declaredScopePaths(item);
+    expect(paths).toContain("cmd/service/");
+    expect(paths).toContain("internal/router/");
+  });
+
   it("allows the root Makefile when the leaf must pass the declared make target", () => {
     const item = {
       id: "leaf2", projectId: "p", title: "svc-cli-001",
