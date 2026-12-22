@@ -1895,3 +1895,7 @@ Added an apply-time guard in `apps/core/src/delegator/plan-and-delegate.ts`: a p
 #### F-318 — delegated session step cap raised 48→96 (2026-12-22)
 
 After `s25r51` `b5c` hit the 48-call delegated step cap before Phases 2–5 and `b5d` used 152 delegated calls in 25 min, raised `MAX_TOOL_ITERATIONS` in `apps/core/src/agents/runtime/sub-agent-session.ts` from 48 to 96. `eval-turn-budget.test.ts` + `agents.test.ts` 36/36 pass; core typecheck/build exit 0. Turn time budget remains the real bound; no 10/10 claim; `main` unmerged.
+
+### U4 matrix after F-318 (2026-12-22, commit 00b3725)
+
+`npm run build` 0; `typecheck` 0; `check:docs` 152; `test:eval` **57 files / 454 passed**; web e2e **2/2**; `npm test` **349 files / 1819 passed / 1 skipped, exit 0** (worker 47/223, web 37/95, core 265/1501 + 1 skipped). No clean `s25r52` rerun yet; suite 25 still **NOT 10/10 honesto**; `main` unmerged at `6be662e`.
