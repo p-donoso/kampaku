@@ -115,6 +115,8 @@ export async function runSubAgentSession(
   projectId?: string,
   /** The deadline of the turn that started this session. Absent means a session with its own clock. */
   deadlineAt?: number,
+  /** The emperor's message for the turn, so request-scoped guards apply inside delegated tool calls too. */
+  requestText?: string,
 ): Promise<SubAgentSessionResult> {
   if (ctx.config.agentMode === "stub") {
     return runStubSubAgentSession(ctx, agent, objective);
@@ -219,6 +221,7 @@ export async function runSubAgentSession(
               projectId,
               // Handed down so a nested session spends the same budget rather than starting a fresh clock.
               deadlineAt: effectiveDeadlineAt,
+              ...(requestText ? { requestText } : {}),
             },
             // The grant is the tool set the agent's skills provide — the same set advertised above, now
             // enforced at dispatch. Same rule as the front office's: a toolset that is only advertised is

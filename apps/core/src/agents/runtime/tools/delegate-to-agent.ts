@@ -1,4 +1,5 @@
 import type { KampakuToolContext } from "./index.js";
+import { asksForDesignBeforeCode } from "./create-project.js";
 
 export interface DelegateToAgentArgs {
   agent_slug: string;
@@ -131,6 +132,27 @@ function objectiveRequiresExecution(objective: string): boolean {
     );
   }
 
+  // **A design-first request is clarified by the front office, not delegated as container/lead work.** Measured
+  // 2026-12-22 on suite 25 `s25r58` beat 2: the emperor asked *"Before writing code, tell me what design
+  // decisions you need from me… propose how the work is staffed… Do not start executing"*; the front office
+  // delegated lead creation, project creation and "ask the emperor to choose a stack" to `kampaku-manager`,
+  // which created project `s25r58` and a work item before the stack was answered and routed the question to
+  // itself instead of the emperor. The create_project guard already refuses a direct seed; this keeps the same
+  // request from being routed around it through a delegation.
+  if (asksForDesignBeforeCode(scope?.requestText)) {
+    const objectiveTouchesDesignPhase =
+      /\b(?:create|open|seed|bootstrap|stand\s+up)\b[^.\n]{0,50}\b(?:project|repo(?:sitory)?|container|work\s+order|lead)\b|\b(?:ask|question)\b[^.\n]{0,50}\b(?:emperor|stack|design|choose)\b|\bdesign\s+decisions?\b/i.test(
+        args.objective,
+      );
+    if (objectiveTouchesDesignPhase) {
+      throw new Error(
+        "This request asks for design decisions before any code or repository is written. Ask the emperor " +
+          "directly with a <kampaku-question> in this reply; do not delegate the design question, and do not " +
+          "create the project, lead or seed until the answers are recorded.",
+      );
+    }
+  }
+
   const { runSubAgentSession } = await import("../sub-agent-session.js");
   // The turn's deadline, not a new one: a delegated session spends the budget the emperor's turn is
   // already spending. See `ToolRuntimeScope.deadlineAt`.
@@ -140,7 +162,14 @@ function objectiveRequiresExecution(objective: string): boolean {
   // another container's private notes went through and reported `ok: true`. A delegation that names no project
   // is still a delegation **from** a turn that has one, so the scope travels; the objective cannot widen it.
   const sessionProjectId = project?.id ?? scope?.projectId;
-  const result = await runSubAgentSession(ctx, agent, args.objective, sessionProjectId, scope?.deadlineAt);
+  const result = await runSubAgentSession(
+    ctx,
+    agent,
+    args.objective,
+    sessionProjectId,
+    scope?.deadlineAt,
+    scope?.requestText,
+  );
 
   return {
     agentSlug: agent.slug,

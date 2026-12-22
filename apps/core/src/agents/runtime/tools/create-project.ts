@@ -62,7 +62,7 @@ export interface CreateProjectResult {
  * A turn that asks to create/seed the project explicitly is not this case; the request has to ask for the
  * design decisions first and say code waits for them, without also asking for the container now.
  */
-function asksForDesignBeforeCode(requestText: string | undefined): boolean {
+export function asksForDesignBeforeCode(requestText: string | undefined): boolean {
   if (!requestText) return false;
   const asksDesign =
     /\b(?:design decisions?|what (?:design )?decisions? (?:do )?you need|before writing code)\b/i.test(requestText);
