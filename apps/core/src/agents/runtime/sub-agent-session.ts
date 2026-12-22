@@ -27,10 +27,11 @@ import {
  * cut it off between *approve* and *apply*. Durable state held 0 work items while the event log held
  * `plan.previewed` and `plan.approved` for the same fingerprint.
  *
- * Raised so that sequence fits with room for the reading it needs. It is still finite, and a session that
- * reaches it now says so rather than reporting completion (see the return below).
+ * Raised so that sequence fits with room for the reading it needs. Raised again from 24 to 48 after suite 25
+ * `s25r50` beat 5 measured delegated agents stopping at 24 model calls repeatedly on multi-call items. It is
+ * still finite, and a session that reaches it now says so rather than reporting completion (see the return below).
  */
-const MAX_TOOL_ITERATIONS = 24;
+const MAX_TOOL_ITERATIONS = 48;
 
 export interface SubAgentSessionResult {
   reply: string;
