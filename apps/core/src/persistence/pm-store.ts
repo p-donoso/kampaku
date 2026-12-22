@@ -55,6 +55,12 @@ export interface ProjectDocumentRecord {
   maturity?: string;
   /** `plan` when the platform's plan machinery wrote it, `knowledge` otherwise. */
   origin?: string;
+  /**
+   * The body of a page still awaiting approval. A proposal stores its text here and keeps `contentMd` as the
+   * last published body (empty for a new page); reading only `contentMd` made a durable design-decisions
+   * proposal look like an empty document on the project overlay (measured `s25r54` beat 3/F-325).
+   */
+  proposedContentMd?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -645,6 +651,7 @@ export class PmStore extends BaseStore {
       status: row.status ?? "published",
       maturity: row.maturity ?? undefined,
       origin: row.origin ?? undefined,
+      proposedContentMd: row.proposedContentMd ?? undefined,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     };

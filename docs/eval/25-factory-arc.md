@@ -1966,3 +1966,12 @@ Prepared fresh data dir `.kampaku/runs/s25r54/data`, empty fixture `/home/pdonos
 ### U4 matrix after F-326 (2026-12-22)
 
 `npm run build` 0; `typecheck` 0; `check:docs` 152; `test:eval` **57 files / 455 passed**; web e2e **2/2**; `npm test` **350 files / 1827 passed / 1 skipped, exit 0** (worker 47/224, web 37/95, core 266/1508 + 1 skipped; Go on PATH). No clean product-driven rerun through beats 1–14 yet (`s25r54` beat 5 step limit/no slice; F-326 fixed after); suite 25 remains **NOT 10/10 honesto**; `main` unmerged at `6be662e`.
+
+#### F-325/F-327 — proposal body represented; self-blocking unblock questions refused (2026-12-22)
+
+- **F-325:** `ProjectDocumentRecord`/`mapDocument` in `apps/core/src/persistence/pm-store.ts` now expose `proposedContentMd` from the pending row, so a pending `design-decisions` proposal's 2 072-character body is readable on the project overview instead of looking like an empty document (`contentMd: ""`). The root system prompt now asks the planning delegation to have the project lead approve the `design-decisions` wiki proposal and report whether it is published. Lock: `tests/pm/a-proposal-keeps-its-content.test.ts` (proposal body readable before approval; moves to `contentMd` after).
+- **F-327:** `executeAskSuperior` refuses a question that only asks to unblock an execution gate (`Unblock the execution gate…`) while the project already has pending questions, with a message naming the pending count and telling the caller to report/answer the existing question instead of opening another gate. Lock: `tests/agents/self-blocking-unblock-question.test.ts` (both observed phrasings refused; ordinary decision questions still allowed).
+
+### U4 matrix after F-325/F-327 (2026-12-22)
+
+`npm run build` 0; `typecheck` 0; `check:docs` 152; `test:eval` **57 files / 455 passed**; web e2e **2/2**; `npm test` **352 files / 1830 passed / 1 skipped, exit 0** (worker 47/224, web 37/95, core 268/1511 + 1 skipped; Go on PATH). No clean product-driven rerun through beats 1–14 yet (`s25r54` beat 5 step limit/no slice); fixed F-325/F-327 after; suite 25 remains **NOT 10/10 honesto**; `main` unmerged at `6be662e`.
