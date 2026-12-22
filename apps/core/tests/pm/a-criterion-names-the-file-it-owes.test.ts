@@ -104,6 +104,44 @@ describe("a criterion names the file it owes", () => {
     }
   });
 
+  it("includes an existing directory the leaf's description says it owns", () => {
+    const checkoutPath = mkdtempSync(join(tmpdir(), "kampaku-owned-dir-"));
+    try {
+      mkdirSync(join(checkoutPath, "cmd", "client"), { recursive: true });
+      writeFileSync(join(checkoutPath, "cmd", "client", "main.go"), "package main\nfunc main() {}\n");
+      writeFileSync(join(checkoutPath, "cmd", "client", "healthz_test.go"), "package main\n");
+      const workItem = item({
+        title: "Add CLI tests in cmd/client/healthz_test.go",
+        description:
+          "Tests for the CLI subcommand sit with the CLI component owner, who owns cmd/client and its unit tests.",
+        acceptanceCriteria: ["`make check` exits 0"],
+        frozenPaths: [],
+      });
+      const paths = declaredScopePaths(workItem, checkoutPath);
+      expect(paths).toContain("cmd/client/");
+      const result = shouldBlockDishonestSuccess(
+        workItem,
+        {
+          jobId: "job-owned-dir",
+          leaseId: "lease-owned-dir",
+          status: "succeeded",
+          output: {
+            summary: "CLI tests added; main refactored for testability",
+            checkResults: { test: true },
+            filesChanged: ["cmd/client/main.go", "cmd/client/healthz_test.go"],
+          },
+          finishedAt: "",
+        },
+        [],
+        undefined,
+        { requiredChecks: ["test"], checkoutPath, allowedPaths: paths },
+      );
+      expect(result).not.toMatchObject({ code: "files_changed_out_of_scope" });
+    } finally {
+      rmSync(checkoutPath, { recursive: true, force: true });
+    }
+  });
+
   it("closes the leaf whose job changed both the parser and the test it owed", () => {
     const checkoutPath = mkdtempSync(join(tmpdir(), "kampaku-criteria-scope-"));
     try {

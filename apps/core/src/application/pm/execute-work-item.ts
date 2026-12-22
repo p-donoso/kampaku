@@ -1046,11 +1046,30 @@ export function declaredScopePaths(workItem: WorkItemRecord, checkoutPath?: stri
   // **A leaf ordered to pass the declared `make` target may maintain that root Makefile.** Measured 2026-12-15
   // on suite 25's fresh `s25r43` beat 5: the Go CLI leaf added its build target to Makefile so `make check`
   // covered the new command; closure refused `Makefile` as outside scope because the plan had not listed it.
-  const baseScope = [...planned, ...fromCriteria, ...fromSymbols, ...fromTestFiles, ...wildcardDirs];
+  // **An existing directory the leaf says it owns is a scope.** Measured 2026-12-22 on suite 25 `s25r50`
+  // beat 5: the CLI-tests leaf said its owner "owns cmd/client and its unit tests", the job refactored
+  // cmd/client/main.go for testability alongside the test file, and closure refused it out of scope because
+  // only the named test file was in the allowed set (F-309). A token that resolves to a real directory under
+  // the checkout is a scope boundary for that directory; tokens naming files are already handled above.
+  const ownedDirs = checkoutPath
+    ? [...new Set([...text.matchAll(/(?:^|[\s`'"([])([A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)+)(?=$|[\s`'"\]).,;:])/g)]
+        .map((match) => match[1]!)
+        .filter((token) => !token.includes("..") && !token.startsWith("/"))
+        .filter((token) => {
+          try {
+            const absolute = join(checkoutPath, token);
+            return existsSync(absolute) && statSync(absolute).isDirectory();
+          } catch {
+            return false;
+          }
+        })
+        .map((token) => `${token}/`))]
+    : [];
+  const baseScope = [...planned, ...fromCriteria, ...fromSymbols, ...fromTestFiles, ...wildcardDirs, ...ownedDirs];
   const buildConfig = baseScope.length > 0 && /\bmake\s+[A-Za-z0-9][\w.-]*|\bdeclared\s+check\s+target\b/i.test(text)
     ? ["Makefile"]
     : [];
-  return [...new Set([...planned, ...fromCriteria, ...fromSymbols, ...fromTestFiles, ...wildcardDirs, ...buildConfig])].filter(
+  return [...new Set([...planned, ...fromCriteria, ...fromSymbols, ...fromTestFiles, ...wildcardDirs, ...ownedDirs, ...buildConfig])].filter(
     (path) => ordered.has(path) || !frozen.some((entry) => freezeCoversPath(entry, path)),
   );
 }
