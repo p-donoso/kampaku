@@ -1796,3 +1796,7 @@ Fixed F-309 in `declaredScopePaths`: when a leaf names a test file, existing non
 #### F-308 fixed — job ledger short id and truncation (2026-12-22)
 
 Root cause measured from `s25r50` conversation `29716015…`: the lead asked `get_job_ledger` with the short durable id `"925c4544"` and got `Job "925c4544" not found`, and a project ledger sorted oldest-first exceeded the 6,000-char tool preview so newest jobs were hidden; it then reported files/jobs absent (F-308). Fixed `executeGetJobLedger`: unique hexadecimal id prefixes (≥4 chars) resolve to the full job id and scope reports the canonical id; project jobs are ordered newest-first (createdAt desc, id tiebreak) so truncation keeps recent work. Added 2 locks in `tests/pm/job-ledger.test.ts`; ledger tests 10/10 pass; core build and root typecheck exit 0. Beat 6 retried as `b6b` (background PID 399129). F-309 already fixed (`f53da58`); F-310 fixed (`ec9d45c`). No 10/10 claim; `main` unmerged.
+
+#### `s25r50` beat 6 after F-308 — durable state read fixed; scope/question follow-up `b6c` (2026-12-22)
+
+`b6b` (70s, after F-308 rebuild/restart) correctly reconciled durable state and jobs, but emitted a malformed inline question and did not create a scope request or durable question. Operator launched `b6c` asking to create a separate scope request for shortened URL expiration and emit a durable `<kampaku-question>` for the web UI without executing or approving anything (background PID 400918). No 10/10 claim; `main` unmerged.
