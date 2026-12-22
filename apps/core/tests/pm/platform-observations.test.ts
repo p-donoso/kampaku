@@ -163,6 +163,23 @@ describe("the evidence Core reads for itself (suite 19 / s19r17)", () => {
     ).toMatchObject({ block: true, code: "criteria_without_evidence" });
   });
 
+  it("reads a backticked root file existence criterion but not a content claim", () => {
+    const root = checkout(["go.mod", "internal/health/health.go"]);
+    const presence = identifyAcceptanceCriteria(["File `go.mod` exists", "File `internal/health/health.go` exists"]);
+    const records = platformArtifactObservations(presence, root);
+    expect(records.map((record) => record.subject)).toEqual([
+      "artifact:go.mod",
+      "artifact:internal/health/health.go",
+    ]);
+    for (const text of [
+      "File `go.mod` exists with `module github.com/example/s25r51`",
+      "File `internal/health/health.go` exists with `HealthHandler` and `Check` functions",
+    ]) {
+      expect(isPresenceOnlyCriterion(text), text).toBe(false);
+      expect(platformArtifactObservations(identifyAcceptanceCriteria([text]), root), text).toEqual([]);
+    }
+  });
+
   it("finds the path a plan actually writes", () => {
     expect(pathsNamedIn("file exists at packages/contract/package.json")).toEqual([
       "packages/contract/package.json",

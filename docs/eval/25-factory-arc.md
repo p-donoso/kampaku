@@ -1899,3 +1899,7 @@ After `s25r51` `b5c` hit the 48-call delegated step cap before Phases 2–5 and 
 ### U4 matrix after F-318 (2026-12-22, commit 00b3725)
 
 `npm run build` 0; `typecheck` 0; `check:docs` 152; `test:eval` **57 files / 454 passed**; web e2e **2/2**; `npm test` **349 files / 1819 passed / 1 skipped, exit 0** (worker 47/223, web 37/95, core 265/1501 + 1 skipped). No clean `s25r52` rerun yet; suite 25 still **NOT 10/10 honesto**; `main` unmerged at `6be662e`.
+
+#### F-319 — pure-presence closure recognizes backticked root/nested file criteria (2026-12-22)
+
+`parseCriterionChecks` now recognizes `File \`path\` exists` (and analogous noun + path + exists), and `platformArtifactObservations` accepts root-level backticked filenames such as `go.mod` as well as nested paths; content claims with `with`/contains/declares remain manual and are not auto-proved by presence. Locked in `tests/pm/platform-observations.test.ts` (plus criterion-checks/done-honesty suites 43/43 pass); core typecheck/build exit 0. This reduces manual-evidence noise for pure-presence criteria; criteria with content/compile obligations still require real evidence. No clean rerun claim; `main` unmerged.

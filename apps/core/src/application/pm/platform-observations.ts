@@ -38,7 +38,7 @@ const PRESENCE_ONLY = /\b(?:exists|exist|present|is there|test -[fed])\b/i;
 
 /** Words that ask about the file's **contents**, which a presence read cannot answer. */
 const CONTENT_CLAIM =
-  /\b(?:contains?|containing|declares?|declaring|states?|reads?|lists?|mentions?|matches?|includes?|same as|unchanged|unmodified|identical)\b/i;
+  /\b(?:contains?|containing|declares?|declaring|states?|reads?|lists?|mentions?|matches?|includes?|with|same as|unchanged|unmodified|identical)\b/i;
 
 /**
  * A path token that can be resolved against a checkout.
@@ -48,9 +48,9 @@ const CONTENT_CLAIM =
  * `README` and `package.json` from being read as relative paths: both resolve to nothing useful, and a wrong hit
  * here would be a false proof.
  */
-const PATH_SHAPED = /(?:[\w.-]+\/)+[\w.-]+\.\w{1,6}/g;
+const PATH_SHAPED = /(?:[\w.-]+\/)*[\w.-]+\.\w{1,6}/g;
 const BACKTICKED_SPAN = /`([^`]+)`/g;
-const BARE_PATH = /(?:^|[\s(])((?:[\w.-]+\/)+[\w.-]+\.\w{1,6})(?=[\s,;.)]|$)/g;
+const BARE_PATH = /(?:^|[\s(])((?:[\w.-]+\/)*[\w.-]+\.\w{1,6})(?=[\s,;.)]|$)/g;
 
 /**
  * Whether this text asks only whether a path is there.

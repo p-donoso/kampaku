@@ -88,7 +88,7 @@ export function validateCriterionCompletion(criteria: CriterionCheck[], outcomes
 const JUDGEMENT_ABOUT_PROSE = /\bjournal notes\b|\bprose\b/i;
 
 const PATH_EXISTENCE_CHECK =
-  /\btest -[fed]\b|\bexists at\b|\b(?:file|path|artifact|deliverable|document|directory|readme|script)\s+exists\b/i;
+  /\btest -[fed]\b|\bexists at\b|\b(?:file|path|artifact|deliverable|document|directory|readme|script)\s+(?:`[^`]+`|[\w./-]+)\s+exists\b|\b(?:file|path|artifact|deliverable|document|directory|readme|script)\s+exists\b/i;
 
 /**
  * Formats whose existence is decided by the reader for that format, not by a plain path check.
