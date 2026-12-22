@@ -1755,3 +1755,8 @@ The server restart interrupted `b4d`; after stack restart, continuation `b4e` (s
 #### `s25r50` beat 4 continuation `b4f` — budget stop, provider blockade confirmed (2026-12-21)
 
 `b4f` (started `20:35:15-03:00`, wall 3043s) stopped at its own time budget **50.7 of 45.0 minutes**, 8 model calls, 1 tool call (`delegate_to_agent` **3033s**; delegated session 7 model calls in 3033s). Again **no durable state changed**: only `design-decisions` published, roster 5, seed `98fad68`, 0 work items/plan/jobs/questions/blockers. Across `b4`, `b4b`, `b4c`, `b4d` (server-restart kill), `b4e`, `b4f`, beat 4 never produced a plan; every full turn hit the provider/delegation time budget. Operator stopped the `s25r50` stack (disclosed recovery). **Clean rerun blocked at beat 4 by provider/model capacity; suite remains NOT 10/10 honest; `main` unmerged at `6be662e`.**
+
+#### `s25r50` beat 4 — plan applied, 6 work items all `todo` (2026-12-21)
+
+After provider window improved, continuation `b4g` (started `21:58:23-03:00`, wall 1116s, model `nvidia/nemotron-3-ultra-550b-a55b`, tools `get_project, delegate_to_agent, get_project`) produced and applied the first-slice plan: **6 work items all `todo`**, 0 jobs, 0 pending questions/blockers:
+`170ad13b` Create HTTP health check handler in `cmd/server/main.go`; `7fbd475b` Add handler tests in `cmd/server/handler_test.go`; `4f0783f1` Create CLI client in `cmd/client/main.go`; `27e6cdce` Add CLI tests in `cmd/client/healthz_test.go`; `b8758076` Update Makefile with check and build targets; `80f3ec81` Update README.md. Published `coherence-plan` wiki; repo still seed `98fad68` unchanged. Beat 4 passes (with prior retry/budget-stop recoveries disclosed). Beat 5 launched in same conversation.
