@@ -64,6 +64,18 @@ export function executeUpdateWorkItem(
     if (args.title !== undefined) patch.title = args.title;
     if (args.description !== undefined) patch.description = args.description;
     if (args.status !== undefined) {
+      // **Only execution may put a leaf in progress.** Measured 2026-12-22 on suite 25 `s25r59` beat 5
+      // (F-331): the lead set `wi-init` to `in_progress` through this tool (which stored status with no goal
+      // and no job), then every `execute_work_item`/step refused "Task is already executing", and the session
+      // looped to its 96-call limit with 0 jobs. The status is a consequence of `execute_work_item` creating
+      // the goal+job, never something an editor sets by hand.
+      if (args.status === "in_progress") {
+        throw new Error(
+          "Work items enter in_progress only when execution starts through execute_work_item. " +
+            "update_work_item cannot set in_progress directly: use execute_work_item to queue the leaf, " +
+            "or leave it todo until it is released.",
+        );
+      }
       if (args.status === "done") {
         const agent = scope?.agentId ? ctx.agentStore.getAgentBySlugOrId(scope.agentId) : undefined;
         const actor = resolveManualDoneActor(agent?.slug);
@@ -150,8 +162,10 @@ export const UPDATE_WORK_ITEM_TOOL = {
         },
         status: {
           type: "string",
-          enum: ["backlog", "todo", "in_progress", "blocked", "done", "cancelled"],
-          description: "New status. Use cancelled to retire duplicate tasks.",
+          enum: ["backlog", "todo", "blocked", "done", "cancelled"],
+          description:
+            "New status for an open refinement; use cancelled to retire duplicate tasks. in_progress is set " +
+            "only by execute_work_item when the leaf is released.",
         },
         assignee_slug: {
           type: ["string", "null"],

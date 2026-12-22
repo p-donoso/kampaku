@@ -415,6 +415,12 @@ export async function executeWorkItem(
   if (workItem.status === "in_progress" && workItem.goalId) {
     throw new ExecuteWorkItemError("Work item is already executing.", "CONFLICT");
   }
+  // A legacy stuck item may carry `in_progress` with neither goal nor job (set by an older update_work_item
+  // call); that state is not an execution, and refusing to release it left the project permanently "already
+  // executing". Heal it back to todo before the eligibility read (F-331).
+  if (workItem.status === "in_progress" && !workItem.goalId && !workItem.jobId) {
+    ctx.pmStore.updateWorkItem(workItem.id, { status: "todo" });
+  }
 
   if (workItem.status === "done") {
     throw new ExecuteWorkItemError("Work item is already done.", "CONFLICT");

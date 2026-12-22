@@ -52,6 +52,30 @@ describe("settled work items keep their history", () => {
     expect(context.pmStore.getWorkItem(id)?.title).toBe("Completed slice leaf");
   });
 
+  it("refuses setting in_progress by hand, so a leaf cannot be stuck without a goal and job", () => {
+    ctx = createTestContext("kampaku-settled-wi-");
+    const project = createProject(ctx.store, { slug: "stuck-demo", name: "Stuck Demo", status: "active" });
+    const id = uuidv4();
+    const now = new Date().toISOString();
+    ctx.pmStore.createWorkItem({
+      id,
+      projectId: project.id,
+      title: "Go module and layout",
+      description: "Initialize the Go module and layout.",
+      status: "todo",
+      priority: 0,
+      sortOrder: 0,
+      acceptanceCriteria: ["go build ./... exits 0"],
+      dependsOn: [],
+      createdAt: now,
+      updatedAt: now,
+    });
+    expect(() => executeUpdateWorkItem(ctx!, { work_item_id: id, status: "in_progress" })).toThrow(
+      /enter in_progress only when execution starts/i,
+    );
+    expect(ctx.pmStore.getWorkItem(id)?.status).toBe("todo");
+  });
+
   it("refuses repurposing a cancelled item", () => {
     const { id, ctx: context } = seedItem("cancelled");
     expect(() =>
