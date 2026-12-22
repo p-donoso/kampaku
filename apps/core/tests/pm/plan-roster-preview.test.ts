@@ -458,4 +458,52 @@ describe("pm — the roster a plan previews is the roster the apply persists (BO
     expect(String(refused)).toMatch(/nothing was persisted/i);
     expect(pmStore.listWorkItemsByProject(project.id)).toHaveLength(0);
   });
+
+  it("refuses an apply whose plan repeats titles of open work items already on the project", async () => {
+    const { ctx, store, pmStore, project } = fixture("textstats");
+    const now = new Date().toISOString();
+    pmStore.createWorkItem({
+      id: "existing-open-leaf",
+      projectId: project.id,
+      title: "Implement textstats.cli and the runnable __main__ module",
+      status: "todo",
+      priority: 0,
+      sortOrder: 0,
+      acceptanceCriteria: [],
+      dependsOn: [],
+      createdAt: now,
+      updatedAt: now,
+    });
+    const plan = walkingSkeletonPlan();
+    plan.work_items = plan.work_items.slice(0, 2);
+    plan.work_items[1]!.assignee_slug = "textstats-lead";
+    plannerReturns(plan);
+
+    const previewed = await preview(ctx, "textstats");
+    store.recordPlanApproval({
+      projectSlug: "textstats",
+      approvalReference: previewed.approvalReference!,
+      planFingerprint: previewed.planFingerprint!,
+      planContentHash: previewed.planContentHash!,
+      agentId: "00000000-0000-4000-8000-000000000001",
+    });
+
+    const refused = await submitIntent(ctx, {
+      intent: "Give a caller a command-line entry point for the word statistics.",
+      projectSlug: "textstats",
+      mode: "apply",
+      granularity: "standard",
+      approvalReference: previewed.approvalReference,
+      approvalFingerprint: previewed.planFingerprint,
+      approvalContentHash: previewed.planContentHash,
+    }).then(
+      () => "the apply was not refused",
+      (error: unknown) => (error instanceof Error ? error.message : `not an Error: ${String(error)}`),
+    );
+
+    expect(String(refused)).toMatch(/Plan apply refused/);
+    expect(String(refused)).toMatch(/repeats open work items/i);
+    expect(String(refused)).toContain("Implement textstats.cli and the runnable __main__ module");
+    expect(pmStore.listWorkItemsByProject(project.id)).toHaveLength(1);
+  });
 });

@@ -604,6 +604,29 @@ export async function planAndDelegate(
           "again, or preview again if the plan changed.",
       );
     }
+    // **A second plan cannot silently clone an unfinished tree.** Measured 2026-12-22 on suite 25
+    // `s25r51` beat 5d (F-317): while Phase 2's `create-server-entry` was in progress, a re-plan applied
+    // duplicate Phase 2–5 containers and leaves beside the original tree, leaving two contradictory sets of
+    // open work items. Reuse/extend the open items, or complete/cancel them before applying a new plan.
+    if (existingProject) {
+      const openByTitle = new Map(
+        ctx.pmStore
+          .listWorkItemsByProject(existingProject.id)
+          .filter((item) => item.status !== "done" && item.status !== "cancelled")
+          .map((item) => [item.title.trim().toLowerCase(), item]),
+      );
+      const repeated = preparedPlan.work_items
+        .filter((item) => openByTitle.has(item.title.trim().toLowerCase()))
+        .map((item) => item.title);
+      if (repeated.length > 0) {
+        problems.push(
+          `The plan repeats open work items already on project "${existingProject.slug}": ${repeated
+            .map((title) => `"${title}"`)
+            .join(", ")}. Extend the existing items or finish/cancel them before applying a new tree; nothing ` +
+            "was persisted.",
+        );
+      }
+    }
     if (problems.length > 0) {
       throw new Error(
         `Plan apply refused:\n- ${problems.join("\n- ")}\nNothing was persisted.`,
