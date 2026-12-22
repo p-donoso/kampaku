@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -149,7 +149,11 @@ describe("pm — the roster a plan previews is the roster the apply persists (BO
    * A project staffed the way this run's was: the platform team exists on the instance, and the project has
    * **one** seat under its own lead. `seatsUnderLead` is the knob the control tests turn.
    */
-  function fixture(slug: string, seatsUnderLead: string[] = [], options: { leadSlug?: string | null } = {}) {
+  function fixture(
+    slug: string,
+    seatsUnderLead: string[] = [],
+    options: { leadSlug?: string | null; repo?: boolean } = {},
+  ) {
     dataDir = mkdtempSync(join(tmpdir(), "kampaku-f102-roster-"));
     const config = loadConfig({
       dataDir,
@@ -186,11 +190,16 @@ describe("pm — the roster a plan previews is the roster the apply persists (BO
       });
     }
 
+    const repoPath = join(dataDir, `repo-${slug}`);
+    if (options.repo) {
+      mkdirSync(repoPath, { recursive: true });
+      writeFileSync(join(repoPath, "Makefile"), "check:\n\t@echo check\n", "utf8");
+    }
     const project = createProject(store, {
       name: slug,
       slug,
       description: `Work order ${slug}`,
-      repositories: [],
+      repositories: options.repo ? [{ url: `file://${repoPath}`, role: "core" }] : [],
     });
     if (lead) store.updateProjectPlanning(project.id, { projectLeadAgentId: lead.id });
 
@@ -457,6 +466,27 @@ describe("pm — the roster a plan previews is the roster the apply persists (BO
     expect(String(refused)).toContain("textstats-lead");
     expect(String(refused)).toMatch(/nothing was persisted/i);
     expect(pmStore.listWorkItemsByProject(project.id)).toHaveLength(0);
+  });
+
+  it("repairs a criterion naming an undeclared check before recording the preview (F-329)", async () => {
+    const { ctx } = fixture("textstats", [], { repo: true });
+    const broken = walkingSkeletonPlan();
+    broken.work_items[1]!.acceptance_criteria = [
+      "`go test -v ./... -run TestCLI` passes with zero failures.",
+    ];
+    const fixed = walkingSkeletonPlan();
+    mockBroker.isAvailable.mockResolvedValue(true);
+    mockBroker.chat
+      .mockResolvedValueOnce({ content: JSON.stringify(broken) })
+      .mockResolvedValueOnce({ content: JSON.stringify(fixed) });
+
+    const previewed = await preview(ctx, "textstats");
+
+    expect(previewed.checkFindings).toEqual([]);
+    expect(mockBroker.chat).toHaveBeenCalledTimes(2);
+    expect(previewed.assignments.map((assignment) => assignment.title)).toContain(
+      "Implement textstats.cli and the runnable __main__ module",
+    );
   });
 
   it("refuses an apply whose plan repeats titles of open work items already on the project", async () => {

@@ -434,13 +434,13 @@ export async function planAndDelegate(
     plan.project_lead_slug ??
     inferProjectLeadSlug(ctx.agentStore, input.intent, prospectiveSlug) ??
     (input.createMissingAgents === true ? `${prospectiveSlug}-lead` : undefined);
-  const roster = assessPlanRoster(preparedPlan.work_items, {
+  let roster = assessPlanRoster(preparedPlan.work_items, {
     projectSlug: prospectiveSlug,
     projectLeadSlug: rosterLeadSlug,
     agentStore: ctx.agentStore,
   });
   preparedPlan = { ...preparedPlan, work_items: roster.workItems };
-  const rosterReasonByTitle = new Map(roster.owners.map((owner) => [owner.title, owner.reason]));
+  let rosterReasonByTitle = new Map(roster.owners.map((owner) => [owner.title, owner.reason]));
   plan.work_items = preparedPlan.work_items;
   // **The plan's checks are read against the checkout before anything is recorded or applied.** A criterion
   // naming a check the repository does not declare is either a default carried over from another project or a
@@ -450,10 +450,71 @@ export async function planAndDelegate(
   // `python3 -m unittest discover -s tests -v` on a repository with no `tests/` directory.
   const linkedRepositoryUrl = ctx.store.getProjectBySlug(prospectiveSlug)?.repositories[0]?.url;
   const linkedCheckout = linkedFileCheckout(linkedRepositoryUrl);
-  const checks = assessPlanChecks(preparedPlan.work_items, {
+  let checks = assessPlanChecks(preparedPlan.work_items, {
     checkoutPath: linkedCheckout,
     repositoryLabel: linkedRepositoryUrl,
   });
+  // **A plan that names a check the checkout does not declare gets one repair pass before preview.** Measured
+  // 2026-12-22 on suite 25 `s25r56` beat 3: the lead previewed and approved two plans whose criteria still
+  // carried `go test -v -run Integration` beside a checkout declaring only make check/go build; apply refused
+  // the untraceable check, the lead re-previewed instead of correcting it, and the 45-minute turn ended with 0
+  // work items. The planner already repairs validation failures; check findings are the same kind of fix and
+  // belong in the same layer, not in another model round-trip (F-329).
+  if (plannerUsed === "llm" && !approvedPreview && checks.findings.length > 0) {
+    assertTurnBudget(input.turn, "Plan check repair");
+    try {
+      const repair = await broker().chat([
+        {
+          role: "system",
+          content:
+            "You repair Kampaku execution plans whose acceptance criteria name check commands the repository " +
+            "does not declare. Return only a complete JSON plan matching the original schema. Preserve every " +
+            "work item, owner, dependency and scope. Rewrite only the criteria named in check_findings so they " +
+            "name one of the repository's declared checks (or a file/path fact), using the exact declared " +
+            "command. Never invent a command, never add a new phase, and never drop requested work.",
+        },
+        {
+          role: "user",
+          content: JSON.stringify({
+            intent: input.intent,
+            invalid_plan: preparedPlan,
+            check_findings: checks.findings,
+            declared_checks: checks.summary,
+          }),
+        },
+      ], { deadlineAt: input.turn?.deadlineAt });
+      const repaired = parsePlannedProject(JSON.parse(repair.content));
+      if (input.projectSlug && repaired.project) repaired.project.slug = input.projectSlug;
+      const candidate = { ...repaired, work_items: assignFormalPhaseKeys(repaired.work_items) };
+      const candidateValidation = validatePlan(candidate, {
+        intent: effectiveIntent,
+        granularity,
+        mode,
+        existingLeafCount,
+      });
+      if (candidateValidation.ok) {
+        const candidateRoster = assessPlanRoster(candidate.work_items, {
+          projectSlug: prospectiveSlug,
+          projectLeadSlug: rosterLeadSlug,
+          agentStore: ctx.agentStore,
+        });
+        const candidateWithRoster = { ...candidate, work_items: candidateRoster.workItems };
+        const candidateChecks = assessPlanChecks(candidateWithRoster.work_items, {
+          checkoutPath: linkedCheckout,
+          repositoryLabel: linkedRepositoryUrl,
+        });
+        if (candidateChecks.findings.length < checks.findings.length) {
+          preparedPlan = candidateWithRoster;
+          roster = candidateRoster;
+          rosterReasonByTitle = new Map(roster.owners.map((owner) => [owner.title, owner.reason]));
+          checks = candidateChecks;
+          plan.work_items = preparedPlan.work_items;
+        }
+      }
+    } catch {
+      // Keep the original plan and its findings: a failed repair must not discard the caller's plan.
+    }
+  }
   // **Which repositories this plan touches, resolved before anything is recorded or applied.**
   //
   // A plan over a project that links two repositories used to be approved as one unit while only the first
