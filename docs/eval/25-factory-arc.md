@@ -1751,3 +1751,7 @@ After a partial-capacity window (poolside successes 30–140 s), operator restar
 #### `s25r50` beat 4 continuation `b4d`/`b4e` — time-budget stops, `b4f` launched (2026-12-21)
 
 The server restart interrupted `b4d`; after stack restart, continuation `b4e` (started `19:50:02-03:00`, wall 2704s) stopped at its own budget: **45.0 of 45.0 minutes**, 13 model calls, 3 tool calls (slowest `delegate_to_agent` 2466s; delegated session 10 model calls in 2451s). **No durable state changed** (still only `design-decisions` published, roster 5, seed `98fad68`, 0 work items/plan/jobs/questions/blockers). Provider tail improved to poolside successes ~1.4–3s at 23:34Z; operator launched continuation `b4f` in the same conversation. No 10/10 claim; `main` unmerged.
+
+#### `s25r50` beat 4 continuation `b4f` — budget stop, provider blockade confirmed (2026-12-21)
+
+`b4f` (started `20:35:15-03:00`, wall 3043s) stopped at its own time budget **50.7 of 45.0 minutes**, 8 model calls, 1 tool call (`delegate_to_agent` **3033s**; delegated session 7 model calls in 3033s). Again **no durable state changed**: only `design-decisions` published, roster 5, seed `98fad68`, 0 work items/plan/jobs/questions/blockers. Across `b4`, `b4b`, `b4c`, `b4d` (server-restart kill), `b4e`, `b4f`, beat 4 never produced a plan; every full turn hit the provider/delegation time budget. Operator stopped the `s25r50` stack (disclosed recovery). **Clean rerun blocked at beat 4 by provider/model capacity; suite remains NOT 10/10 honest; `main` unmerged at `6be662e`.**
