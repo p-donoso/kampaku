@@ -1919,3 +1919,7 @@ Added `platformContentObservations` in `platform-observations.ts`, used by `done
 #### F-321 — planning model calls inherit the turn deadline (2026-12-22)
 
 Threaded `deadlineAt` from the turn into every planner/routing model call: `decomposeIntent` (initial + repair), `expandPhaseLeaves` (initial + repair), `planAndDelegate`'s plan repair, and `matchAgentsBatch` routing. Previously those calls checked the turn clock between calls but called `broker.chat` without the deadline, so a slow plan/expansion attempt could run to the broker's own multi-attempt ceiling inside one tool call (measured `s25r51` beat 4 delegation: 2602s, 0 session model calls). Locked red→green in `tests/eval/eval-plan-budget.test.ts` (planner calls carry the deadline; expansion stops on the turn clock); `eval-plan-budget` + `eval-turn-budget` 18/18 pass. No clean rerun claim; `main` unmerged.
+
+### U4 matrix after F-321 (2026-12-22, commit e7ca922)
+
+`npm run build` 0; `typecheck` 0; `check:docs` 152; `test:eval` **57 files / 454 passed**; web e2e **2/2**; `npm test` **349 files / 1821 passed / 1 skipped, exit 0** (worker 47/223, web 37/95, core 265/1503 + 1 skipped). No clean product-driven `s25r52` rerun yet; suite 25 still **NOT 10/10 honesto**; `main` unmerged at `6be662e`.
