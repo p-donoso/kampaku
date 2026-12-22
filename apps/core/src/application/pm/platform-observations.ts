@@ -1,4 +1,4 @@
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
 import { parseCriterionChecks } from "./criterion-checks.js";
 import type { CriterionEvidenceRecord } from "./evidence-review.js";
@@ -80,6 +80,65 @@ export function pathsNamedIn(text: string): string[] {
   const prose = text.replace(/`[^`]+`/g, " ");
   for (const match of prose.matchAll(BARE_PATH)) found.push(match[1]);
   return [...new Set(found.map((path) => path.replace(/^\.\//, "").trim()).filter(Boolean))];
+}
+
+/**
+ * Content the platform can check itself when a criterion names **literal tokens** it expects in a file.
+ *
+ * This is deliberately narrower than prose reading: a criterion of the shape ``File `path` exists with
+ * `token` and `token` `` is decided only when the file exists and every backticked content token appears
+ * literally in its text. Prose content claims with no quoted tokens (``declares version 1.2.0``) remain
+ * undecided, because there is nothing exact to compare.
+ */
+export function platformContentObservations(
+  criteria: Array<{ id: string; text: string }>,
+  checkoutPath?: string,
+  observedAt = new Date().toISOString(),
+): CriterionEvidenceRecord[] {
+  if (!checkoutPath) return [];
+  const artifactCriteria = new Set(
+    parseCriterionChecks(criteria)
+      .filter((check) => check.kind === "artifact")
+      .map((check) => check.criterionId),
+  );
+  if (artifactCriteria.size === 0) return [];
+  const records: CriterionEvidenceRecord[] = [];
+  for (const criterion of criteria) {
+    if (!artifactCriteria.has(criterion.id)) continue;
+    if (isPresenceOnlyCriterion(criterion.text)) continue;
+    if (!/\bexists\b/i.test(criterion.text)) continue;
+    const namedPaths = pathsNamedIn(criterion.text);
+    if (namedPaths.length === 0) continue;
+    const named = namedPaths[0]!;
+    const absolute = insideCheckout(checkoutPath, named);
+    if (!absolute) continue;
+    let content: string;
+    try {
+      if (!statSync(absolute).isFile()) continue;
+      content = readFileSync(absolute, "utf8");
+    } catch {
+      continue;
+    }
+    const quoted = [...criterion.text.matchAll(/`([^`]+)`/g)]
+      .map((match) => match[1]!.trim())
+      .filter((token) => token !== named && token !== `./${named}` && token.length >= 2);
+    if (quoted.length === 0) continue;
+    if (!quoted.every((token) => content.includes(token))) continue;
+    records.push({
+      criterionId: criterion.id,
+      criterionIds: [criterion.id],
+      subjectType: "artifact",
+      format: "code",
+      verificationMethod: "file-inspection",
+      subject: `artifact:${named}`,
+      passed: true,
+      verified: true,
+      sourceTool: "inspect_artifact",
+      observedAt,
+      reference: named,
+    });
+  }
+  return records;
 }
 
 /** Resolves a named path inside the checkout, or `undefined` when it points anywhere else. */

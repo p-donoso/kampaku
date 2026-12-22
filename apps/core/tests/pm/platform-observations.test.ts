@@ -6,6 +6,7 @@ import {
   isPresenceOnlyCriterion,
   pathsNamedIn,
   platformArtifactObservations,
+  platformContentObservations,
 } from "../../src/application/pm/platform-observations.js";
 import { identifyAcceptanceCriteria } from "../../src/application/pm/acceptance-criteria.js";
 import { evaluateCriterionEvidenceGate } from "../../src/application/pm/done-honesty.js";
@@ -38,6 +39,12 @@ describe("the evidence Core reads for itself (suite 19 / s19r17)", () => {
       writeFileSync(path, "{}\n");
     }
     return root;
+  }
+
+  function repoWrite(root: string, file: string, content: string): void {
+    const path = join(root, file);
+    mkdirSync(join(path, ".."), { recursive: true });
+    writeFileSync(path, content);
   }
 
   function checkRecord(criterionId: string) {
@@ -178,6 +185,23 @@ describe("the evidence Core reads for itself (suite 19 / s19r17)", () => {
       expect(isPresenceOnlyCriterion(text), text).toBe(false);
       expect(platformArtifactObservations(identifyAcceptanceCriteria([text]), root), text).toEqual([]);
     }
+  });
+
+  it("witnesses quoted literal content tokens in an existing file but not unquoted prose content", () => {
+    const root = checkout(["go.mod", "internal/health/health.go"]);
+    repoWrite(root, "go.mod", "module github.com/example/s25r51\n\ngo 1.23\n");
+    repoWrite(root, "internal/health/health.go", "package health\nfunc HealthHandler() {}\nfunc Check() {}\n");
+    const good = identifyAcceptanceCriteria([
+      "File `go.mod` exists with `module github.com/example/s25r51` and `go 1.23`",
+      "File `internal/health/health.go` exists with `HealthHandler` and `Check` functions",
+    ]);
+    expect(platformArtifactObservations(good, root)).toEqual([]);
+    expect(platformContentObservations(good, root).map((record) => record.criterionId)).toEqual(["ac-1", "ac-2"]);
+    const absentToken = identifyAcceptanceCriteria([
+      "File `go.mod` exists with `module github.com/other/x`",
+      "packages/contract/package.json declares version 1.2.0",
+    ]);
+    expect(platformContentObservations(absentToken, root)).toEqual([]);
   });
 
   it("finds the path a plan actually writes", () => {

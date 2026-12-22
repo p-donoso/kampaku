@@ -1907,3 +1907,7 @@ After `s25r51` `b5c` hit the 48-call delegated step cap before Phases 2–5 and 
 ### U4 matrix after F-319 (2026-12-22, commit 4536af0)
 
 `npm run build` 0; `typecheck` 0; `check:docs` 152; `test:eval` **57 files / 454 passed**; web e2e **2/2**; `npm test` **349 files / 1820 passed / 1 skipped, exit 0** (worker 47/223, web 37/95, core 265/1502 + 1 skipped). No clean product-driven `s25r52` rerun yet; suite 25 still **NOT 10/10 honesto**; `main` unmerged at `6be662e`.
+
+#### F-320 — content-aware observation for quoted literal tokens (2026-12-22)
+
+Added `platformContentObservations` in `platform-observations.ts`, used by `done-honesty.ts` alongside presence observations: a `File \`path\` exists with \`token\` ...` criterion is auto-witnessed only when the file exists and every quoted content token appears literally in the file; unquoted prose content claims (e.g. `declares version 1.2.0`) produce no record and stay manual. Lock added in `platform-observations.test.ts`; platform/done-honesty suites 35/35 pass; core typecheck/build exit 0. No clean rerun claim; `main` unmerged.
