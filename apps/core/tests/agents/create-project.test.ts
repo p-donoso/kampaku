@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDb } from "../../src/persistence/db.js";
@@ -316,6 +316,46 @@ describe("create_project tool", () => {
     expect(() =>
       executeCreateProject(ctx, { name: "Rogue", project_lead_slug: lead }, { agentId: specialist.id }),
     ).toThrow("Only the root agent may create a project.");
+  });
+
+  it("refuses to open and seed a repository before a request's blocking design decisions are answered", () => {
+    const { ctx, dir, agentStore } = setup();
+    const lead = leadSlug(agentStore);
+    const path = join(dir, "order-path");
+    mkdirSync(path, { recursive: true });
+    const requestText =
+      "I want a new product, separate from this platform: a small service with a CLI client that talks to it. " +
+      "It lives at " + path + ". Before writing code, tell me what design decisions you need from me, propose " +
+      "how the work is staffed, and show me how you will verify it. Do not start executing.";
+
+    expect(() =>
+      executeCreateProject(
+        ctx,
+        {
+          name: "Order",
+          project_lead_slug: lead,
+          repositories: [{ url: `file://${path}`, role: "core" }],
+        },
+        { agentId: KAMPAKU_AGENT_ID, requestText },
+      ),
+    ).toThrow(/design decisions before any code or repository/i);
+    expect(ctx.store.listProjects()).toHaveLength(0);
+    expect(readdirSync(path)).toEqual([]);
+
+    // The explicit seed turn still opens the container.
+    const created = executeCreateProject(
+      ctx,
+      {
+        name: "Order",
+        project_lead_slug: lead,
+        repositories: [{ url: `file://${path}`, role: "core" }],
+      },
+      {
+        agentId: KAMPAKU_AGENT_ID,
+        requestText: "Create the project and the seed, and show me the plan before executing.",
+      },
+    );
+    expect(created.slug).toBe("order");
   });
 
   it("advertises the lead as required in its own schema, so the model is told before it calls", () => {

@@ -50,6 +50,33 @@ export interface CreateProjectResult {
   repoBootstrap?: RepoBootstrapResult;
 }
 
+/**
+ * Whether the emperor's message asks for design decisions **before any code or repository is written**.
+ *
+ * Measured 2026-12-22 on suite 25 `s25r52` beat 2: the order asked *"Before writing code, tell me what design
+ * decisions you need from me, propose how the work is staffed, and show me how you will verify it. Do not
+ * start executing."* The front office created the project, initialized the repository and seeded files before
+ * the stack decision was answered. That is a repository before the design, which the order explicitly put
+ * second.
+ *
+ * A turn that asks to create/seed the project explicitly is not this case; the request has to ask for the
+ * design decisions first and say code waits for them, without also asking for the container now.
+ */
+function asksForDesignBeforeCode(requestText: string | undefined): boolean {
+  if (!requestText) return false;
+  const asksDesign =
+    /\b(?:design decisions?|what (?:design )?decisions? (?:do )?you need|before writing code)\b/i.test(requestText);
+  const waitsForDecisions =
+    /\b(?:before writing code|before any code|do not start (?:executing|execution)|design decisions?[^.\n]{0,40}need from me)\b/i.test(
+      requestText,
+    );
+  const namesContainerNow =
+    /\b(?:create|open|seed|bootstrap|stand up)\s+(?:the\s+|a\s+|an\s+|new\s+)?(?:project|repo(?:sitory)?|container|work order)\b/i.test(
+      requestText,
+    );
+  return asksDesign && waitsForDecisions && !namesContainerNow;
+}
+
 export function executeCreateProject(
   ctx: KampakuToolContext,
   args: CreateProjectArgs,
@@ -57,6 +84,13 @@ export function executeCreateProject(
 ): CreateProjectResult {
   if (scope && scope.agentId !== KAMPAKU_AGENT_ID) {
     throw new Error("Only the root agent may create a project.");
+  }
+  if (asksForDesignBeforeCode(scope?.requestText)) {
+    throw new Error(
+      "This request asks for design decisions before any code or repository is written. Ask the emperor the " +
+        "blocking design question(s) first and record the answers durably; no project was created and no " +
+        "repository was seeded. Create the project and seed the checkout after the design decisions are answered.",
+    );
   }
 
   const name = args.name?.trim();

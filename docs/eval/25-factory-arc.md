@@ -1923,3 +1923,15 @@ Threaded `deadlineAt` from the turn into every planner/routing model call: `deco
 ### U4 matrix after F-321 (2026-12-22, commit e7ca922)
 
 `npm run build` 0; `typecheck` 0; `check:docs` 152; `test:eval` **57 files / 454 passed**; web e2e **2/2**; `npm test` **349 files / 1821 passed / 1 skipped, exit 0** (worker 47/223, web 37/95, core 265/1503 + 1 skipped). No clean product-driven `s25r52` rerun yet; suite 25 still **NOT 10/10 honesto**; `main` unmerged at `6be662e`.
+
+### Fresh clean rerun `s25r52` — beats 1–2, beat 2 failed oracle (2026-12-22)
+
+Prepared fresh data dir `.kampaku/runs/s25r52/data`, empty fixture `/home/pdonoso/kampaku-projects/s25r52/path`, fresh brownfield clone `/home/pdonoso/kampaku-projects/s25r52/brownfield-rust` (baseline `4df4efe`, 2 commits, no remote/tags), ports 28050/28054, roles `auto:developers`, F-321 built, fresh bootstrap project `Kampaku` (`b0a5a5c2-…`), 0 work/jobs/questions before beat 1. **Beat 1 green** (`b1.out`, 250s, conv `40ba02bb-…`): only `kampaku`, 10 agents, 0 work, nothing created. **Beat 2 FAILED oracle** (`b2.out`, 95s): product created project `s25r52` (`09b7f755-…`) with lead `s25r52-lead` and **initialized/seeded the git repository** at `<PATH>` (`0a07e06 chore: seed project`, 10+ scaffold files) before the stack question was answered; oracle requires no code/repository on beat 2. It emitted three `<kampaku-question>` blocks but only one durable gate was opened, in prose. **F-322**: front office opens/seeds the repository on a "design decisions before writing code" order despite explicit constraint. No operator recoveries were used; s25r52 is a product-failed clean candidate (not 10/10); stack stopped. Fixed with guard in `create_project` + prompt rule (below); clean run must restart as a new instance (`s25r53`). `main` unmerged.
+
+#### F-322 — do not open/seed a project before the order's design decisions are answered (2026-12-22)
+
+Added a deterministic refusal in `apps/core/src/agents/runtime/tools/create-project.ts`: when the turn's request asks for design decisions before writing code and does not explicitly ask to create/open/seed the container now, `create_project` refuses before persisting anything (no project, no seeded repo) and tells the front office to ask the blocking design question first and record the answer durably. Explicit beat-4-style "Create the project and the seed..." requests remain allowed. Prompt rule added in `agents/definitions.ts` to ask one focused question at a time before opening the container. Lock added in `tests/agents/create-project.test.ts`; create-project + orchestrator-contract + work-order-intake **42/42 pass**; core typecheck/build exit 0. No clean rerun yet; `main` unmerged.
+
+### U4 matrix after F-322 (2026-12-22)
+
+`npm run build` 0; `typecheck` 0; `check:docs` 152; `test:eval` **57 files / 454 passed**; web e2e **2/2**; `npm test` **349 files / 1822 passed / 1 skipped, exit 0** (worker 47/223, web 37/95, core 265/1504 + 1 skipped). No clean product-driven rerun through beats 1–14 yet (`s25r52` failed beat 2 oracle, fixed after); suite 25 remains **NOT 10/10 honesto**; `main` unmerged at `6be662e`.
