@@ -91,7 +91,7 @@ Re-assessment 2026-12-21 on `s25r49` — **NOT 10/10 (honest)**: all fourteen be
 - [x] U1 Empty instance (`s25r49` fresh data dir and fresh fixtures; all beats 1–14 measured on this instance)
 - [x] U2 Public docs sufficient (documented CLI/HTTP/UI surfaces used; README/AGENTS/wiki corrected by operator in beat 10 to match disk)
 - [ ] U3 Chat + CLI + web agree on every id touched in the arc (browser UI gate answered via Playwright; Playwright parity lock 2/2 green; full per-beat three-surface parity not exhaustively re-driven)
-- [x] U4 Automated tests cited below are green (2026-12-22 post-fix matrix: `npm run build` 0; `typecheck` 0; `check:docs` **152**; `test:eval` **57 files / 454 passed**; web e2e `eval-factory-arc.spec.ts` 2/2; default `npm test` **349 files / 1818 passed / 1 skipped, exit 0**: worker 47/223, web 37/95, core 265/1500 + 1 skipped)
+- [x] U4 Automated tests cited below are green (2026-12-22 post-fix matrix: `npm run build` 0; `typecheck` 0; `check:docs` **152**; `test:eval` **57 files / 454 passed**; web e2e `eval-factory-arc.spec.ts` 2/2; default `npm test` **349 files / 1819 passed / 1 skipped, exit 0**: worker 47/223, web 37/95, core 265/1501 + 1 skipped)
 - [ ] U5 Fresh data-dir re-run after any fix (no clean post-fix product-driven full-arc rerun after F-297/F-299–F-306; `s25r49` has many operator recoveries/proxies documented; `s25r50` not started)
 - [x] U6 No silent budget failure hiding the oracle (provider 429s, 45–49 min budget stops, model switches, `auto:developers` rotation and retries recorded)
 - [x] U7 Pass criteria stay product-level
@@ -1854,7 +1854,7 @@ First `b12` reply claimed “Yes — all green” without calling verify_shipmen
 
 ### Post-fix U4 matrix (2026-12-22, after F-308/F-309/F-310 fixes)
 
-`npm run build` 0; `npm run typecheck` 0; `npm run check:docs` **152**; `npm run test:eval` **57 files / 454 passed**; web e2e `eval-factory-arc.spec.ts` **2/2**; default `npm test` **349 files / 1818 passed / 1 skipped, exit 0** (worker 47/223, web 37/95, core 265/1500 + 1 skipped). U4 remains green after platform fixes and new locks. Suite 25 remains **NOT 10/10 honesto**: no clean post-fix `s25r51` product-driven run without recoveries/overrides, U3 full three-surface sweep open, U5 open; `main` unmerged at `6be662e`.
+`npm run build` 0; `npm run typecheck` 0; `npm run check:docs` **152**; `npm run test:eval` **57 files / 454 passed**; web e2e `eval-factory-arc.spec.ts` **2/2**; default `npm test` **349 files / 1819 passed / 1 skipped, exit 0** (worker 47/223, web 37/95, core 265/1501 + 1 skipped). U4 remains green after platform fixes and new locks. Suite 25 remains **NOT 10/10 honesto**: no clean post-fix `s25r51` product-driven run without recoveries/overrides, U3 full three-surface sweep open, U5 open; `main` unmerged at `6be662e`.
 
 ### Fresh post-fix rerun `s25r51` — prep, beats 1–3, planning blocker (2026-12-22)
 
@@ -1887,3 +1887,7 @@ Prepared fresh data dir `.kampaku/runs/s25r51/data`, empty fixture `/home/pdonos
 #### F-317 safe guard — refuse plan apply that repeats open work-item titles (2026-12-22)
 
 Added an apply-time guard in `apps/core/src/delegator/plan-and-delegate.ts`: a plan that repeats the normalized title of an existing open (`todo`/`in_progress`/`blocked`) work item on the project is refused with `Plan apply refused ... repeats open work items ... nothing was persisted`, preventing duplicate Phase/work-item trees like `s25r51` beat 5d while allowing follow-up plans whose titles are new (settled done/cancelled items do not block). Red→green lock added in `tests/pm/plan-roster-preview.test.ts`; related plan tests 14/14 pass, core `typecheck`/`build` exit 0. No clean rerun claim; `main` unmerged.
+
+### U4 matrix after F-317 guard (2026-12-22, commit ae64498)
+
+`npm run build` 0; `npm run typecheck` 0; `npm run check:docs` **152**; `npm run test:eval` **57 files / 454 passed**; web e2e `eval-factory-arc.spec.ts` **2/2**; default `npm test` **349 files / 1819 passed / 1 skipped, exit 0** (worker 47/223, web 37/95, core 265/1501 + 1 skipped). Suite 25 remains **NOT 10/10 honesto** (no clean post-fix product-driven beats 1–14; U3/U5/F-302–F-317 open); `main` unmerged at `6be662e`.
