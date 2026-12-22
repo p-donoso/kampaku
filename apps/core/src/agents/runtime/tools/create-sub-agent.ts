@@ -142,7 +142,7 @@ export const CREATE_SUB_AGENT_TOOL = {
   function: {
     name: "create_sub_agent",
     description:
-      "Create a specialized sub-agent after the emperor explicitly approved the proposal in chat. Do not call without prior approval. Default workflow skills are assigned automatically. Declare skill_slugs for the durable capabilities this agent must own. The result returns the seats that exist under the parent with their skills, plus one finding per difference from what you proposed — report the team from that, not from the arguments you sent. Use parent_slug to nest under another agent (default: kampaku).",
+      "Create a specialized sub-agent. The front office creates one after the emperor explicitly approved the proposal in chat; a project's linked lead may create the seats its own plan needs under itself without a second approval round (report the roster it returns). Default workflow skills are assigned automatically. Declare skill_slugs for the durable capabilities this agent must own. The result returns the seats that exist under the parent with their skills, plus one finding per difference from what you proposed — report the team from that, not from the arguments you sent. Use parent_slug to nest under another agent (default: kampaku).",
     parameters: {
       type: "object",
       properties: {

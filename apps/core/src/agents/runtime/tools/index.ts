@@ -588,9 +588,29 @@ const TOOL_HANDLERS: Record<string, ToolHandler> = {
             "be the linked lead of a project.",
         );
       }
-      const requestedParent = typeof args.parent_slug === "string" && args.parent_slug.trim()
+      // Mirror `executeCreateSubAgent`'s own parent resolution: an explicit parent wins; otherwise a
+      // `project_slug` names that project's linked lead, a `<project>-` prefixed slug names its lead, and a
+      // lead staffing its own project can default to itself. Falling back to `kampaku` for every non-root
+      // caller refused a lead's own staffing call before the executor could resolve the parent (F-323).
+      const explicitParent = typeof args.parent_slug === "string" && args.parent_slug.trim()
         ? args.parent_slug.trim()
-        : "kampaku";
+        : undefined;
+      let requestedParent = explicitParent ?? "kampaku";
+      if (!explicitParent && typeof args.project_slug === "string" && args.project_slug.trim()) {
+        const linkedProject = ctx.store.getProjectByIdOrSlug(args.project_slug.trim());
+        const linkedLead = linkedProject?.projectLeadAgentId
+          ? ctx.agentStore.getAgentBySlugOrId(linkedProject.projectLeadAgentId)
+          : undefined;
+        if (linkedLead) requestedParent = linkedLead.slug;
+      } else if (!explicitParent && leadsAProject) {
+        const slug = typeof args.slug === "string" ? args.slug.trim().toLowerCase() : "";
+        const ownProject = ctx.store
+          .listProjects()
+          .filter((project) => project.projectLeadAgentId === actor.id)
+          .sort((a, b) => b.slug.length - a.slug.length)
+          .find((project) => slug.startsWith(`${project.slug}-`));
+        if (ownProject) requestedParent = actor.slug;
+      }
       assertSubAgentParentScope(ctx.agentStore, actor.id, requestedParent);
     }
     return executeCreateSubAgent(ctx.agentStore, ctx.skillStore, args as unknown as CreateSubAgentArgs, ctx.store);

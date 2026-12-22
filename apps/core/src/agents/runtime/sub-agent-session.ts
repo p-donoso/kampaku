@@ -327,6 +327,10 @@ export function toolsForAgent(
     // one tool, one container wide; a seat that leads nothing still has nothing, and the dispatch
     // handler re-checks that the project named is one this lead actually leads.
     allowed.add("create_skill");
+    // A lead staffs the seats its own plan needs. Without the tool the seat only *heard* that it could
+    // staff through `submit_intent`; measured 2026-12-22 on suite 25 `s25r53`, the lead asked the emperor
+    // to create its two specialists and the round-trip cost the planning turn its budget (F-323).
+    allowed.add("create_sub_agent");
   }
   return KAMPAKU_TOOLS.filter((tool) => tool.type === "function" && allowed.has(tool.function.name));
 }
