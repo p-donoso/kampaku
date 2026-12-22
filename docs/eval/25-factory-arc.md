@@ -1891,3 +1891,7 @@ Added an apply-time guard in `apps/core/src/delegator/plan-and-delegate.ts`: a p
 ### U4 matrix after F-317 guard (2026-12-22, commit ae64498)
 
 `npm run build` 0; `npm run typecheck` 0; `npm run check:docs` **152**; `npm run test:eval` **57 files / 454 passed**; web e2e `eval-factory-arc.spec.ts` **2/2**; default `npm test` **349 files / 1819 passed / 1 skipped, exit 0** (worker 47/223, web 37/95, core 265/1501 + 1 skipped). Suite 25 remains **NOT 10/10 honesto** (no clean post-fix product-driven beats 1–14; U3/U5/F-302–F-317 open); `main` unmerged at `6be662e`.
+
+#### F-318 — delegated session step cap raised 48→96 (2026-12-22)
+
+After `s25r51` `b5c` hit the 48-call delegated step cap before Phases 2–5 and `b5d` used 152 delegated calls in 25 min, raised `MAX_TOOL_ITERATIONS` in `apps/core/src/agents/runtime/sub-agent-session.ts` from 48 to 96. `eval-turn-budget.test.ts` + `agents.test.ts` 36/36 pass; core typecheck/build exit 0. Turn time budget remains the real bound; no 10/10 claim; `main` unmerged.
