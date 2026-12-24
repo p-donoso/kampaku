@@ -63,6 +63,19 @@ export function registerDevCommand(program: Command) {
     });
 }
 
+function modeLabel(value: string | undefined, fallback: string): string {
+  switch (value) {
+    case undefined: return fallback;
+    case "stub": return "stub";
+    case "llm": return "llm";
+    case "endpoint": return "endpoint";
+    case "echo": return "echo";
+    case "model": return "model";
+    case "openai-compatible": return "openai-compatible";
+    default: return "unknown";
+  }
+}
+
 export async function runDevStack(options: DevOptions = {}): Promise<void> {
   const workspace = detectWorkspaceRoot();
   loadWorkspaceEnv(workspace);
@@ -117,9 +130,9 @@ export async function runDevStack(options: DevOptions = {}): Promise<void> {
   console.log(`  workspace:  ${workspace}`);
   console.log(`  core url:   ${config.coreUrl}`);
   console.log(`  web ui:     ${options.noWeb ? "(disabled)" : `http://localhost:${webPort}`}`);
-  console.log(`  planner:    ${env.KAMPAKU_PLANNER ?? "stub"}`);
-  console.log(`  agent:      ${env.KAMPAKU_AGENT ?? "stub"}`);
-  console.log(`  executor:   ${env.KAMPAKU_EXECUTOR ?? "endpoint"}`);
+  console.log(`  planner:    ${modeLabel(env.KAMPAKU_PLANNER, "stub")}`);
+  console.log(`  agent:      ${modeLabel(env.KAMPAKU_AGENT, "stub")}`);
+  console.log(`  executor:   ${modeLabel(env.KAMPAKU_EXECUTOR, "endpoint")}`);
   console.log("  Press Ctrl+C to stop");
   console.log("");
 

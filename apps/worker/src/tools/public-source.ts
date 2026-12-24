@@ -1,3 +1,4 @@
+import { markupText } from "./markup-text.js";
 const SOURCE_DOMAINS = [
   "coe.int", "actfl.org", "govtilr.org", "state.gov", "jlpt.jp", "jpf.go.jp",
   "nextjs.org", "mui.com", "prisma.io", "typescriptlang.org", "w3.org",
@@ -63,9 +64,7 @@ export async function fetchPublicSource(value: string): Promise<string> {
     }
     const raw = await limitedText(response);
     const text = type.includes("html")
-      ? raw.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
-        .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
-        .replace(/<[^>]+>/g, " ")
+      ? markupText(raw, { separator: " ", omitScripts: true })
         .replace(/&(?:nbsp|amp|lt|gt|quot|#39);/g, " ")
         .replace(/\s+/g, " ").trim()
       : raw;
