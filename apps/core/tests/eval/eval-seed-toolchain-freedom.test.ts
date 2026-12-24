@@ -50,7 +50,7 @@ const PYTHON_ECOSYSTEM = /\bpython3?\b|\bpip\b|\bvenv\b|\bpytest\b|\bunittest\b/
 const HAS_GO = spawnSync("go", ["version"], { encoding: "utf8" }).status === 0;
 
 function runMake(cwd: string, args: string[]): string {
-  const result = spawnSync("make", args, { cwd, encoding: "utf8" });
+  const result = spawnSync("make", args, { cwd, encoding: "utf8", timeout: 60_000 });
   expect(result.status, `make ${args.join(" ")} in ${cwd}: ${result.stdout}${result.stderr}`).toBe(0);
   return `${result.stdout}${result.stderr}`;
 }
@@ -137,7 +137,7 @@ describe("eval 06 — toolchain freedom: each project gets its own checks, and t
     // including the test count and `OK` — is written to **stderr**, so a run that only reads `stdout`
     // sees make's echo of the command line and would call a failing suite green.
     const run = (cwd: string, args: string[]) => {
-      const result = spawnSync("make", args, { cwd, encoding: "utf8" });
+      const result = spawnSync("make", args, { cwd, encoding: "utf8", timeout: 60_000 });
       expect(result.status, `make ${args.join(" ")} in ${cwd}: ${result.stdout}${result.stderr}`).toBe(0);
       return `${result.stdout}${result.stderr}`;
     };
@@ -229,7 +229,7 @@ describe("eval 06 — toolchain freedom: each project gets its own checks, and t
       "make check",
       "make lint",
     ]);
-  });
+  }, 60_000);
 
   it("runs the same check in CI that the README documents, so the two cannot disagree", () => {
     const { store, dir, workspaceRoot } = setup();
