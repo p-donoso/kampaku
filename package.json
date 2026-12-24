@@ -2,16 +2,36 @@
   "name": "kampaku",
   "private": true,
   "version": "0.1.0",
-  "description": "Kampaku autonomous agent orchestration platform",
-  "workspaces": ["apps/*", "packages/*"],
-  "engines": { "node": ">=22" },
+  "description": "Kampaku — a personal software factory: control plane, workers, operator UI, and contracts for building software in any language, project type, or architecture",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "cd apps/worker && npm run build && cd ../web && npm run build && cd ../core && npm run build",
     "test": "cd apps/worker && npm test && cd ../web && npm test && cd ../core && npm test",
+    "test:eval": "cd apps/core && npm test -- tests/eval",
+    "test:coverage": "cd apps/worker && npm run test:coverage && cd ../web && npm run test:coverage && cd ../core && npm run test:coverage -- --exclude='**/eval/**'",
     "typecheck": "cd apps/worker && npm run typecheck && cd ../core && npm run typecheck",
     "lint": "cd apps/web && npm run lint",
     "contracts:check": "cd packages/contracts && npm run contracts:check",
+    "check:docs": "node scripts/check-docs.mjs",
     "test:e2e": "cd apps/web && npm run test:e2e",
     "smoke": "bash scripts/smoke-e2e.sh"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^4.1.12"
+  },
+  "overrides": {
+    "@vitest/coverage-v8": "^4.1.12",
+    "vitest": "^4.1.12",
+    "undici": "7.30.2",
+    "vite": "8.3.8",
+    "minimatch": "^11.0.1",
+    "brace-expansion": "^5.0.12",
+    "source-map-js": "1.2.2"
   }
 }

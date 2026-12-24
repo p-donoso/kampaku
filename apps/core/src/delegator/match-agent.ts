@@ -11,6 +11,7 @@ import {
 import type { PlannedWorkItem } from "./types.js";
 import type { PmStore } from "../persistence/pm-store.js";
 import type { SkillStore } from "../persistence/skill-store.js";
+import type { TurnDeadline } from "../agents/runtime/turn-budget.js";
 
 export interface MatchAgentResult {
   agent: AgentRecord;
@@ -28,18 +29,20 @@ export interface MatchAgentOptions {
   pmStore?: PmStore;
   skillStore?: SkillStore;
   capacityLimit?: number;
+  /** The turn's clock, so routing cannot outlive the turn that asked for the plan. */
+  turn?: TurnDeadline | undefined;
 }
 
 const DOMAIN_KEYWORDS: Array<{ words: string[]; slugHints: string[] }> = [
   { words: ["test", "qa", "quality", "testing"], slugHints: ["kampaku-qa", "qa", "test"] },
-  { words: ["wireframe", "mockup", "ux", "design", "figma", "prototype"], slugHints: ["kampaku-ux-ui", "ui-ux", "diseno", "design"] },
-  { words: ["backend", "api", "rest", "servidor", "database", "auth"], slugHints: ["kampaku-fullstack", "backend", "api"] },
+  { words: ["wireframe", "mockup", "ux", "design", "figma", "prototype"], slugHints: ["kampaku-ux-ui", "ui-ux", "design"] },
+  { words: ["backend", "api", "rest", "database", "auth", "server"], slugHints: ["kampaku-fullstack", "backend", "api"] },
   { words: ["frontend", "react", "component", "ui", "visual"], slugHints: ["kampaku-ux-ui", "frontend", "react"] },
   {
-    words: ["vector", "vectorization", "pytorch", "training", "pipeline", "machine learning", "ml", "neural", "model"],
+    words: ["vector", "pytorch", "training", "pipeline", "machine learning", "ml", "neural", "model"],
     slugHints: ["-ai", "ai", "ml"],
   },
-  { words: ["requisito", "alcance", "requirement", "plan"], slugHints: ["jefe", "lead", "interfaz"] },
+  { words: ["requirement", "plan", "scope", "roadmap"], slugHints: ["lead", "manager"] },
   { words: ["audit", "auditor", "review", "compliance", "journal", "communication"], slugHints: ["kampaku-auditor", "auditor"] },
   {
     words: ["skill catalog", "skill definition", "prompt fragment", "packages/contracts/skills"],
@@ -186,7 +189,7 @@ Rules:
 - Frontend/React tasks → frontend agents
 - QA/test tasks → qa agents (may be outside project team)
 - AI/ML/vectorization/training pipeline tasks → project AI specialist agents (slug often ends with -ai)
-- kampaku-skillmaster is ONLY for authoring skill JSON in packages/contracts/skills — never assign project feature work to skillmaster
+- kampaku-skillmaster is ONLY for authoring Agent Skills in packages/contracts/skills — never assign project feature work to skillmaster
 - Requirements/planning → project lead agent when appropriate
 - Prefer agents under the project team when listed
 - For external projects (project_slug !== "kampaku"): NEVER assign kampaku-* platform agents (children of kampaku-manager). Use only agents under the project lead.
@@ -266,7 +269,7 @@ export async function matchAgentsBatch(
           })),
         }),
       },
-    ]);
+    ], { deadlineAt: options.turn?.deadlineAt });
 
     const parsed = JSON.parse(response.content) as {
       assignments?: Array<{ title?: string; agent_slug?: string; reason?: string }>;
@@ -329,19 +332,19 @@ export function inferProjectLeadSlug(
   projectSlug?: string,
 ): string | undefined {
   const haystack = `${intent} ${projectSlug ?? ""}`.toLowerCase();
-  const jefes = agentStore
+  const leads = agentStore
     .listAllAgents()
-    .filter((a) => a.slug.startsWith("jefe-") && a.source === "generated");
+    .filter((a) => (a.slug.endsWith("-lead") || a.slug.endsWith("-manager")) && a.source === "generated");
 
-  for (const jefe of jefes) {
-    const tokens = jefe.slug.replace(/^jefe-/, "").split("-");
+  for (const lead of leads) {
+    const tokens = lead.slug.replace(/-(?:lead|manager)$/, "").split("-");
     if (tokens.some((t) => t.length > 3 && haystack.includes(t))) {
-      return jefe.slug;
+      return lead.slug;
     }
   }
 
-  if (haystack.includes("web") || haystack.includes("interfaz")) {
-    const webLead = jefes.find((a) => a.slug.includes("web") || a.slug.includes("interfaz"));
+  if (haystack.includes("web") || haystack.includes("ui")) {
+    const webLead = leads.find((a) => a.slug.includes("web") || a.slug.includes("ui"));
     if (webLead) return webLead.slug;
   }
 

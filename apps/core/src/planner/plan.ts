@@ -1,11 +1,11 @@
-import type { RepositoryRole } from "../config.js";
 import type { ChatMessage } from "../model-broker/types.js";
 import { PLANNER_SYSTEM_PROMPT } from "./prompts.js";
 import { plannerOutputSchema, planWithStub, type PlannedTask } from "./stub.js";
 
 export interface PlanGoalOptions {
   objective: string;
-  repositoryRole?: RepositoryRole;
+  /** The role the **project** declares for the repository this task lands in. Free text, not an enum. */
+  repositoryRole?: string;
   plannerMode: "llm" | "stub";
   planner?: PlannerClient;
   projectContext?: import("../application/pm/project-repository.js").ProjectJobContext;
@@ -34,7 +34,7 @@ export async function planGoal(options: PlanGoalOptions): Promise<{
   }
 
   if (!options.planner) {
-    throw new Error("FreeLLMApi planner is not configured");
+    throw new Error("the model endpoint planner is not configured");
   }
 
   const result = await options.planner.chat([

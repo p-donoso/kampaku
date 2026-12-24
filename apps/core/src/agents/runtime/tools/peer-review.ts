@@ -32,6 +32,7 @@ function requireJournal(ctx: KampakuToolContext) {
 export function executeRequestPeerReview(ctx: KampakuToolContext, args: RequestPeerReviewArgs) {
   const requester = requireAgent(ctx, args.agent_slug);
   const reviewer = requireAgent(ctx, args.reviewer_agent_slug);
+  if (requester.id === reviewer.id) throw new Error("Peer review requires a different agent.");
   const item = ctx.pmStore.getWorkItem(args.work_item_id);
   if (!item) throw new Error("Work item not found.");
   const entry = requireJournal(ctx).append({
@@ -54,6 +55,10 @@ export function executeSubmitPeerReview(ctx: KampakuToolContext, args: SubmitPee
   const reviewer = requireAgent(ctx, args.agent_slug);
   const existing = requireJournal(ctx).getById(args.review_id);
   if (!existing || existing.kind !== "peer_review_requested") throw new Error("Peer review request not found.");
+  if (existing.toAgentId !== reviewer.id || existing.fromAgentId === reviewer.id) {
+    throw new Error("Only the assigned independent reviewer can submit this review.");
+  }
+  if (!args.findings.trim()) throw new Error("Review findings are required.");
   const entry = requireJournal(ctx).append({
     projectId: existing.projectId,
     workItemId: existing.workItemId,

@@ -1,25 +1,88 @@
 import { CoreClient, CoreClientError } from "../client/core-client.js";
 import type { AgentRecord } from "../agents/types.js";
+import { formatClaimWarning } from "../agents/runtime/claim-audit.js";
+import { renderAccounting, type TurnAccounting } from "../agents/runtime/turn-accounting.js";
 import { cyan, dim, red } from "./ansi.js";
 
+/**
+ * Renders the metadata line shown under an agent reply.
+ *
+ * `tools` is always present, including when none ran: a turn that claims work it never performed is
+ * otherwise indistinguishable from one that did the work. Measured, a turn with zero tool calls
+ * reported a project created, a repository linked and a team of six, all of which were absent from
+ * disk. Printing `tools: none` puts that contradiction on the same line as the claim.
+ */
+export function formatTurnMeta(response: {
+  budgetExhausted?: { modelCalls: number; elapsedMs: number; budgetMs: number };
+  agentUsed?: "llm" | "stub";
+  model?: string;
+  toolsUsed?: string[];
+  conversationId?: string;
+  contextTruncation?: { reportedTokens: number; estimatedTokens: number };
+  accounting?: TurnAccounting;
+}): string {
+  const meta: string[] = [];
+  if (response.agentUsed) meta.push(`mode: ${response.agentUsed}`);
+  if (response.model) meta.push(`model: ${response.model}`);
+  // Where the time went, on every turn and not only on a stop.
+  //
+  // This is the line BOARD F-060 asks for, and it is here for the reason `tools: none` is: the question
+  // *"why did that take eleven minutes?"* is asked about turns that finished, and until this existed the
+  // only numbers anywhere were a wall clock and a call count. Measured 2026-09-26 taking suite 07 (run 3):
+  // **955 s over five in-turn calls**, on an endpoint that answered the same question in **3.1 s** when
+  // called directly, with nothing recorded that could tell the two apart.
+  if (response.accounting) meta.push(`time: ${renderAccounting(response.accounting)}`);
+  // Printed next to the model, because it qualifies every word of the reply above it. `tools: none`
+  // earned its place the same way: the contradiction belongs on the same line as the claim. A turn
+  // whose prompt was cut is not a measurement, and the operator has to be able to see that without
+  // reading logs.
+  if (response.contextTruncation) {
+    meta.push(
+      `context: TRUNCATED ${response.contextTruncation.reportedTokens}/` +
+        `${response.contextTruncation.estimatedTokens} tokens read`,
+    );
+  }
+  // And for the same reason, on the line the operator actually reads: a turn that stopped at its own
+  // budget is not a finished turn, whatever its reply sounds like. Until this existed the only signal was
+  // a 40-minute wait followed by a client-side timeout while Core kept working (BOARD F-048).
+  if (response.budgetExhausted) {
+    const { modelCalls, elapsedMs, budgetMs } = response.budgetExhausted;
+    meta.push(
+      `budget: STOPPED at ${(elapsedMs / 1000).toFixed(0)}s of ${(budgetMs / 1000).toFixed(0)}s ` +
+        `after ${modelCalls} model calls`,
+    );
+  }
+  meta.push(
+    response.toolsUsed?.length ? `tools: ${response.toolsUsed.join(", ")}` : "tools: none",
+  );
+  // Printed so a single-message turn is continuable: pass this back with
+  // `--conversation-id`, or use `--continue` to resume the most recent conversation.
+  if (response.conversationId) meta.push(`conversation: ${response.conversationId}`);
+  return meta.join(" · ");
+}
+
+/**
+ * Sends one turn and prints the reply.
+ *
+ * `projectId` is forwarded, not merely accepted. Measured 2026-09-25 in the suite-05 run: the option was
+ * taken here and dropped, so `kampaku chat --project-id <id>` opened a conversation with
+ * `projectId: null` and the durable-state block told the model *"this conversation is not scoped to a
+ * project"* mid-turn on a project the operator had just named. The turn then asked which project it
+ * meant (BOARD F-047).
+ */
 export async function sendKampakuMessage(
   client: CoreClient,
   message: string,
-  options: { conversationId?: string } = {},
+  options: { conversationId?: string; projectId?: string } = {},
 ): Promise<string> {
   console.log(dim("Thinking…"));
   const response = await client.chatWithKampaku(message, {
     conversationId: options.conversationId,
+    projectId: options.projectId,
   });
   console.log("");
   console.log(`${cyan("kampaku")}: ${response.reply}`);
-  const meta: string[] = [];
-  if (response.agentUsed) meta.push(`mode: ${response.agentUsed}`);
-  if (response.model) meta.push(`model: ${response.model}`);
-  if (response.toolsUsed?.length) meta.push(`tools: ${response.toolsUsed.join(", ")}`);
-  if (meta.length) {
-    console.log(dim(meta.join(" · ")));
-  }
+  console.log(dim(formatTurnMeta(response)));
   console.log("");
   return response.conversationId;
 }
@@ -84,7 +147,17 @@ export async function runAgentsCommand(client: CoreClient, args: string[]): Prom
       return;
     }
     try {
-      await client.deleteAgent(slug);
+      // Two phases: the first call states the consequence and has no effect, the second presents the
+      // confirmation the server minted. `-y` is the operator's yes, and it now reaches the route.
+      const challenge = await client.deleteAgent(slug);
+      if (challenge) {
+        console.log(challenge.consequence);
+        await client.deleteAgent(slug, {
+          reference: challenge.reference,
+          confirmationToken: challenge.confirmationToken,
+          confirmedBy: "cli-repl",
+        });
+      }
       console.log(`Deleted agent "${slug}".`);
     } catch (error) {
       if (error instanceof CoreClientError) {

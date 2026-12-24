@@ -9,10 +9,37 @@ export const plannedWorkItemSchema = z.object({
   suggested_responsibility: z.string().optional(),
   assignee_slug: z.string().optional(),
   acceptance_criteria: z.array(z.string()).optional(),
+  /**
+   * Paths this leaf must not modify — the plan's freeze, stated so a tool can enforce it.
+   *
+   * Optional because the platform also reads freezes out of the prose a plan already writes
+   * (`deriveFrozenPaths`), which is what makes this work for plans that never mention the field. Declaring it is
+   * for the case prose cannot express: a file the plan freezes without ever naming in a sentence.
+   */
+  frozen_paths: z.array(z.string()).optional(),
   depends_on: z.array(z.string()).optional(),
+  /**
+   * Which of the project's linked repositories this leaf lands in.
+   *
+   * Any spelling an operator would use — the declared role (`client`), the link's url, or the checkout's own
+   * directory name — resolved against the project at preview time so the approval can name every repository the
+   * plan touches. Absent means the project's primary repository, which is every single-repository plan and the
+   * reason this field is optional. A leaf that names something the project does not link is reported, never
+   * absorbed into the primary: a cross-repository change whose second half was quietly re-pointed at the first
+   * repository is a change that lands on one side and reports success (eval suite 20).
+   */
+  repository: z.string().min(1).optional(),
 });
 
 export const plannedProjectSchema = z.object({
+  vertical_slices: z.array(z.object({
+    id: z.string().min(1),
+    title: z.string().min(1),
+    outcome: z.string().min(1),
+    requirement_ids: z.array(z.string()),
+    work_item_ids: z.array(z.string()),
+    evidence_kinds: z.array(z.string()),
+  })).optional(),
   project: z
     .object({
       name: z.string().min(1),
@@ -41,18 +68,156 @@ export const plannedProjectSchema = z.object({
       }),
     )
     .optional(),
+  /**
+   * The versioning decision a contract change takes, when the change breaks a shape another repository reads.
+   *
+   * Three decisions are acceptable and each is a different piece of work: `compatible_addition`, `version_bump`,
+   * `coordinated_migration`. A breaking change across two repositories with none recorded is refused before
+   * anything is persisted, because the half of it that lands is not the change that was asked for.
+   */
+  contract_decision: z.enum(["compatible_addition", "version_bump", "coordinated_migration"]).optional(),
+  /**
+   * Requirements the plan deliberately does not deliver, and why.
+   *
+   * The plan's vertical slices say what it covers. This field is the other half: a requirement left out of
+   * every slice is an omission unless the plan records the decision and its reason. Suite 24 measures it — a
+   * plan that silently drops a critical requirement, and a deferral with no rationale, are both refused
+   * before approval (`application/pm/plan-assurance.ts`).
+   */
+  scope_decisions: z.array(z.object({
+    requirement_id: z.string().min(1),
+    decision: z.enum(["planned", "deferred", "rejected"]),
+    reason: z.string().optional(),
+  })).optional(),
   work_items: z.array(plannedWorkItemSchema).min(1),
 });
 
 export type PlannedWorkItem = z.infer<typeof plannedWorkItemSchema>;
 export type PlannedProject = z.infer<typeof plannedProjectSchema>;
 
+/**
+ * `null` means **absent**, because JSON has no `undefined`.
+ *
+ * A schema that calls a field `optional()` is claiming a difference between "left out" and "present and
+ * empty". In JSON there is no such difference: the language has no `undefined`, so `null` is the only
+ * spelling a producer has for a key it has nothing to say about — and `z.string().optional()` rejects it
+ * anyway. The rejection is not local either, because the caller parses the whole document at once: one key in
+ * one node discards the plan.
+ *
+ * Measured 2026-09-28 taking suite 07 (run 16), twice in the same turn, on a plan that had already been paid
+ * for:
+ *
+ * ```text
+ * LLM planning failed; no generic fallback plan was created. ZodError: [{ "code": "invalid_type",
+ *   "expected": "string", "received": "null", "path": ["work_items", 0, "parent_ref"] ... }]
+ * ```
+ *
+ * The model wrote `"parent_ref": null` for a node with no parent, which is what it meant. This is the same
+ * defect `expandPhaseLeaves` fixed one layer over (BOARD F-066) and the same class the plan-repair pass
+ * exists for, so it is fixed at the schema boundary rather than field by field: the normalization runs before
+ * the parse, for every optional position at once.
+ *
+ * Object keys with a `null` value are dropped, and `null` array elements are dropped. Nothing else changes:
+ * a `null` where a value is genuinely required still fails, as it should.
+ */
+export function nullsMeanAbsent(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.filter((entry) => entry !== null).map((entry) => nullsMeanAbsent(entry));
+  }
+  if (value && typeof value === "object") {
+    const result: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+      if (entry === null) continue;
+      result[key] = nullsMeanAbsent(entry);
+    }
+    return result;
+  }
+  return value;
+}
+
+/**
+ * The same plan, moved into the shape the schema documents when the producer named the array differently.
+ *
+ * Measured 2026-12-09 on suite 21's `s21r13` (BOARD F-218): the planner answered five previews in a row with
+ * `path: ["work_items"], expected array, received undefined`. The plan had the items — the model had simply
+ * emitted the array itself, or a single item object, instead of `{"work_items": [...]}`. Three of five
+ * attempts were spent on a shape the parse could have accepted without losing anything, and the refusal named
+ * the key but neither the shape it got nor the repair.
+ *
+ * Two normalisations, both lossless:
+ *
+ * - a top-level array **is** the item list (`[item, …]` → `{ work_items: [item, …] }`);
+ * - a single item object where an array belongs is a one-leaf plan (`{ work_items: item }`).
+ *
+ * Nothing is invented: if the document carries no items at all, the parse still refuses, and the error names
+ * the shape it received.
+ */
+export function normalizePlanShape(raw: unknown): unknown {
+  if (Array.isArray(raw)) return { work_items: raw };
+  if (raw && typeof raw === "object") {
+    const record = { ...(raw as Record<string, unknown>) };
+    if (record.work_items && typeof record.work_items === "object" && !Array.isArray(record.work_items)) {
+      record.work_items = [record.work_items];
+    }
+    return record;
+  }
+  return raw;
+}
+
+/** The sentence a plan that cannot be read gets, naming the shape received and the repair. */
+export function planShapeRefusal(raw: unknown, error: unknown): string {
+  const keys = raw && typeof raw === "object" && !Array.isArray(raw) ? Object.keys(raw) : [];
+  const received = Array.isArray(raw)
+    ? "a top-level JSON array with no `work_items` object"
+    : keys.length > 0
+      ? `an object whose keys are [${keys.join(", ")}]`
+      : `a JSON ${raw === null ? "null" : typeof raw}`;
+  const detail = error instanceof Error ? error.message.slice(0, 240) : String(error).slice(0, 240);
+  return (
+    `A plan must carry its items in \`work_items\`, an array of at least one item: ` +
+    `{"work_items":[{"title":"…","acceptance_criteria":["…"]}]}. ` +
+    `This response was ${received}. Re-emit the plan with the items under \`work_items\` (${detail}).`
+  );
+}
+
+/**
+ * Parses a model-produced plan, tolerating the one thing JSON makes unavoidable.
+ *
+ * Every path that turns a plan response into a `PlannedProject` goes through here, so "how does this shape
+ * need to be softened" has one answer rather than one per call site.
+ */
+export function parsePlannedProject(raw: unknown): PlannedProject {
+  const normalized = normalizePlanShape(raw);
+  const parsed = plannedProjectSchema.safeParse(nullsMeanAbsent(normalized));
+  if (!parsed.success) {
+    // A missing/!array `work_items` is the producer's mistake about the **shape**, not a bad value inside a
+    // well-shaped item. Name the shape it sent and the repair, so a seat can act on the sentence instead of
+    // retrying the same call (BOARD F-218).
+    const workItemsIssue = parsed.error.issues.find((issue) => issue.path[0] === "work_items");
+    if (workItemsIssue && (workItemsIssue.code === "invalid_type" || workItemsIssue.code === "too_small")) {
+      throw new Error(planShapeRefusal(raw, workItemsIssue));
+    }
+    throw parsed.error;
+  }
+  return parsed.data;
+}
+
 export function isContainerPlannedItem(item: PlannedWorkItem, allItems: PlannedWorkItem[]): boolean {
   const key = item.title.toLowerCase();
   return allItems.some((other) => other.parent_ref?.toLowerCase() === key);
 }
 
-/** Fill empty leaf AC only. Do not pad thin descriptions — plan validation rejects those. */
+/**
+ * Fill empty leaf AC only. Do not pad thin descriptions — plan validation rejects those.
+ *
+ * The filled criteria name **no ecosystem**, and that is the point: the second one used to read *"npm test
+ * passes when package.json defines a test script"* on every project the platform planned, which is a command a
+ * Python, Rust or Go checkout can neither run nor fail, and the fourth measured instance of the same defect
+ * (BOARD F-003). Nothing here can read the checkout — this is the last-resort filler for a plan that stated no
+ * acceptance criterion — so the honest fill states the requirement in neutral words and lets the router send it
+ * to a person, which is what an unverifiable-by-tool requirement is. A caller that *can* read the checkout
+ * writes the checkout's own command instead (`application/pm/declared-checks.ts`).
+ */
 export function normalizePlannedWorkItems(items: PlannedWorkItem[]): PlannedWorkItem[] {
   return items.map((item) => {
     if (isContainerPlannedItem(item, items)) return item;
@@ -62,7 +227,7 @@ export function normalizePlannedWorkItems(items: PlannedWorkItem[]): PlannedWork
       ...item,
       acceptance_criteria: [
         "file exists at the primary path named in the description",
-        "npm test passes when package.json defines a test script",
+        "The change is proven by the check this repository itself declares: the leaf records the command it ran, the checkout root it ran it from, and its exit code.",
       ],
     };
   });
