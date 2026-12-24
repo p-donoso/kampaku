@@ -207,6 +207,7 @@ describe("eval 06 — toolchain freedom: each project gets its own checks, and t
     expect(go.project.repoBootstrap?.stackProfile).toBe("go");
     expect(go.project.repoBootstrap?.seeded).toContain("go.mod");
     expect(go.project.repoBootstrap?.seeded).toContain("smoke_test.go");
+    expect(go.project.repoBootstrap?.seeded).toContain("main.go");
     const goMakefile = readFileSync(join(go.repoPath, "Makefile"), "utf8");
     expect(goMakefile).toContain("go vet ./...");
     expect(goMakefile).toContain("go test ./...");

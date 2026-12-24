@@ -202,7 +202,7 @@ Every file below is asserted by \`make check\`: a green check is evidence that t
 | \`LICENSE\` | MIT |
 | \`AGENTS.md\` | How agents should work in this repository |
 | \`.env.example\` | Environment variable template |
-| \`.github/workflows/ci.yml\` | CI workflow |${profile === "python" ? "\n| `tests/test_smoke.py` | The smoke test `make check` runs |" : profile === "node" ? "\n| `tests/smoke.test.mjs` | The smoke test `make check` runs |" : profile === "go" ? "\n| `go.mod` | Go module manifest |\n| `smoke_test.go` | The smoke test `make check` runs |" : ""}
+| \`.github/workflows/ci.yml\` | CI workflow |${profile === "python" ? "\n| `tests/test_smoke.py` | The smoke test `make check` runs |" : profile === "node" ? "\n| `tests/smoke.test.mjs` | The smoke test `make check` runs |" : profile === "go" ? "\n| `go.mod` | Go module manifest |\n| `main.go` | Go package entrypoint |\n| `smoke_test.go` | The smoke test `make check` runs |" : ""}
 
 ## Next steps
 
@@ -515,8 +515,14 @@ const GO_SEEDED_FILES = [
   ".env.example",
   ".github/workflows/ci.yml",
   "go.mod",
+  "main.go",
   "smoke_test.go",
 ] as const;
+
+const GO_MAIN = `package main
+
+func main() {}
+`;
 
 const GO_SMOKE_TEST = `package main
 
@@ -718,6 +724,7 @@ export function seedExternalRepository(
       result,
     );
     writeIfMissing(repoPath, "Makefile", GO_MAKEFILE, result);
+    writeIfMissing(repoPath, "main.go", GO_MAIN, result);
     writeIfMissing(repoPath, "smoke_test.go", GO_SMOKE_TEST, result);
   } else {
     writeIfMissing(repoPath, "Makefile", NEUTRAL_MAKEFILE, result);
