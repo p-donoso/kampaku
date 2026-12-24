@@ -10,6 +10,7 @@
 
 import { inflateRawSync, inflateSync } from "node:zlib";
 import { readFile } from "node:fs/promises";
+import { markupText } from "./markup-text.js";
 
 export const INSPECTION_UNSUPPORTED_CODE = "INSPECTION_UNSUPPORTED";
 export const INSPECTION_MALFORMED_CODE = "INSPECTION_MALFORMED";
@@ -233,17 +234,14 @@ export function inspectDocx(input: Buffer | Uint8Array, maxChars = 20_000): Docx
   const xml = readZipEntry(buffer, documentEntry).toString("utf8");
   const paragraphs = xml.match(/<w:p[\s>]/g)?.length ?? 0;
   const tables = xml.match(/<w:tbl[\s>]/g)?.length ?? 0;
-  const text = xml
+  const plain = xml
     .replace(/<w:tab\/>/g, "\t")
     .replace(/<\/w:p>/g, "\n")
     .split(/<w:br\/>|<\/w:tr>/)
-    .join("\n")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&amp;/g, "&")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
+    .join("\n");
+  const entities: Record<string, string> = { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" };
+  const text = markupText(plain)
+    .replace(/&(lt|gt|amp|quot|apos);/g, (_, entity: string) => entities[entity])
     .replace(/[ \t]+/g, " ")
     .replace(/\n{3,}/g, "\n\n")
     .trim();

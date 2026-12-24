@@ -48,7 +48,7 @@ afterEach(() => {
 /** Runs a bash snippet against the real `scripts/_common.sh`, in a run dir of its own. */
 function bash(script: string, dir: string): { stdout: string; status: number } {
   try {
-    const stdout = execFileSync("bash", ["-c", `set -uo pipefail\nsource "${join(root, "scripts/_common.sh")}"\n${script}`], {
+    const stdout = execFileSync("bash", ["-c", `set -uo pipefail\nsource "$1"\n${script}`, "bash", join(root, "scripts/_common.sh")], {
       cwd: root,
       env: { ...process.env, KAMPAKU_RUN_DIR: dir },
       encoding: "utf8",

@@ -141,10 +141,9 @@ export async function resolveEndpointKeyForDev(
     return;
   }
 
-  const suffix = configuredKey ? `…${configuredKey.slice(-8)}` : "(not set)";
   console.warn("");
   console.warn("the model endpoint API key mismatch or missing.");
-  console.warn(`  Configured key: ${suffix}`);
+  console.warn(configuredKey ? "  A key is configured." : "  No key is configured.");
   console.warn("  Copy the current unified key from http://localhost:3001 into KAMPAKU_MODEL_API_KEY in .env");
   console.warn("  Restart `kampaku dev` after updating .env.");
   console.warn("");

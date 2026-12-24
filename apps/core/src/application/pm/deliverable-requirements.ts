@@ -342,8 +342,7 @@ export function hasEvidenceOnlyWording(text: string): boolean {
 }
 
 /** Markers that make the verb after them a **prohibition**, which is not a request to change anything. */
-const NEGATION_PATTERN =
-  /(?:\bdo not|\bdon't|\bdoes not|\bmust not|\bnever|\bwithout|\bno)\s+(?:[\w'-]+\s*(?:,\s*|\bor\b\s*|\band\b\s*)?)*$/i;
+const NEGATION_PATTERN = /(?:\bdo not|\bdon't|\bdoes not|\bmust not|\bnever|\bwithout|\bno)\s+[\w'\s,-]*$/i;
 
 /**
  * Whether the text asks for a change, reading a prohibition as a prohibition.

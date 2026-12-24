@@ -369,14 +369,14 @@ function runnerInterpreter(source: string, candidate: string): string | undefine
   for (const line of source.split(/\r?\n/)) {
     if (line.trimStart().startsWith("#")) continue;
     if (!line.includes(candidate)) continue;
-    const direct = withoutLeadingKeywords(line).match(/^(?:[A-Za-z_][A-Za-z0-9_]*=("[^"]*"|'[^']*'|\S+)\s+)*([A-Za-z][\w./-]*)\s+["']?(?:\.\/)?\S*/);
+    const direct = withoutLeadingKeywords(line).match(/^(?:[A-Za-z_][A-Za-z0-9_]*=("[^"]*"|'[^']*'|[^\s"']+)\s+)*([A-Za-z][\w./-]*)\s+["']?(?:\.\/)?\S*/);
     if (direct && isProgramWord(direct[2])) return direct[2];
   }
   for (const line of source.split(/\r?\n/)) {
     if (line.trimStart().startsWith("#")) continue;
     let rest = withoutLeadingKeywords(line);
     for (;;) {
-      const assignment = rest.match(/^[A-Za-z_][A-Za-z0-9_]*=("[^"]*"|'[^']*'|\S+)\s+/);
+      const assignment = rest.match(/^[A-Za-z_][A-Za-z0-9_]*=("[^"]*"|'[^']*'|[^\s"']+)\s+/);
       if (!assignment) break;
       rest = rest.slice(assignment[0].length);
     }
