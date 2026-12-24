@@ -19,8 +19,9 @@ export function executeReportBlocker(ctx: KampakuToolContext, args: ReportBlocke
   });
   return {
     ...record,
-    message:
-      "Blocker reported to the agent's direct superior. Related tasks are blocked until it is resolved.",
+    message: record.reportedByAgentId === record.recipientAgentId
+      ? "No separate superior seat can triage this blocker. It is assigned to you for self-resolution; escalate it to Kampaku if it needs an emperor decision. Related tasks are blocked until it is resolved."
+      : "Blocker reported to the agent's direct superior. Related tasks are blocked until it is resolved.",
   };
 }
 
@@ -30,6 +31,7 @@ export const REPORT_BLOCKER_TOOL = {
     name: "report_blocker",
     description:
       "Block related tasks and report an unsolvable problem to the agent's direct superior. " +
+      "When Kampaku is the direct superior, the blocker returns to you for self-resolution; escalate it when an emperor decision is needed. " +
       "Use when you hit a dependency, bug, skill gap, or external failure you cannot fix. " +
       "The superior may resolve, delegate, convert to a question, or escalate upward.",
     parameters: {

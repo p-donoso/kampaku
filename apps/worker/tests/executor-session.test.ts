@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WorkerConfig } from "../src/config.js";
 import { executeJob } from "../src/executor/session.js";
-import { runFreeLlmAgent } from "../src/tools/freellm-agent.js";
-import { InitialResponseTimeoutError } from "../src/tools/freellm-chat.js";
+import { runModelAgent } from "../src/executor/model-agent.js";
+import { InitialResponseTimeoutError } from "../src/executor/openai-compatible-chat.js";
 import type { JobInput } from "../src/worker-api/client.js";
 
 const input: JobInput = { prompt: "Implement the task", repositoryRole: "core" };
@@ -14,16 +14,16 @@ const config: WorkerConfig = {
   workerId: "worker-id",
   workerName: "test-worker",
   workspaceRoot: "/workspace",
-  executorMode: "freellmapi",
-  freellmapiBaseUrl: "http://localhost:3001/v1",
-  freellmapiApiKey: "test-key",
+  executorMode: "endpoint",
+  modelBaseUrl: "http://localhost:3001/v1",
+  modelApiKey: "test-key",
   agentModel: "auto",
   pollIntervalMs: 2_000,
-  freellmapiInitialTimeoutMs: 120_000,
-  freellmapiInitialRetries: 3,
+  modelInitialTimeoutMs: 120_000,
+  modelInitialRetries: 3,
 };
 
-describe("FreeLLMApi worker", () => {
+describe("model-backed worker", () => {
   let directory: string | undefined;
 
   afterEach(async () => {
@@ -53,7 +53,7 @@ describe("FreeLLMApi worker", () => {
         usage: { prompt_tokens: 20, completion_tokens: 7 },
       });
 
-    const result = await runFreeLlmAgent(input, directory, config, {
+    const result = await runModelAgent(input, directory, config, {
       chat: { completions: { create } },
     });
 
@@ -61,7 +61,7 @@ describe("FreeLLMApi worker", () => {
     expect(result.status).toBe("succeeded");
     expect(result.output).toMatchObject({
       summary: "Implemented result.txt",
-      executor: "freellmapi",
+      executor: "model",
       model: "free-model",
       iterations: 2,
       usage: { inputTokens: 30, outputTokens: 12, totalTokens: 42 },
@@ -84,32 +84,32 @@ describe("FreeLLMApi worker", () => {
     const result = await executeJob(input, "/tmp/job", {
       ...config,
       executorMode: "echo",
-      freellmapiApiKey: undefined,
+      modelApiKey: undefined,
     });
 
     expect(result.status).toBe("succeeded");
     expect(result.output.executor).toBe("echo");
   });
 
-  it("fails with FREELLMAPI_INITIAL_TIMEOUT after repeated initial timeouts", async () => {
+  it("fails with MODEL_INITIAL_TIMEOUT after repeated initial timeouts", async () => {
     const create = vi
       .fn()
       .mockRejectedValue(new InitialResponseTimeoutError(1_000, 1));
 
-    const result = await runFreeLlmAgent(
+    const result = await runModelAgent(
       input,
       "/tmp/job",
       {
         ...config,
-        freellmapiInitialTimeoutMs: 1_000,
-        freellmapiInitialRetries: 3,
+        modelInitialTimeoutMs: 1_000,
+        modelInitialRetries: 3,
       },
       { chat: { completions: { create } } },
     );
 
     expect(result.status).toBe("failed");
     expect(result.error).toMatchObject({
-      code: "FREELLMAPI_INITIAL_TIMEOUT",
+      code: "MODEL_INITIAL_TIMEOUT",
       attempts: 3,
       timeoutMs: 1_000,
     });

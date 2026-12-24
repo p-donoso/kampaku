@@ -1,16 +1,22 @@
 import * as readline from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import type { RepositoryRole } from "../config.js";
+import type { CoreClient } from "../client/core-client.js";
 import { createAppContext, createCoreClient } from "./context.js";
 import { runAgentsCommand, sendKampakuMessage } from "./agents-output.js";
 import { runSkillsCommand } from "./skills-output.js";
 import { showLatestStatus } from "./goals.js";
 import { printWelcome } from "./welcome.js";
 import { cyan, clearScreen, dim, red } from "./ansi.js";
+import { answerOutcomeFor } from "./questions-output.js";
 
 export interface ChatSessionOptions {
   repo?: RepositoryRole;
   projectId?: string;
+  /** Continue an existing conversation instead of starting a new one. */
+  conversationId?: string;
+  /** Continue the most recent conversation for this agent slug. */
+  continueLatestFor?: string;
   skipWelcome?: boolean;
   message?: string;
 }
@@ -139,7 +145,46 @@ async function handleReplCommand(
   }
 }
 
-async function runRepl(): Promise<void> {
+/**
+ * Resolves which conversation a single-message chat turn belongs to.
+ *
+ * Explicit `--conversation-id` wins. `--continue` resumes the most recent conversation for
+ * the agent, which is what an operator driving a multi-turn arc wants. When neither is
+ * given, or the requested conversation cannot be resolved, a new conversation is created
+ * (the previous behaviour) and the reason is printed so the operator is never guessing.
+ */
+export async function resolveConversationId(
+  client: CoreClient,
+  options: ChatSessionOptions,
+): Promise<string | undefined> {
+  if (options.conversationId) return options.conversationId;
+  if (!options.continueLatestFor) return undefined;
+
+  try {
+    const { conversations } = await client.listConversations({
+      agentSlug: options.continueLatestFor,
+      limit: 1,
+    });
+    const latest = conversations[0];
+    if (latest) {
+      console.log(dim(`Continuing conversation ${latest.id}`));
+      return latest.id;
+    }
+    console.log(dim("No previous conversation found; starting a new one."));
+    return undefined;
+  } catch (error) {
+    console.error(
+      red(
+        `Could not load the previous conversation (${
+          error instanceof Error ? error.message : String(error)
+        }); starting a new one.`,
+      ),
+    );
+    return undefined;
+  }
+}
+
+async function runRepl(projectId?: string): Promise<void> {
   const { config } = createAppContext();
   const client = createCoreClient(config);
   const rl = readline.createInterface({ input, output });
@@ -162,8 +207,9 @@ async function runRepl(): Promise<void> {
           if (item.context) console.log(dim(item.context));
           const answer = (await rl.question(`${cyan("answer")}${dim("> ")}`)).trim();
           if (answer) {
-            await client.answerQuestion(item.id, answer);
-            console.log(dim("Answer sent; tasks will resume if no other questions remain."));
+            // What the answer did, in the platform's words rather than a constant. See questions-output.ts.
+            const answered = await client.answerQuestion(item.id, answer);
+            console.log(dim(answerOutcomeFor(answered)));
           } else {
             presentedQuestionIds.delete(item.id);
             console.log(dim("Question still pending; it will be shown again."));
@@ -179,7 +225,10 @@ async function runRepl(): Promise<void> {
 
       if (parsed.kind === "message") {
         try {
-          conversationId = await sendKampakuMessage(client, parsed.text, { conversationId });
+          conversationId = await sendKampakuMessage(client, parsed.text, {
+            conversationId,
+            projectId,
+          });
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
           console.error(red(message));
@@ -224,7 +273,16 @@ export async function runChatSession(options: ChatSessionOptions = {}): Promise<
   const client = createCoreClient(config);
 
   if (options.message) {
-    await sendKampakuMessage(client, options.message);
+    // A single message still belongs to a conversation. Without this, every
+    // `kampaku chat -m` created a brand-new conversation and the agent started from
+    // an empty history, so a multi-turn arc re-asked for what it had just been told.
+    const conversationId = await resolveConversationId(client, options);
+    // `--project-id` travels with the turn. It used to stop here, so the conversation was created
+    // unscoped and the block said so; see `sendKampakuMessage`.
+    await sendKampakuMessage(client, options.message, {
+      conversationId,
+      projectId: options.projectId,
+    });
     return;
   }
   if (!options.skipWelcome) {
@@ -237,5 +295,7 @@ export async function runChatSession(options: ChatSessionOptions = {}): Promise<
     process.exit(1);
   }
 
-  await runRepl();
+  // The interactive REPL carries the same scoping the single-message path does, so a session opened
+  // with `--project-id` stays scoped for every turn in it rather than only the first.
+  await runRepl(options.projectId);
 }

@@ -45,8 +45,11 @@ function buildTriageObjective(
   blockedWorkItem: WorkItemRecord | undefined,
   reporterSlug: string,
 ): string {
+  const selfRouted = blocker.reportedByAgentId === blocker.recipientAgentId;
   const lines = [
-    "Triage a pending blocker reported by a subordinate before their blocked task can retry.",
+    selfRouted
+      ? "Triage the blocker you reported. No separate superior seat can receive it; resolve it yourself or escalate to Kampaku if an emperor decision is needed."
+      : "Triage a pending blocker reported by a subordinate before their blocked task can retry.",
     "",
     `blocker_id: ${blocker.id}`,
     `Reporter agent slug: ${reporterSlug}`,
@@ -73,7 +76,7 @@ function buildTriageObjective(
     "Required actions (pick one path):",
     "- resolve_blocker with clear instructions when the original assignee can retry safely.",
     "- delegate_blocker to split prerequisite work to another agent when scope must change.",
-    "- convert_blocker_to_question when the emperor must decide.",
+    ...(selfRouted ? [] : ["- convert_blocker_to_question when the emperor must decide."]),
     "- escalate_blocker upward only when you cannot decide.",
     "Do not retry the blocked coding task yourself; coordinate via blocker tools.",
   );
@@ -88,7 +91,28 @@ export function ensureBlockerTriageWorkItem(
 ): WorkItemRecord | undefined {
   if (!blocker.projectId) return undefined;
 
+  /**
+   * **A blocker addressed to the emperor is the emperor's to answer, not a task.**
+   *
+   * `canExecuteBlockerTriage` refuses the `kampaku` seat by design — it holds the emperor's own tools and no blocker
+   * workflow — so a triage work item assigned to it can never execute. It used to be created anyway, and the item sat
+   * `blocked` at the head of the plan forever: `play` answered *"Blocker triage requires an assignee with blocker
+   * workflow tools"*, which no operator action clears, and the run stopped with four leaves behind it. Measured
+   * 2026-12-09 on suite 21's `s21r13` (BOARD F-216).
+   *
+   * So nothing is created for that seat. The blocker stays pending, the work item it came from stays `blocked` — which
+   * is retryable — and the escalation is what the operator reads and answers.
+   */
+  const recipient = agentStore.getAgentBySlugOrId(blocker.recipientAgentId);
   const existing = findTriageWorkItemForBlocker(pmStore, blocker.projectId, blocker.id);
+  if (!recipient || recipient.slug === "kampaku") {
+    // An item from an earlier version of this rule is not a task either: close it, so nothing keeps refusing the plan
+    // for work no seat it names can do.
+    if (existing && existing.status !== "done" && existing.status !== "cancelled") {
+      pmStore.updateWorkItem(existing.id, { status: "cancelled" });
+    }
+    return undefined;
+  }
   if (existing) return existing;
 
   const blockedWorkItem = blocker.workItemId
@@ -106,6 +130,10 @@ export function ensureBlockerTriageWorkItem(
     parentId: blockedWorkItem?.parentId,
     title,
     description: buildTriageObjective(blocker, blockedWorkItem, reporter?.slug ?? blocker.reportedByAgentId),
+    // **The triage belongs to the checkout of the work it unblocks.** It used to carry no repository, so a
+    // triage of a client leaf was dispatched into the project's primary — the service — and "read what is
+    // blocked" became an inspection of the wrong repository. Measured 2026-11-26 on suite 20's `s20r2`.
+    ...(blockedWorkItem?.repository ? { repository: blockedWorkItem.repository } : {}),
     status: "todo",
     priority: 100,
     sortOrder: -1,
@@ -113,6 +141,9 @@ export function ensureBlockerTriageWorkItem(
     acceptanceCriteria: [
       "Resolve, delegate, convert, or escalate the linked blocker using blocker workflow tools.",
     ],
+    // A triage item's text is generated here rather than written by a plan, so it freezes nothing. The freeze
+    // that matters for the work it unblocks is on the work item it points at.
+    frozenPaths: [],
     dependsOn: [],
     routingReason: buildBlockerTriageRoutingReason(blocker.id),
     createdAt: now,
@@ -187,6 +218,10 @@ export function hasPendingBlockerForWorkItem(
   return blockageStore.listPending().some((blocker) => blocker.workItemId === workItemId);
 }
 
+export function canExecuteBlockerTriage(agentSlug: string, toolNames: string[]): boolean {
+  return agentSlug !== "kampaku" && toolNames.length > 0;
+}
+
 export interface BlockerTriageContext {
   store: Store;
   pmStore: PmStore;
@@ -241,22 +276,19 @@ export async function executeBlockerTriageWorkItem(
     ctx.agentStore.getAgentBySlugOrId(blocker.reportedByAgentId)?.slug ?? blocker.reportedByAgentId,
   );
 
-  // Kampaku (and any agent without autonomous tools) cannot run sub-agent sessions.
-  // Auto-resolve with retry instructions so play is not permanently gated.
-  const triageTools = ctx.skillStore?.getAgentToolNames(assignee.id) ?? [];
-  if (assignee.slug === "kampaku" || triageTools.length === 0) {
-    ctx.blockageStore.resolve(
-      parsed.blockerId,
-      "Auto-resolved: recipient cannot run autonomous triage. Retry the blocked leaf after fixing verification failures (install/build/test) in the linked repository.",
-      assignee.id,
-      "resolved",
+  // A recipient with usable triage tools can make a truthful resolution. A blocker **addressed to this seat**
+  // is that seat's to answer even when its skill set does not include the blocker workflow — the same grant
+  // `toolsForAgent` applies to the session this dispatch starts (BOARD F-218).
+  const triageTools = [
+    ...(ctx.skillStore?.getAgentToolNames(assignee.id) ?? []),
+    ...(blocker.recipientAgentId === assignee.id ? ["resolve_blocker"] : []),
+  ];
+  if (!canExecuteBlockerTriage(assignee.slug, triageTools)) {
+    ctx.pmStore.updateWorkItem(workItemId, { status: "blocked" });
+    throw new ExecuteWorkItemError(
+      "Blocker triage requires an assignee with blocker workflow tools. Reassign, delegate, convert, or escalate the pending blocker before retrying work.",
+      "CONFLICT",
     );
-    ctx.pmStore.updateWorkItem(workItemId, { status: "done" });
-    return {
-      workItemId,
-      objective,
-      repositoryRole: "web",
-    };
   }
 
   await runSubAgentSession(

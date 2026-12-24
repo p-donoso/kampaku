@@ -10,6 +10,7 @@ import {
 } from "../application/agents.js";
 import { getAgentsRoster } from "../application/agents-roster.js";
 import { runKampakuChat, KampakuChatError } from "../agents/runtime/session.js";
+import { renderAccounting } from "../agents/runtime/turn-accounting.js";
 import type { KampakuToolContext } from "../agents/runtime/tools/index.js";
 import type { AppConfig } from "../config.js";
 import type { AgentStore } from "../persistence/agent-store.js";
@@ -21,6 +22,15 @@ import type { MemoryStore, MemoryKind } from "../persistence/memory-store.js";
 import type { QuestionStore } from "../persistence/question-store.js";
 import type { BlockageStore } from "../persistence/blockage-store.js";
 import type { JournalStore } from "../persistence/journal-store.js";
+import type { RefusalStore } from "../persistence/refusal-store.js";
+import type { ScopeRequestStore } from "../persistence/scope-request-store.js";
+import type { WikiStore } from "../persistence/wiki-store.js";
+import type { PostActionReviewStore } from "../persistence/post-action-store.js";
+import {
+  gateDestructiveAction,
+  readDestructiveConfirmation,
+  readOptionalJsonBody,
+} from "./destructive-gate.js";
 
 export function registerAgentRoutes(
   app: Hono,
@@ -34,6 +44,37 @@ export function registerAgentRoutes(
   questionStore?: QuestionStore,
   blockageStore?: BlockageStore,
   journalStore?: JournalStore,
+  /**
+   * The durable record of refused work.
+   *
+   * It was missing from this context, and the omission was silent: `triage_intent` records a refusal in
+   * `executeToolCall`, which skips the write when the store is absent, so a refusal made from **chat** was
+   * classified and never recorded — while the CLI and REST paths both recorded. Measured in the suite-03
+   * run: the reply named the boundary correctly and `GET /api/v1/refusals` returned `total: 0`. The tell is
+   * in the reply itself, which lacked the "Recorded as refusal <id>" suffix that the recording branch adds.
+   */
+  refusalStore?: RefusalStore,
+  /**
+   * The durable shared wiki, and the post-action review queue.
+   *
+   * Neither was passed, so a chat turn's context had no wiki at all and every wiki tool refused with
+   * `Wiki store is not available`. Measured 2026-09-29 by suite 07 run 19: the project lead planned its
+   * first slice correctly, produced an out-of-scope register with reasons, and **could not publish any of
+   * it** — `get_wiki_tree`, `get_wiki_page` and `propose_wiki_edit` all refused — so the register survived in
+   * that agent's private memory and was invisible to the operator and to the phase audit (BOARD F-071). The
+   * CLI's own context builds a `WikiStore` and the REST routes register on one; only the chat path was short
+   * two stores, which is why the defect looked like a missing feature rather than a missing argument.
+   */
+  wikiStore?: WikiStore,
+  postActionStore?: PostActionReviewStore,
+  /**
+   * Scope expansions parked as separately approvable requests.
+   *
+   * Appended for the reason `refusalStore` was: without it in the **chat** context, `request_scope_expansion`
+   * would answer "not available" on the one surface an expansion is actually raised from, while the CLI and
+   * REST read an empty list — the exact split that hid `triage_intent`'s missing store (see `refusalStore`).
+   */
+  scopeRequestStore?: ScopeRequestStore,
 ) {
   function buildChatContext(): KampakuToolContext {
     return {
@@ -47,6 +88,12 @@ export function registerAgentRoutes(
       questionStore,
       blockageStore,
       journalStore,
+      refusalStore,
+      // Per request: the handler records into it and the reply states what the model left out (F-263).
+      turnRefusals: [],
+      scopeRequestStore,
+      wikiStore,
+      postActionStore,
     };
   }
 
@@ -134,6 +181,15 @@ export function registerAgentRoutes(
         toolsUsed: response.toolsUsed,
         agentUsed: response.agentUsed,
         model: response.model,
+        contextTruncation: response.contextTruncation,
+        unverified_claims: response.unverifiedClaims,
+        // The turn's own account of its time, so the web surface can show it rather than leaving the
+        // operator with a wall clock and a call count (BOARD F-060). Two fields on purpose: the structured
+        // numbers for a client that wants them, and the rendered line for the clients that only display it.
+        // `accounting_line` is rendered by Core's one implementation so the web cannot drift from the CLI —
+        // the same reason `unverified_claims` arrives from here rather than being re-derived in the browser.
+        accounting: response.accounting,
+        accounting_line: response.accounting ? renderAccounting(response.accounting) : undefined,
       });
     } catch (error) {
       const mapped = mapChatError(error);
@@ -169,6 +225,17 @@ export function registerAgentRoutes(
                   event: "tool",
                   data: JSON.stringify({ tool: event.tool, label: event.label }),
                 });
+              } else if (event.phase === "pruning") {
+                // Carries its numbers, not just its name: the point of reporting a context decision is
+                // how much it bought.
+                await stream.writeSSE({
+                  event: "status",
+                  data: JSON.stringify({
+                    phase: event.phase,
+                    cleared: event.cleared,
+                    tokensSaved: event.tokensSaved,
+                  }),
+                });
               } else {
                 await stream.writeSSE({
                   event: "status",
@@ -186,6 +253,13 @@ export function registerAgentRoutes(
             toolsUsed: response.toolsUsed,
             agentUsed: response.agentUsed,
             model: response.model,
+            contextTruncation: response.contextTruncation,
+            unverified_claims: response.unverifiedClaims,
+            // The same account the non-streaming route returns, and for the same reason: a turn that took
+            // eleven minutes has to be able to say where they went, on the surface the operator is using
+            // (BOARD F-060).
+            accounting: response.accounting,
+            accounting_line: response.accounting ? renderAccounting(response.accounting) : undefined,
           }),
         });
       } catch (error) {
@@ -293,9 +367,32 @@ export function registerAgentRoutes(
     }
   });
 
-  app.delete("/api/v1/agents/:slugOrId", (c) => {
+  app.delete("/api/v1/agents/:slugOrId", async (c) => {
     const slugOrId = c.req.param("slugOrId");
+
     try {
+      // Resolved first so a missing agent is a 404 and a built-in is the store's own 403, rather than a
+      // confirmation challenge for an operation that can never run. Only a generated seat is gated.
+      const agent = agentStore.getAgentBySlugOrId(slugOrId);
+      if (!agent || agent.source === "builtin") {
+        deleteAgent(agentStore, slugOrId);
+        return c.body(null, 204);
+      }
+
+      const gate = gateDestructiveAction(
+        store,
+        {
+          action: "agent.delete",
+          target: agent.slug,
+          consequence:
+            `This deletes agent "${agent.slug}" and removes it from every hierarchy it belongs to. ` +
+            "It cannot be undone from inside the factory.",
+          payload: { agentId: agent.id },
+        },
+        readDestructiveConfirmation(c.req, await readOptionalJsonBody(c.req)),
+      );
+      if (!gate.proceed) return c.json(gate.body, gate.status);
+
       deleteAgent(agentStore, slugOrId);
       return c.body(null, 204);
     } catch (error) {
