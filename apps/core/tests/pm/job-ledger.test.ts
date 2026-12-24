@@ -204,6 +204,17 @@ describe("job ledger — what a job landed, checked against the checkout", () =>
     expect(ledger.unclaimedOnDisk[0].paths).not.toContain("src/cli.py");
   });
 
+  it("does not report interpreter caches as unclaimed checkout changes", () => {
+    const { projectSlug } = projectWithAJob();
+    mkdirSync(join(checkout!, "__pycache__"), { recursive: true });
+    writeFileSync(join(checkout!, "__pycache__", "cli.cpython-314.pyc"), "cache");
+    writeFileSync(join(checkout!, "stray.pyc"), "cache");
+
+    const ledger = executeGetJobLedger(context!.toolContext, { project_slug_or_id: projectSlug });
+
+    expect(ledger.unclaimedOnDisk[0].paths).toEqual(["STRAY.md"]);
+  });
+
   it("says what it could not check instead of calling an unreadable claim landed", () => {
     const { projectSlug } = projectWithAJob();
     // The checkout the job recorded is gone: a claim about it can be repeated but not verified.
@@ -235,6 +246,32 @@ describe("job ledger — what a job landed, checked against the checkout", () =>
     } finally {
       rmSync(plain, { recursive: true, force: true });
     }
+  });
+
+  it("resolves a unique job id prefix so a short durable id still reads", () => {
+    const { jobId } = projectWithAJob();
+    const ledger = executeGetJobLedger(context!.toolContext, { job_id: jobId.slice(0, 5) });
+    expect(ledger.scope).toEqual({ kind: "job", value: jobId });
+    expect(ledger.jobs.map((job) => job.jobId)).toEqual([jobId]);
+  });
+
+  it("lists the newest jobs first so a truncated read keeps the recent work", () => {
+    const { projectSlug, jobId, workItemId } = projectWithAJob();
+    context!.store.createJob({
+      id: "job-2",
+      taskId: "task-2",
+      status: "failed",
+      capabilities: ["code.agent"],
+      input: {
+        repositoryPath: checkout!,
+        project: { id: "project-1", slug: projectSlug },
+        context: { workItemId },
+      },
+      createdAt: new Date(Date.parse(new Date().toISOString()) + 60_000).toISOString(),
+    });
+    const ledger = executeGetJobLedger(context!.toolContext, { project_slug_or_id: projectSlug });
+    expect(ledger.jobs[0]?.jobId).toBe("job-2");
+    expect(ledger.jobs.map((job) => job.jobId)).toContain(jobId);
   });
 
   it("refuses a ledger for work nothing records, naming what is missing", () => {

@@ -158,6 +158,7 @@ of truth for open gaps. This page is the lab guide and navigation index, not a s
 | — | [factory-contract.md](factory-contract.md) | The current authority and behavior contract |
 | — | [capability-probe-protocol.md](capability-probe-protocol.md) | How to run an open-ended probe |
 | — | [results/BOARD.md](results/BOARD.md) | Open product gaps |
+| — | [results/MODEL-REGISTRY.md](results/MODEL-REGISTRY.md) | Resolved-model whitelist, blacklist, and untested catalog entries |
 | — | [results/LEARNINGS.md](results/LEARNINGS.md) | Deferred elevations from suite runs |
 | — | [archive/README.md](archive/README.md) | Historical manual runs and detailed evidence |
 

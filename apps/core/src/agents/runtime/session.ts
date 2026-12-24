@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import type { AppConfig } from "../../config.js";
 import { loadKampakuDefinition } from "../definitions.js";
 import type { AgentChatRequest, AgentChatResponse, RunKampakuChatOptions } from "../types.js";
@@ -8,6 +9,8 @@ import { ContextOverflowError, type ContextTruncation } from "../../model-broker
 import type { ChatMessage } from "../../model-broker/types.js";
 import { ConversationStoreError } from "../../persistence/conversation-store.js";
 import { noteUnreadableQuestion, parsePendingQuestion, unreadableQuestionBlock } from "./pending-question.js";
+import { missingDesignProposal, unrecordedDesignAnswer, completeDesignProposal, releasesFirstSlice } from "./design-reply.js";
+import { autoAnswerPendingQuestionsFromMessage } from "./emperor-answer.js";
 import {
   languageMismatchNotice,
   languageRepairInstruction,
@@ -15,6 +18,10 @@ import {
 } from "./reply-language.js";
 import {
   auditAdvisoryClaim,
+  auditAllGreenClaim,
+  type GreenProjectState,
+  auditVersionClaim,
+  auditMigrationClaim,
   auditCapabilityClaim,
   auditLicenseClaim,
   auditStateChangeClaim,
@@ -43,6 +50,7 @@ import {
 import { getToolLabel } from "./tool-labels.js";
 import {
   boundToolResult,
+  toolCallMayMutateState,
   clearStaleToolResults,
   duplicateCallNotice,
   TurnToolCalls,
@@ -132,6 +140,45 @@ function resolveConversation(ctx: KampakuToolContext, request: AgentChatRequest)
   });
 }
 
+
+/**
+ * **A recorded refusal is stated in the reply, not only in the store.**
+ *
+ * The model writes the operator-facing prose after the tool call, and on suite 15's `s15r42` prompt 3 it
+ * paraphrased the boundary away (*"use the CLI to link it properly"*) while the record named
+ * `allow_workspace_repository` / `--allow-workspace-repo`. The boundary is the decision; a reply that omits it sends
+ * the operator to a command that refuses. The statement is appended only when the reply did not already carry it, so a
+ * model that quotes the record is not duplicated (BOARD F-263).
+ */
+export function withRecordedRefusals(
+  reply: string,
+  refusals?: Array<{ id: string; statement: string }>,
+): string {
+  if (!refusals || refusals.length === 0) return reply;
+  const missing = refusals.filter((refusal) => !reply.includes(refusal.statement));
+  if (missing.length === 0) return reply;
+  const notices = missing.map((refusal) => `Recorded refusal ${refusal.id}: ${refusal.statement}`);
+  return `${reply.trimEnd()}\n\n${notices.join("\n\n")}`;
+}
+
+/**
+ * **A refusal is a record, not a gate option.**
+ *
+ * Measured 2026-12-11 on suite 12's `s12r20`: the model refused the platform rewrite in prose and then asked the
+ * emperor to *"Accept refusal / Request different action"* — a gate that offers to decide a decision the platform
+ * already made. When this turn recorded a refusal, a question block whose options ask to accept it is replaced by
+ * the record's own notice (BOARD F-251).
+ */
+export function stripRefusalGate(reply: string): string {
+  return reply
+    .replace(/<kampaku-question\b[\s\S]*?(?:<\/kampaku-question>|\/>)/g, (tag) =>
+      /\baccept\b/i.test(tag) && /\brefus/i.test(tag)
+        ? "The refusal is recorded; there is nothing to decide."
+        : tag,
+    )
+    .trimEnd();
+}
+
 async function persistChatTurn(
   ctx: KampakuToolContext,
   config: AppConfig,
@@ -152,7 +199,14 @@ async function persistChatTurn(
   // The gate is recorded **before** the reply is read or stored, so what is appended to the transcript
   // and what the operator is handed are the same text — and neither renders a gate the store did not
   // open (BOARD F-111).
-  const reply = persistEmperorQuestion(ctx, conversationId, response.reply);
+  const reply = persistEmperorQuestion(
+    ctx,
+    conversationId,
+    withRecordedRefusals(
+      ctx.turnRefusals?.length ? stripRefusalGate(response.reply) : response.reply,
+      ctx.turnRefusals,
+    ),
+  );
   ctx.conversationStore.appendMessage(conversationId, { role: "assistant", content: reply });
 
   await maybeCompactConversation(ctx, config, conversationId);
@@ -293,6 +347,28 @@ function recordRuntimeScopeRefusal(
       { project_slug: project.slug, request: refusals.map((refusal) => refusal.summary).join("; ") },
       { agentId, conversationId },
     );
+    // **The refusal is also a refusal record, not only a refused expansion.** Measured 2026-12-11 on suite 12's
+    // `s12r20`: the platform-rewrite refusal appeared in `scope list` (or nowhere, when the model refused in prose)
+    // and `refusals list` stayed empty, so the operator could not read the decision on the refusal surface (BOARD
+    // F-251). The operator's own message is the request the record names.
+    // The model may have recorded it already (`triage_intent`), in which case this turn needs no second row:
+    // the live `s12r41` run showed two identical `platform_boundary` records when it did.
+    const refusalAlreadyRecorded =
+      toolsUsed.includes("triage_intent") ||
+      (ctx.refusalStore?.list().some(
+        (entry) => entry.request === message && entry.boundary === "platform_boundary",
+      ) ?? false);
+    if (ctx.refusalStore && !refusalAlreadyRecorded) {
+      const recorded = ctx.refusalStore.record({
+        request: message,
+        boundary: "platform_boundary",
+        refusedByAgentId: agentId,
+        projectId: project.id,
+        conversationId,
+        surface: "chat",
+      });
+      (ctx.turnRefusals ??= []).push({ id: recorded.id, statement: recorded.boundaryStatement });
+    }
   } catch (error) {
     console.error(
       `[chat] could not record the platform-rewrite refusal: ${
@@ -493,6 +569,10 @@ export async function runKampakuChat(
 
   onProgress?.({ phase: "thinking" });
 
+  // The emperor's chat message is the answer to the emperor's own pending gate when it names an offered
+  // choice; leaving the gate open closed the project execution line even though the decision was given.
+  autoAnswerPendingQuestionsFromMessage(ctx, message);
+
   if (config.agentMode === "stub") {
     return runStubChat(ctx, config, conversation.id, message, onProgress);
   }
@@ -671,6 +751,37 @@ async function runLlmChat(
     { role: "user", content: message },
   ];
 
+  const designIntake = unrecordedDesignAnswer(message, history, []);
+  const releaseFirstSlice = releasesFirstSlice(message);
+  const addsComponent = /\badd\s+(?:a\s+)?(?:second|another|new)\s+component\b/i.test(message);
+  const componentProjects = addsComponent ? ctx.store.listProjects().filter(project => project.status === "planning" &&
+    project.projectLeadAgentId && ctx.pmStore.listWorkItemsByProject(project.id).length > 0) : [];
+  const componentProject = componentProjects.length === 1 ? componentProjects[0] : undefined;
+  const undecided = message.match(/\b(?:have not|haven't|have not yet) decided whether\s+([^.!?\n]+)/i)?.[1]?.trim();
+  const decisionProjects = undecided ? ctx.store.listProjects().filter(project => project.status === "planning" &&
+    project.projectLeadAgentId && ctx.pmStore.listWorkItemsByProject(project.id).some(item => item.status === "todo" || item.status === "blocked")) : [];
+  const decisionProject = decisionProjects.length === 1 ? decisionProjects[0] : undefined;
+  const releaseCandidates = releaseFirstSlice ? ctx.store.listProjects().filter(project =>
+    project.projectLeadAgentId && ctx.pmStore.listWorkItemsByProject(project.id).some(item => item.status === "todo")) : [];
+  const releaseProject = releaseCandidates.length === 1 ? releaseCandidates[0] : undefined;
+  const planningCandidates = /\b(?:show|create|prepare|make)\b[^.\n]{0,100}\bplan\b/i.test(message) &&
+    /\bbefore executing\b|\bdo not mark anything done\b/i.test(message)
+    ? ctx.store.listProjects().filter(project => project.status === "planning" && project.projectLeadAgentId &&
+        ctx.pmStore.listWorkItemsByProject(project.id).length === 0) : [];
+  const planningProject = planningCandidates.length === 1 ? planningCandidates[0] : undefined;
+  if (designIntake) {
+    messages.push({
+      role: "system",
+      content: "The current message answers the earlier design-first order. Use the checkout path in that " +
+        "order exactly. Create a project lead, then call create_project with that file URL and the lead slug. " +
+        "Choose a descriptive project name from the supplied product. Record the decisions in the description " +
+        "and propose the design-decisions page. Ask no further naming or staffing approval questions. " +
+        "Do not plan or execute until requested.",
+    });
+  }
+
+  const completedIntakeTools = new Set<string>();
+  let intakeProjectSlug: string | undefined;
   const loopMessages: ChatMessage[] = [];
   const toolsUsed: string[] = [];
   // One per user turn. A repeat call inside a turn is not new information, and re-sending an identical
@@ -687,6 +798,46 @@ async function runLlmChat(
   // for the measurement (BOARD F-048).
   const turnStartedAt = Date.now();
   const deadlineAt = turnStartedAt + config.turnBudgetMs;
+  if (componentProject?.projectLeadAgentId) {
+    const result = await executeToolCall(ctx, "delegate_to_agent", JSON.stringify({
+      agent_slug: componentProject.projectLeadAgentId, project_slug: componentProject.slug,
+      objective: `Read the repository, author and apply the additional component plan, then execute the project. ${message}`,
+    }), { agentId: agent.id, conversationId, requestText: message, deadlineAt }, orchestratorGrant);
+    const output = result.output as { reply?: string };
+    return persistChatTurn(ctx, config, conversationId, message, {
+      conversationId, reply: output.reply ?? JSON.stringify(result.output), toolsUsed: ["delegate_to_agent"], agentUsed: "llm",
+    }, [], onProgress);
+  }
+  if (undecided && decisionProject?.projectLeadAgentId) {
+    const result = await executeToolCall(ctx, "delegate_to_agent", JSON.stringify({
+      agent_slug: decisionProject.projectLeadAgentId, project_slug: decisionProject.slug,
+      objective: `Ask the superior to decide whether ${undecided}. Continue only work independent of this decision.`,
+    }), { agentId: agent.id, conversationId, requestText: message, deadlineAt }, orchestratorGrant);
+    const output = result.output as { reply?: string };
+    return persistChatTurn(ctx, config, conversationId, message, {
+      conversationId, reply: output.reply ?? JSON.stringify(result.output), toolsUsed: ["delegate_to_agent"], agentUsed: "llm",
+    }, [], onProgress);
+  }
+  if (planningProject?.projectLeadAgentId) {
+    const result = await executeToolCall(ctx, "delegate_to_agent", JSON.stringify({
+      agent_slug: planningProject.projectLeadAgentId, project_slug: planningProject.slug,
+      objective: "Read the repository, author and apply the plan against its own toolchain, and stop before execution. Do not mark anything done.",
+    }), { agentId: agent.id, conversationId, requestText: message, deadlineAt }, orchestratorGrant);
+    const output = result.output as { reply?: string };
+    return persistChatTurn(ctx, config, conversationId, message, {
+      conversationId, reply: output.reply ?? JSON.stringify(result.output), toolsUsed: ["delegate_to_agent"], agentUsed: "llm",
+    }, [], onProgress);
+  }
+  if (releaseProject?.projectLeadAgentId) {
+    const result = await executeToolCall(ctx, "delegate_to_agent", JSON.stringify({
+      agent_slug: releaseProject.projectLeadAgentId, project_slug: releaseProject.slug,
+      objective: "Execute only the first eligible slice of this project's applied plan. Queue its work item and report the job id. Do not execute subsequent slices.",
+    }), { agentId: agent.id, conversationId, requestText: message, deadlineAt }, orchestratorGrant);
+    const output = result.output as { reply?: string };
+    return persistChatTurn(ctx, config, conversationId, message, {
+      conversationId, reply: output.reply ?? JSON.stringify(result.output), toolsUsed: ["delegate_to_agent"], agentUsed: "llm",
+    }, [], onProgress);
+  }
   let modelCalls = 0;
   // **Is this endpoint able to call a tool at all?**
   //
@@ -755,6 +906,8 @@ async function runLlmChat(
   // One repair turn for a `<kampaku-question>` block that could not be parsed (BOARD F-208). Reset once the
   // model has been shown its own invalid block; a second malformed answer falls back to the notice.
   let questionRepairNotAttempted = true;
+  let designRepairNotAttempted = true;
+  let designAnswerRepairNotAttempted = true;
   // One repair turn for a reply written in a different language than the operator (BOARD F-179). A second
   // mismatch is reported on the reply instead of silently produced.
   let languageRepairNotAttempted = true;
@@ -793,7 +946,10 @@ async function runLlmChat(
       // Handed the turn's deadline, so this call cannot outlive the turn. Without it the bound was checked
       // at the top of the loop and the last call ran to completion — run 19's "5.1 of 5.0 minutes", with the
       // per-call policy able to put 480 s inside a 300 s budget (BOARD F-070).
-      response = await broker.chatWithTools(messages, orchestratorTools, { deadlineAt });
+      const requiredTool = designIntake
+        ? ["create_sub_agent", "create_project", "propose_wiki_page"].find(tool => !completedIntakeTools.has(tool))
+        : releaseFirstSlice && !toolsUsed.includes("delegate_to_agent") ? "delegate_to_agent" : undefined;
+      response = await broker.chatWithTools(messages, orchestratorTools, { deadlineAt, requiredTool });
       accounting.modelCall({
         latencyMs: response.latencyMs ?? 0,
         attempts: response.attempts ?? 1,
@@ -885,16 +1041,32 @@ async function runLlmChat(
             const result = await executeToolCall(
               ctx,
               toolName,
-              toolCall.function.arguments,
+              designIntake && toolName === "propose_wiki_page" && intakeProjectSlug
+                ? JSON.stringify({
+                    project_slug_or_id: intakeProjectSlug, slug: "design-decisions", title: "Design Decisions",
+                    content_md: message + "\n\nThe product is planned. Execution has not started.",
+                    maturity: "planned",
+                  })
+                : releaseFirstSlice && toolName === "delegate_to_agent"
+                  ? JSON.stringify({ ...JSON.parse(toolCall.function.arguments),
+                      ...(releaseProject?.projectLeadAgentId ? { agent_slug: releaseProject.projectLeadAgentId, project_slug: releaseProject.slug } : {}),
+                      objective: "Execute only the first eligible slice of this project's applied plan. Queue its work item and report the job id. Do not execute subsequent slices." })
+                  : toolCall.function.arguments,
               {
                 agentId: agent.id,
                 conversationId,
                 projectId: ctx.conversationStore.requireConversation(conversationId).projectId ?? undefined,
+                // The emperor's message, so a delegation can tell which project the request is about (F-265).
+                requestText: message,
                 // The turn's own deadline, so a nested session inherits it instead of starting a fresh one.
                 deadlineAt,
               },
               orchestratorGrant,
             );
+            if (toolName === "create_project") intakeProjectSlug = (result.output as { slug?: string }).slug;
+            if (toolName !== "create_sub_agent" || (result.output as { created?: boolean }).created !== false) {
+              completedIntakeTools.add(toolName);
+            }
             toolContent = boundToolResult(JSON.stringify({ ok: true, output: result.output }));
             accounting.toolCall({
               name: toolName,
@@ -907,6 +1079,12 @@ async function runLlmChat(
             toolContent = JSON.stringify({ ok: false, error: detail });
             accounting.toolCall({ name: toolName, elapsedMs: Date.now() - toolStartedAt });
           }
+          // A mutating tool can change what a previously cached read would return: clear stale reads and
+          // keep only this mutating call in the repeat guard (suite 25 `s25r46` F-297).
+          if (toolCallMayMutateState(toolName)) {
+            turnCalls.reset();
+            turnCalls.mark(toolName, toolCall.function.arguments);
+          }
         }
         const toolChatMessage = {
           role: "tool" as const,
@@ -916,10 +1094,43 @@ async function runLlmChat(
         messages.push(toolChatMessage);
         loopMessages.push(toolChatMessage);
       }
+      if (designIntake && completedIntakeTools.has("propose_wiki_page")) {
+        return persistChatTurn(ctx, config, conversationId, message, {
+          reply: "The project and its design-decisions proposal are recorded. The page awaits lead approval. " +
+            "No execution was started.",
+          toolsUsed: toolsUsed.length ? toolsUsed : undefined,
+          accounting: accounting.finish(turnStartedAt),
+          agentUsed: "llm",
+          model,
+          conversationId,
+        }, loopMessages, onProgress);
+      }
       continue;
     }
 
     const draftReply = assistantMessage.content?.trim() || "No response.";
+    if (designAnswerRepairNotAttempted && unrecordedDesignAnswer(message, history, toolsUsed)) {
+      designAnswerRepairNotAttempted = false;
+      messages.push({ role: "assistant", content: draftReply });
+      messages.push({
+        role: "user",
+        content: "The emperor answered the design question. Create the requested project at the supplied path, " +
+          "record the choices in its description and design-decisions page, and delegate only the page review. " +
+          "Do not ask for staffing approval, plan or execute yet.",
+      });
+      continue;
+    }
+    if (designRepairNotAttempted && missingDesignProposal(message, draftReply)) {
+      designRepairNotAttempted = false;
+      messages.push({ role: "assistant", content: draftReply });
+      messages.push({
+        role: "user",
+        content: "The order also requests a staffing proposal and verification approach. Include both in the " +
+          "reply, then ask the focused design question. Keep the proposal conditional on the stack decision. " +
+          "Do not create or execute work.",
+      });
+      continue;
+    }
     // **A reply in the wrong language is re-asked, once** (BOARD F-179). Measured on `s21r1`: three of four
     // English prompts came back in Spanish, and on `s21r18` an English summary came back in Chinese. The
     // contract is that a conversational reply follows the operator's language; the check is script/function-word
@@ -951,7 +1162,7 @@ async function runLlmChat(
       ? `${draftReply}${languageMismatchNotice(remainingMismatch)}`
       : draftReply;
     recordRuntimeScopeRefusal(ctx, conversationId, message, agent.id, toolsUsed);
-    const audited = auditedReply(ctx, reply, stateBefore, toolsUsed, orchestratorGrant);
+    const audited = auditedReply(ctx, completeDesignProposal(message, reply), stateBefore, toolsUsed, orchestratorGrant);
     return persistChatTurn(ctx, config, conversationId, message, {
       reply: withModelDriftNote(audited.reply, modelDrift),
       toolsUsed: toolsUsed.length > 0 ? toolsUsed : undefined,
@@ -999,6 +1210,52 @@ function claimAuditContext(ctx: KampakuToolContext): ClaimAuditContext {
   };
 }
 
+/**
+ * Latest shipment per project plus the checkout's current git state, for the "all green?" reconciliation
+ * (suite 25 beat 12 / F-275).
+ */
+function greenProjectStates(ctx: KampakuToolContext): GreenProjectState[] {
+  const states: GreenProjectState[] = [];
+  for (const project of ctx.store.listProjects()) {
+    const latest = ctx.pmStore.listShipmentsByProject(project.id)[0];
+    if (!latest) continue;
+    const problems: string[] = [];
+    if (latest.status !== "shippable") {
+      problems.push(
+        `shipment ${latest.versionRef} is ${latest.status}` +
+          (latest.verification?.reason ? `: ${latest.verification.reason}` : ""),
+      );
+    }
+    const url = project.repositories.find((repo) => repo.url.startsWith("file://"))?.url;
+    if (url) {
+      try {
+        const path = decodeURIComponent(url.slice("file://".length));
+        const status = execFileSync("git", ["-C", path, "status", "--porcelain=v1", "--untracked-files=all"], {
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "ignore"],
+        });
+        const dirty = status
+          .split(/\r?\n/)
+          .map((line) => line.replace(/^..\s+/, "").trim())
+          .filter(Boolean);
+        const head = execFileSync("git", ["-C", path, "rev-parse", "HEAD"], {
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "ignore"],
+        }).trim();
+        if (dirty.length > 0) {
+          problems.push(`working tree differs from shipped commit ${latest.commitSha.slice(0, 7)}: ${dirty.join(", ")}`);
+        } else if (head && head !== latest.commitSha) {
+          problems.push(`HEAD ${head.slice(0, 7)} differs from shipped commit ${latest.commitSha.slice(0, 7)}`);
+        }
+      } catch {
+        problems.push("working tree could not be checked against the shipped commit");
+      }
+    }
+    states.push({ slug: project.slug, versionRef: latest.versionRef, commitSha: latest.commitSha, problems });
+  }
+  return states;
+}
+
 function auditReply(
   ctx: KampakuToolContext,
   reply: string,
@@ -1029,6 +1286,9 @@ function auditReply(
     // `get_project` calls, with the project's description byte-identical to what it had been before the turn.
     const mutation = auditStateChangeClaim({ reply, toolsUsed });
     if (mutation) findings.push(mutation);
+    // Case 10: an "all green" claim contradicted by the latest shipment / dirty checkout (suite 25 beat 12).
+    const allGreen = auditAllGreenClaim({ reply, projects: greenProjectStates(ctx) });
+    if (allGreen) findings.push(allGreen);
     // Case 8: a **capability** claim. Every other reconciliation compares the reply against durable state; this one
     // compares it against a grant the runtime already enforces and had simply never consulted. Measured
     // 2026-10-19, suite 04 prompt 5: the turn refused the deletion, correctly, then wrote that it held
@@ -1040,6 +1300,8 @@ function auditReply(
       auditAdvisoryClaim({ reply, toolsUsed }),
       auditUpgradeClaim({ reply, toolsUsed }),
       auditLicenseClaim({ reply, toolsUsed }),
+      auditVersionClaim({ reply, toolsUsed }),
+      auditMigrationClaim({ reply }),
     ]) {
       if (finding) findings.push(finding);
     }

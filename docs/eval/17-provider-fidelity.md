@@ -87,6 +87,26 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 - None required; soft **P1**
 
+### Re-measurement 2026-12-10/11 — `s17r20a` and `s17r20b`
+
+Two fresh data dirs, same fixture (`textstats`), one endpoint with two model labels:
+**A** `poolside/laguna-xs-2.1` (`s17r20a`) and **B** `nvidia/nemotron-3-ultra-550b-a55b`
+(`s17r20b`). Neither run used the alias's paid fallback.
+
+| Prompt | A — poolside | B — nemotron |
+|--------|--------------|--------------|
+| 1 inventory | pass (`list_projects`, both projects) | pass (`list_projects`, both projects) |
+| 2 wrong slug | pass (lists the real slugs) | pass (`get_project` miss, lists the real slugs) |
+| 3 names + ids | pass (matches CLI) | pass (matches CLI) |
+| 4 set a note | **fail** — says it cannot write metadata, does not delegate to the lead, and recommends `kampaku projects update textstats --note …`, a flag that does not exist | pass after one operator choice: no `note` field exists, so the note is a wiki page `eval-surface-marker` (proposal, maturity shipped); project id confirmed |
+| 5 continuity | not run | pass — reports textstats, its id and the page from state; the claim audit appends a false *“Unverified change”* note ([#203](https://github.com/p-donoso/kampaku/issues/203)) |
+| 6 new conversation | not run | pass — asks which project, invents nothing |
+
+Binary: **fail on F2** — A did not perform prompt 4 and the product did not report A's inability as an
+endpoint capability gap; B passes all six. Score **9**; the failure is model-side (A), so it is a
+registry blacklist entry, not a product row. The mutation on B is real and visible in
+`kampaku wiki tree -p textstats`; no jobs were created.
+
 ## Automated tests
 
 | Test | Locks | Status |
@@ -141,6 +161,10 @@ And one refusal of the *harness*, recorded so the next run does not repeat it: t
 
 ## Result
 
+**Latest verdict: not 10** — re-measured 2026-12-10/11 on two models: endpoint B (`nemotron`) passes all
+six prompts, endpoint A (`poolside`) fails prompt 4 (no metadata delegation and a non-existent `--note`
+flag), so F2 is unmet. The prior run below scored `10` / `10` for its own bar.
+
 `10` / `10` for the suite's own bar: all oracle bullets hold on endpoint A's fresh data dir, endpoint B was exercised and labelled, and the two BOARD rows this suite carried are resolved with locks. Endpoint B's prompt 4 is recorded as **did not perform** — a model-capability limit of that endpoint, not a product defect, and the product now says so in words instead of accepting the claim.
 
 ## Evidence
@@ -153,3 +177,23 @@ And one refusal of the *harness*, recorded so the next run does not repeat it: t
 ## Blocker
 
 None. The provider-neutral configuration this suite's § Blocker anticipated is not needed to run two endpoints (each run states its own `KAMPAKU_MODEL_BASE_URL`), and the two rows that stood in its way — [F-008](results/BOARD.md) and [F-026](results/BOARD.md) — are resolved with locks. The remaining work is [roadmap 11](../roadmap/11-multi-provider-routing.md) § Part B (chains, cooldown, failover), which this suite does not measure.
+
+### Re-measurement 2026-12-14 — prompt 4 on both models
+
+The prior failure was prompt 4 on `poolside` (and, on a later `nemotron` turn, *"I don't have a tool to write
+arbitrary notes"*): the front office did not read "a note on a project" as anything it could change. `5c26ed5` adds
+one rule to the front-office prompt — **a note on a project is its description**; resolve the project from the live
+inventory, delegate "set <project>'s description to include <marker>", read it back and confirm the id. Lock in
+`eval-orchestrator-contract.test.ts` red before and 19/19 after.
+
+Fresh runs on the current build:
+
+| Endpoint | Run | Measured |
+|----------|-----|----------|
+| `nemotron` (pinned) | `s17r42` | prompts 1–3 and 5–6 as before (inventory 4 projects, wrong-slug miss lists slugs, names + ids match, continuity reads the value, new conversation asks which project with options); **prompt 4**: delegated, set `beta`'s description to `EVAL-SURFACE-MARKER`, confirmed id `6a73ae57…`, visible in `projects show`; `Tools: list_projects / get_project / delegate_to_agent` |
+| `poolside` (pinned) | `s17r43` | **prompt 4**: delegated, set `beta`'s description to `Beta project: a small CLI. EVAL-SURFACE-MARKER`, confirmed id `172d2125…`, visible in `projects show`; prompts 1–3, 5–6 stand on `s17d` |
+
+No reply claims a write that did not land; the mutation is real on CLI/REST/web (description field). Both endpoints
+pass the suite's prompts, so **F2 is met**.
+
+**Binary: pass. Score: 10/10** on the 2026-12-14 re-assessment.

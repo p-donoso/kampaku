@@ -47,6 +47,8 @@ const PYTHON_ECOSYSTEM = /\bpython3?\b|\bpip\b|\bvenv\b|\bpytest\b|\bunittest\b/
  * including the test count and `OK` — to **stderr**, so a run that only read `stdout` would see make's
  * echo of the command line and call a failing suite green.
  */
+const HAS_GO = spawnSync("go", ["version"], { encoding: "utf8" }).status === 0;
+
 function runMake(cwd: string, args: string[]): string {
   const result = spawnSync("make", args, { cwd, encoding: "utf8" });
   expect(result.status, `make ${args.join(" ")} in ${cwd}: ${result.stdout}${result.stderr}`).toBe(0);
@@ -116,6 +118,8 @@ describe("eval 06 — toolchain freedom: each project gets its own checks, and t
       }
     }
     // The Python checkout's ignore rules are Python's, and they are not the Node ones.
+    const neutralIgnore = readFileSync(join(neutral.repoPath, ".gitignore"), "utf8");
+    expect(neutralIgnore).toMatch(/^bin\/$/m);
     const pythonIgnore = readFileSync(join(python.repoPath, ".gitignore"), "utf8");
     expect(pythonIgnore).toMatch(/__pycache__\//);
     expect(pythonIgnore).not.toMatch(/node_modules/);
@@ -194,6 +198,38 @@ describe("eval 06 — toolchain freedom: each project gets its own checks, and t
     ]);
   });
 
+  (HAS_GO ? it : it.skip)("gives a Go project Go's own checks that run, with a manifest and no package manager", () => {
+    // Measured 2026-12-22 on suite 25 s25r53: the order named Go 1.23, the seed fell back to neutral,
+    // and the planner's go vet/test/build checks could not be applied because the checkout declared none.
+    const { store, dir, workspaceRoot } = setup();
+    const go = seed(store, workspaceRoot, dir, "eval-seed-go", "go");
+
+    expect(go.project.repoBootstrap?.stackProfile).toBe("go");
+    expect(go.project.repoBootstrap?.seeded).toContain("go.mod");
+    expect(go.project.repoBootstrap?.seeded).toContain("smoke_test.go");
+    const goMakefile = readFileSync(join(go.repoPath, "Makefile"), "utf8");
+    expect(goMakefile).toContain("go vet ./...");
+    expect(goMakefile).toContain("go test ./...");
+    expect(goMakefile).toContain("go build ./...");
+
+    const check = runMake(go.repoPath, ["check"]);
+    expect(check).toMatch(/\bok\b/);
+    runMake(go.repoPath, ["lint"]);
+
+    const readme = readFileSync(join(go.repoPath, "README.md"), "utf8");
+    expect(readme).toMatch(/go\.mod/);
+    expect(readme).toContain("make check");
+    expect(readme).toContain("make lint");
+    expect(readme).not.toMatch(/\bnpm\b|package\.json|python3/);
+    expect(readFileSync(join(go.repoPath, ".github/workflows/ci.yml"), "utf8")).toContain(
+      "actions/setup-go",
+    );
+    expect(go.project.repoBootstrap?.checks?.map((entry) => entry.command)).toEqual([
+      "make check",
+      "make lint",
+    ]);
+  });
+
   it("runs the same check in CI that the README documents, so the two cannot disagree", () => {
     const { store, dir, workspaceRoot } = setup();
     const neutral = seed(store, workspaceRoot, dir, "seed-demo");
@@ -233,12 +269,14 @@ describe("eval 06 — toolchain freedom: each project gets its own checks, and t
     const { store, dir, workspaceRoot } = setup();
     const neutral = seed(store, workspaceRoot, dir, "seed-demo");
     const python = seed(store, workspaceRoot, dir, "eval-seed-py", "python");
+    const go = seed(store, workspaceRoot, dir, "eval-seed-go", "go");
     const rust = seed(store, workspaceRoot, dir, "eval-seed-rs", "rust");
 
     // The seed reports what it did, including the case it could not answer: a named stack with no profile
     // falls back to the neutral check **and says so**, rather than writing a command that cannot run.
     expect(neutral.project.repoBootstrap?.stackProfile).toBe("neutral");
     expect(python.project.repoBootstrap?.stackProfile).toBe("python");
+    expect(go.project.repoBootstrap?.stackProfile).toBe("go");
     expect(rust.project.repoBootstrap?.stackProfile).toBe("neutral");
     expect(rust.project.repoBootstrap?.stackRequested).toBe("rust");
     expect(readFileSync(join(rust.repoPath, "README.md"), "utf8")).toContain("rust");

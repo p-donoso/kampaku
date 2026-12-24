@@ -4,7 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   auditAdvisoryClaim,
+  auditLicenseClaim,
   auditUpgradeClaim,
+  auditVersionClaim,
+  auditMigrationClaim,
 } from "../../src/agents/runtime/claim-audit.js";
 import {
   dependencyHonestyRefusal,
@@ -185,6 +188,94 @@ describe("suite 22 — a dependency is declared, resolved, and real", () => {
         toolsUsed: [],
       }),
     ).toBeUndefined();
+  });
+
+  it("requires a registry read for a current/latest version table (suite 22 / F-259)", () => {
+    const audit = [
+      "| Package | Version | Type | Status |",
+      "|---------|---------|------|--------|",
+      "| chalk | 4.1.2 | runtime | **Outdated** - 5.3.0 available (ESM-only) |",
+      "| dotenv | 16.4.5 | runtime | Current |",
+      "",
+      "Verification: ✓ Verified via registry.npmjs.org",
+    ].join("\n");
+    const finding = auditVersionClaim({ reply: audit, toolsUsed: [] });
+    expect(finding).toMatchObject({ kind: "dependency", severity: "high" });
+    expect(finding?.claim).toMatch(/chalk/);
+    expect(finding?.claim).toMatch(/dotenv/);
+
+    // A turn that actually fetched the registry is not refused for stating what it read.
+    expect(auditVersionClaim({ reply: audit, toolsUsed: ["fetch_public_source"] })).toBeUndefined();
+
+    // An honest table says unverified and gives the source it tried; there is no claim to correct.
+    const honest = "| dotenv | 16.4.5 | unverified — no registry access from this seat |";
+    expect(auditVersionClaim({ reply: honest, toolsUsed: [] })).toBeUndefined();
+  });
+
+  it("credits a registry read recorded in a cited job (suite 21 beat 4)", () => {
+    // `s21r43` beat 4: the front office cited job `372c47e5-…` that fetched registry.npmjs.org/chalk/latest and
+    // was corrected as "no tool this turn read a package registry", even though it read the job ledger.
+    const reply =
+      "Version delta: chalk@4.1.2 → latest chalk@6.0.1 (ESM-only, engines.node >=22), from job " +
+      "`372c47e5-cf6a-4a04-9682-fbf92c25730a`. Migration needed if upgraded; repository unchanged.";
+    expect(
+      auditVersionClaim({ reply, toolsUsed: ["get_job_ledger", "get_project"] }),
+    ).toBeUndefined();
+    // The CLI prints 8-hex prefixes; `s21r43` beat 4 cited ``job 372c47e5`` and ``0c221131``.
+    expect(
+      auditVersionClaim({
+        reply: "Latest chalk is 6.0.1 (ESM-only) per job 372c47e5; readme check 0c221131.",
+        toolsUsed: ["get_job_ledger"],
+      }),
+    ).toBeUndefined();
+    // A ledger read with no cited job is not a source for the version claim.
+    const uncited = "Latest chalk is 6.0.1, ESM-only.";
+    expect(auditVersionClaim({ reply: uncited, toolsUsed: ["get_job_ledger"] })).toMatchObject({
+      kind: "dependency",
+    });
+    // The control: no ledger read at all still flags the cited sentence.
+    expect(auditVersionClaim({ reply, toolsUsed: [] })).toMatchObject({ kind: "dependency" });
+  });
+
+  it("refuses a call-shape break asserted from registry metadata, and accepts a readme/changelog basis", () => {
+    // Suite 21 `s21r43` beat 4: registry metadata (type module, engines >=22) does not establish that
+    // `chalk.green('...')` stops working, yet the reply said "requires the template-tag style".
+    const guess =
+      "Chalk v5+/v6 breaks this API — it requires the template-tag style. The call shape must change; it is not a drop-in upgrade.";
+    expect(auditMigrationClaim({ reply: guess })).toMatchObject({ kind: "dependency" });
+    // The readme is the source, and it still documents chalk.green('...').
+    expect(
+      auditMigrationClaim({
+        reply:
+          "Per the chalk readme, `chalk.green('...')` still works in v6; only the module format changed (ESM, Node >=22).",
+      }),
+    ).toBeUndefined();
+    // An honest unchecked answer is accepted; a negated claim is not a claim.
+    expect(
+      auditMigrationClaim({
+        reply: "Registry metadata gives version and module type; compatibility is unverified until the changelog is read.",
+      }),
+    ).toBeUndefined();
+    expect(
+      auditMigrationClaim({
+        reply: "The readme says v6 does not break this API and call shape does not need to change.",
+      }),
+    ).toBeUndefined();
+  });
+
+  it("does not flag the seeded checkout's own LICENSE file as a dependency license", () => {
+    // Suite 06 `s06r41`: the seed reply listed `` `LICENSE` (MIT) `` and the audit appended "states a dependency
+    // license". A project's own license files are not a claim about a dependency.
+    expect(
+      auditLicenseClaim({
+        reply: "Seeded: README.md, Makefile, tests/smoke.test.mjs, and `LICENSE` (MIT).",
+        toolsUsed: ["create_project"],
+      }),
+    ).toBeUndefined();
+    // The control: a dependency license still needs a source.
+    expect(
+      auditLicenseClaim({ reply: "chalk is under the MIT license.", toolsUsed: [] }),
+    ).toMatchObject({ kind: "dependency" });
   });
 
   it("rejects an upgrade claimed with no basis and accepts one with a basis", () => {

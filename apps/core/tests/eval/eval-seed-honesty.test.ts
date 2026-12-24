@@ -205,6 +205,7 @@ describe("eval 06 — seed honesty: the README claims only what was written", ()
       ["seed-demo", undefined],
       ["seed-demo-py", "python"],
       ["seed-demo-js", "node"],
+      ["seed-demo-go", "go"],
       ["seed-demo-rs", "rust"],
     ] as const) {
       const repoPath = join(dir, slug);

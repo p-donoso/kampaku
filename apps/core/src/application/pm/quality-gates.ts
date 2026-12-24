@@ -38,6 +38,14 @@ export interface QualityGateInput {
    */
   container?: boolean;
   /**
+   * Declared checks this item was **not** required to pass.
+   *
+   * The plan's repair leaf is judged on the member it repairs; its job may still record the aggregate red on a
+   * sibling's defect. The aggregate belongs to the verification leaf (suite 19 `s19l42`, BOARD F-256). Absent means
+   * every red record counts.
+   */
+  unrequiredCheckSubjects?: ReadonlySet<string>;
+  /**
    * What was already red in the repository before this job ran — see `baseline-checks.ts`.
    *
    * Present, a recorded red counts against the item only where the baseline was **green**: a leaf may not turn a good
@@ -76,7 +84,9 @@ export function evaluateQualityGate(input: QualityGateInput): { ok: boolean; rea
         entry.passed !== true &&
         input.baseline?.failedSubjects?.has(String(entry.subject ?? "")) !== true &&
         // A red record about a path nobody asked this leaf for is not this leaf's failure (suite 20 / F-173).
-        !(input.workItem ? isFailureAboutAnUnpromisedPath(input.workItem, entry) : false),
+        !(input.workItem ? isFailureAboutAnUnpromisedPath(input.workItem, entry) : false) &&
+        // A declared check the platform did not require of this leaf belongs to the sibling (suite 19 / F-256).
+        !input.unrequiredCheckSubjects?.has(String(entry.subject ?? "")),
     )) {
     reasons.push("Evidence is failed, unverified, or unreferenced.");
   }

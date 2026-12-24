@@ -226,4 +226,35 @@ describe("a decision closes its own leaf", () => {
     expect(close, "the decision's close is legible in the journal").toBeTruthy();
     expect(close?.body).toContain("No new job was dispatched");
   });
+
+  it("closes the matching manual-evidence question when the criterion is decided through projects closure (suite 11 / #215)", async () => {
+    const f = fixture();
+    seedLeaf(f);
+    await finishJob(f);
+    expect(await pendingQuestions(f)).toHaveLength(2);
+
+    const close = (criterionId: string, notes: string) =>
+      f.app.request("/api/v1/work-items/leaf-21/closure", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          decision: "criterion",
+          criterion_id: criterionId,
+          outcome: "accept",
+          by: "Pablo",
+          notes,
+        }),
+      });
+
+    const first = await close("ac-1", "I read the three assertions; they state the defect.");
+    expect(first.status).toBe(200);
+    const afterFirst = await pendingQuestions(f);
+    expect(afterFirst, "the decided criterion's question is no longer pending").toHaveLength(1);
+    expect(afterFirst[0]?.question, "only the other criterion remains").toContain(":ac-2");
+
+    const second = await close("ac-2", "The quoted red run is this change's.");
+    expect(second.status).toBe(200);
+    expect(await pendingQuestions(f), "both decisions close both questions").toHaveLength(0);
+    expect(f.pmStore.getWorkItem("leaf-21")?.status).toBe("done");
+  });
 });

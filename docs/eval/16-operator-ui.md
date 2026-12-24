@@ -151,10 +151,29 @@ The fixture's own half is recorded because a reader comparing runs would otherwi
 journey hit the key error above. Both planes are stubbed now, which is what `kampaku dev` does when it selects stub
 mode, and it is stated here rather than papered over.
 
+### Re-measurement 2026-12-10 — the committed lock
+
+`cd apps/web && npx playwright test e2e/eval-operator-journeys.spec.ts --reporter=line` on
+`eval/suite-25-factory-arc`: the first run was **6 passed, 1 failed**. The blocked report explained it:
+
+```
+files_changed_unverified — The job's changed-file list includes paths absent from its checkout: report.md.
+```
+
+The fixture's job declared `filesChanged: ["report.md"]` without writing the file; the product's
+done-honesty correctly refused the leaf. This is a **fixture defect, not a product regression** (the
+product is doing what F-097/F-173 require). The fixture now writes `report.md` before the job reports
+(commit `03599c9`), and the lock is **7 passed (39.2 s)**. Journeys 1–7 all pass; suite 16 is **10/10**
+again. The issue filed on the first reading, #213, is closed as *not a product finding* with this
+evidence.
+
 ## Result
 
-**10 / 10.** Every journey works by clicking, every UI action produced the durable change the suite requires, and
-the four fixes it forced are locked by tests cited above (three of them verified red with the fix reverted).
+**Latest verdict: 10 / 10** — the seven-journey lock is **7 passed (39.2 s)** after the fixture fix in
+`03599c9`; the earlier 6/7 was the fixture declaring a file it did not write, which the product
+correctly refused. The prior run closed at the same score: every journey works by clicking, every UI
+action produced the durable change the suite requires, and the four fixes it forced are locked by tests
+cited above (three verified red with the fix reverted).
 
 ## Evidence
 

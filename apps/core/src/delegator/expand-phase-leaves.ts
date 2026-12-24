@@ -275,7 +275,7 @@ export async function expandPhaseLeaves(options: {
           target_new_leaves: needed || budget.targetLeavesPerPhase,
         }),
       },
-    ]);
+    ], { deadlineAt: options.turn?.deadlineAt });
     // **One malformed response must not discard the whole plan.** The expansion is a strict Zod parse, and it
     // used to be a bare `.parse()`: a single wrong primitive in one node's JSON threw, the error propagated
     // through `expandUntilBudget` into `planAndDelegate`, and the caller saw planning fail outright.
@@ -290,7 +290,7 @@ export async function expandPhaseLeaves(options: {
     // ask once more, showing the model its own output and the exact schema error, and re-parse. Only if that
     // also fails does this node contribute nothing — `expandUntilBudget` already treats an empty expansion as
     // "this node needs nothing" and carries on with the rest of the plan.
-    const workItems = await parseExpandedLeaves(options.broker, result.content, options.phase.title);
+    const workItems = await parseExpandedLeaves(options.broker, result.content, options.phase.title, options.turn);
     return workItems.map((item) => ({
       ...item,
       parent_ref: options.phase.title,
@@ -488,6 +488,7 @@ async function parseExpandedLeaves(
   broker: ModelBroker,
   rawContent: string,
   containerTitle: string,
+  turn?: TurnDeadline,
 ): Promise<PlannedWorkItem[]> {
   const attempt = (content: string): PlannedWorkItem[] | undefined => {
     try {
@@ -524,7 +525,7 @@ async function parseExpandedLeaves(
           validation_error: problem,
         }),
       },
-    ]);
+    ], { deadlineAt: turn?.deadlineAt });
     const repaired = attempt(repair.content);
     if (repaired) return repaired;
   } catch {

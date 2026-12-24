@@ -7,7 +7,7 @@ import {
   getWorkItemDetail,
 } from "../application/pm/dashboard.js";
 import { getProjectsRoster } from "../application/projects-roster.js";
-import {
+import { discoverProjectToolchain, 
   deleteProject,
   listProjects,
   ProjectStoreError,
@@ -375,6 +375,11 @@ export function registerPmRoutes(
     }
     const workItems = pmStore.listWorkItemsByProject(project.id);
     try {
+      const freshToolchain = discoverProjectToolchain(project.repositories);
+      if (freshToolchain) {
+        store.updateProject(project.id, { toolchain: freshToolchain });
+        project.toolchain = freshToolchain;
+      }
       const shipment = createShipment(pmStore, {
         project,
         workItems,

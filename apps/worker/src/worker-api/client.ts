@@ -88,6 +88,8 @@ export const jobInputSchema = z.object({
    * worker's model can make.
    */
   frozenPaths: z.array(z.string()).optional(),
+  /** Declared deliverable paths Core found already on disk at dispatch (a retry of landed work, F-261). */
+  declaredDeliverables: z.array(z.string().min(1)).optional(),
   modelProvider: z
     .object({
       provider: z.string().min(1),

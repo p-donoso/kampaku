@@ -179,8 +179,10 @@ describe("repository policy", () => {
       { repositories: [{ url: `file://${repoPath}`, role: "web", defaultBranch: "main" }] },
       { workspaceRoot },
     );
-    expect(second.repoBootstrap?.seeded ?? []).toEqual([]);
-    expect(second.repoBootstrap?.skipped).toContain("README.md");
+    // A second project pointing at a now non-empty checkout is a stranger's repository:
+    // it is linked as-is, no bytes written (F-287 brownfield respect).
+    expect(second.repoBootstrap).toBeUndefined();
+    expect(readFileSync(join(repoPath, "README.md"), "utf8")).toContain("Voice Language Trainer");
   });
 
   /**
@@ -262,6 +264,27 @@ describe("repository policy", () => {
 
     expect(updated.repoBootstrap?.initializedRepository).toBe(true);
     expect(existsSync(join(repoPath, ".git"))).toBe(true);
+  });
+
+  it("does not seed a pre-existing non-empty repository when updateProject links it", () => {
+    const { store, agentStore, dir, workspaceRoot } = setup();
+    const repoPath = join(dir, "brownfield-rust");
+    mkdirSync(join(repoPath, "src"), { recursive: true });
+    writeFileSync(join(repoPath, "Cargo.toml"), '[package]\nname = "ledgerbox"\n', "utf8");
+    writeFileSync(join(repoPath, "src", "lib.rs"), "pub fn total() {}\n", "utf8");
+    const project = createProject(store, { name: "Ledgerbox" }, { workspaceRoot });
+    const updated = updateProject(
+      store,
+      agentStore,
+      project.slug,
+      { repositories: [{ url: `file://${repoPath}`, role: "core" }] },
+      { workspaceRoot },
+    );
+    expect(updated.repoBootstrap).toBeUndefined();
+    expect(existsSync(join(repoPath, "README.md"))).toBe(false);
+    expect(existsSync(join(repoPath, "AGENTS.md"))).toBe(false);
+    expect(existsSync(join(repoPath, "LICENSE"))).toBe(false);
+    expect(existsSync(join(repoPath, "Makefile"))).toBe(false);
   });
 
   it("does not re-initialise a checkout that is already a repository", () => {

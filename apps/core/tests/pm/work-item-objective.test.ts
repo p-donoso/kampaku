@@ -19,6 +19,12 @@ function document(overrides: Partial<ProjectDocumentRecord> = {}): ProjectDocume
 }
 
 describe("work item objective", () => {
+  it("carries project-wide constraints into the worker objective", () => {
+    const objective = buildObjective("Implement CLI", "Use HTTP.", [], [], "Use the Go standard library only.");
+    expect(objective).toContain("Use the Go standard library only.");
+    expect(buildObjective("Implement CLI")).not.toContain("Project brief and constraints");
+  });
+
   it("carries published planned contract text to the worker objective", () => {
     const objective = buildObjective(
       "Implement the CLI",

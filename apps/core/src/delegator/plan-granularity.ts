@@ -70,9 +70,12 @@ export function resolvePlanGranularity(input: {
   return "standard";
 }
 
-export function countIntentFeatures(intent: string): number {
-  const hinted = FEATURE_HINTS.filter((pattern) => pattern.test(intent)).length;
-  const parts = intent
+export function countIntentFeatures(intent: string | undefined): number {
+  // An apply of an approved preview carries the plan, not the original prose: the intent can be absent, and
+  // `intent.split` threw "Cannot read properties of undefined (reading 'split')" on suite 21's `s21r43` apply.
+  const safe = intent ?? "";
+  const hinted = FEATURE_HINTS.filter((pattern) => pattern.test(safe)).length;
+  const parts = safe
     .split(/\s+(?:and|plus)\s+|[,;/]+/i)
     .map((part) => part.trim())
     .filter((part) => part.length >= 4);

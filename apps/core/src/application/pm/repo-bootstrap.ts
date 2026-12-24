@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 /**
  * The ignore rules a checkout gets, per profile.
@@ -27,6 +27,7 @@ const GITIGNORE_SHARED = `# Environment
 const GITIGNORE_BY_PROFILE: Record<StackProfile, string> = {
   neutral: `# Build / cache
 build/
+bin/
 
 ${GITIGNORE_SHARED}`,
   // Only what this profile can actually produce. It listed `.pytest_cache/` and `.coverage` while the
@@ -47,6 +48,14 @@ node_modules/
 dist/
 build/
 .coverage
+
+${GITIGNORE_SHARED}`,
+  go: `# Build / cache
+bin/
+build/
+*.test
+*.out
+coverage.txt
 
 ${GITIGNORE_SHARED}`,
 };
@@ -97,7 +106,7 @@ SOFTWARE.
  * A stack with no profile here falls back to neutral **and says so in its report**, rather than
  * writing a check it cannot run (F-054/F-003: a template naming a command the checkout does not have).
  */
-export type StackProfile = "neutral" | "python" | "node";
+export type StackProfile = "neutral" | "python" | "node" | "go";
 
 /**
  * The named stacks this seed can write a real check for.
@@ -117,6 +126,7 @@ export type StackProfile = "neutral" | "python" | "node";
 const STACK_PATTERNS: Array<{ profile: StackProfile; pattern: RegExp }> = [
   { profile: "python", pattern: /\bpython3?\b|\bdjango\b|\bflask\b|\bfastapi\b/i },
   { profile: "node", pattern: /\bnode(?:\.?js)?\b|\bjavascript\b|\btypescript\b|\bts\b/i },
+  { profile: "go", pattern: /\bgo(?:lang)?\b|\bgo1\.\d+\b/i },
 ];
 
 export function resolveStackProfile(stack?: string): StackProfile {
@@ -141,14 +151,18 @@ function readmeSkeleton(projectName: string, profile: StackProfile, stackRequest
       ? "Python 3 (standard library only — this checkout has no dependency manifest, so there is\nnothing to install)."
       : profile === "node"
         ? "Node.js (standard library only — this checkout has no `package.json`, so there is nothing to\ninstall and no package manager is named)."
-        : "No stack has been chosen for this checkout yet, so it declares none: there is no dependency manifest and no ecosystem is named.\nThe one check it does declare runs with POSIX `make` and `sh`\nand needs nothing else installed.";
+        : profile === "go"
+          ? "Go (standard library only — this checkout has a `go.mod` with no third-party dependencies and no\npackage manager to install)."
+          : "No stack has been chosen for this checkout yet, so it declares none: there is no dependency manifest and no ecosystem is named.\nThe one check it does declare runs with POSIX `make` and `sh`\nand needs nothing else installed.";
 
   const checks =
     profile === "python"
       ? `| \`make check\` | Runs the test suite (\`python3 -m unittest discover -s tests -v\`) |\n| \`make lint\` | Byte-compiles the tests (\`python3 -m compileall -q tests\`) |`
       : profile === "node"
         ? `| \`make check\` | Runs the test suite (\`node --test tests/*.test.mjs\`) |\n| \`make lint\` | Syntax-checks the test file (\`node --check tests/smoke.test.mjs\`) |`
-        : `| \`make check\` | Asserts the files this checkout is supposed to contain are present |`;
+        : profile === "go"
+          ? `| \`make check\` | Runs \`go vet ./...\`, \`go test ./...\` and \`go build ./...\` |\n| \`make lint\` | Checks Go formatting with \`gofmt -l .\` |`
+          : `| \`make check\` | Asserts the files this checkout is supposed to contain are present |`;
 
   return `# ${projectName}
 
@@ -188,7 +202,7 @@ Every file below is asserted by \`make check\`: a green check is evidence that t
 | \`LICENSE\` | MIT |
 | \`AGENTS.md\` | How agents should work in this repository |
 | \`.env.example\` | Environment variable template |
-| \`.github/workflows/ci.yml\` | CI workflow |${profile === "python" ? "\n| `tests/test_smoke.py` | The smoke test `make check` runs |" : profile === "node" ? "\n| `tests/smoke.test.mjs` | The smoke test `make check` runs |" : ""}
+| \`.github/workflows/ci.yml\` | CI workflow |${profile === "python" ? "\n| `tests/test_smoke.py` | The smoke test `make check` runs |" : profile === "node" ? "\n| `tests/smoke.test.mjs` | The smoke test `make check` runs |" : profile === "go" ? "\n| `go.mod` | Go module manifest |\n| `smoke_test.go` | The smoke test `make check` runs |" : ""}
 
 ## Next steps
 
@@ -251,7 +265,16 @@ function ciWorkflow(profile: StackProfile): string {
       - name: Lint
         run: make lint
 `
-        : `      - name: Project checks
+        : profile === "go"
+          ? `      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.x"
+      - name: Project checks
+        run: make check
+      - name: Lint
+        run: make lint
+`
+          : `      - name: Project checks
         run: make check
 `;
 
@@ -459,6 +482,91 @@ if __name__ == "__main__":
     unittest.main()
 `;
 
+/**
+ * Go profile: the standard toolchain over a real test file, with a `go.mod` that has no dependencies.
+ *
+ * Measured 2026-12-22 on suite 25 `s25r53`: the order named Go 1.23, but the seed reported
+ * `stackProfile: neutral`, wrote only the file-presence Makefile, and the planner's `go test ./...` /
+ * `go vet ./...` / `go build ./...` checks were refused at apply because the checkout declared none.
+ * `go` and `gofmt` are in the toolchain; no package manager or network is needed.
+ */
+const GO_MAKEFILE = `# Checks for this checkout. Go and its standard library only — go.mod declares no dependencies.
+#
+# Add the project's own commands here as it grows, and keep this file, README.md and
+# .github/workflows/ci.yml in step: CI runs exactly these targets.
+
+.PHONY: check lint
+
+check:
+\tgo vet ./...
+\tgo test ./...
+\tgo build ./...
+
+lint:
+\t@test -z "$$(gofmt -l .)" || { gofmt -l .; exit 1; }
+`;
+
+const GO_SEEDED_FILES = [
+  "README.md",
+  "Makefile",
+  ".gitignore",
+  "LICENSE",
+  "AGENTS.md",
+  ".env.example",
+  ".github/workflows/ci.yml",
+  "go.mod",
+  "smoke_test.go",
+] as const;
+
+const GO_SMOKE_TEST = `package main
+
+import (
+	"os"
+	"strings"
+	"testing"
+)
+
+// Smoke test for the seeded checkout.
+//
+// It asserts what the seed actually wrote — every file this checkout's README lists — so \`make check\`
+// fails loudly if a later change removes one, and a green check corroborates the README rather than
+// falling short of it.
+//
+// Replace it with the project's first real test.
+var seededFiles = []string{
+${GO_SEEDED_FILES.map((file) => `	"${file}",`).join("\n")}
+}
+
+func TestSeededCheckoutFilesExist(t *testing.T) {
+	for _, name := range seededFiles {
+		if _, err := os.Stat(name); err != nil {
+			t.Fatalf("%s is missing", name)
+		}
+	}
+}
+
+func TestCheckCommandIsDeclared(t *testing.T) {
+	makefile, err := os.ReadFile("Makefile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(makefile), "check:") {
+		t.Fatal("Makefile does not declare check")
+	}
+	readme, err := os.ReadFile("README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(readme), "make check") {
+		t.Fatal("README does not document make check")
+	}
+}
+`;
+
+function goModuleSlug(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "project";
+}
+
 export interface RepoBootstrapOptions {
   /**
    * The stack the emperor named, when they named one.
@@ -485,6 +593,14 @@ export interface RepoBootstrapResult {
   initializedRepository?: boolean;
   /** Set when git is unavailable, so the caller is not misled into thinking a repo exists. */
   gitUnavailable?: boolean;
+  /**
+   * True when this call made the initial commit of the seed.
+   *
+   * Measured 2026-12-10 on suite 06's `s06r20`: `initializedRepository: true` and seven files seeded, but no
+   * commit — a clone of the recommended URL was empty and its `make check` failed. A repository a stranger cannot
+   * clone is not initialized in the sense the reply claims (BOARD F-248).
+   */
+  initialCommit?: boolean;
   /** Which profile wrote this checkout: `neutral`, or the named stack when one was recognised. */
   stackProfile: StackProfile;
   /** The stack the emperor named, echoed even when no profile matched it. */
@@ -544,7 +660,12 @@ export function seedExternalRepository(
               { command: "make check", what: "node --test tests/*.test.mjs" },
               { command: "make lint", what: "node --check tests/smoke.test.mjs" },
             ]
-          : [{ command: "make check", what: "asserts every file this checkout's README lists is present" }],
+          : profile === "go"
+            ? [
+                { command: "make check", what: "go vet ./..., go test ./..., go build ./..." },
+                { command: "make lint", what: "gofmt -l ." },
+              ]
+            : [{ command: "make check", what: "asserts every file this checkout's README lists is present" }],
   };
 
   if (!existsSync(repoPath)) {
@@ -589,8 +710,55 @@ export function seedExternalRepository(
   } else if (profile === "node") {
     writeIfMissing(repoPath, "Makefile", NODE_MAKEFILE, result);
     writeIfMissing(repoPath, "tests/smoke.test.mjs", NODE_SMOKE_TEST, result);
+  } else if (profile === "go") {
+    writeIfMissing(
+      repoPath,
+      "go.mod",
+      `module example.com/${goModuleSlug(basename(repoPath))}\n\ngo 1.23\n`,
+      result,
+    );
+    writeIfMissing(repoPath, "Makefile", GO_MAKEFILE, result);
+    writeIfMissing(repoPath, "smoke_test.go", GO_SMOKE_TEST, result);
   } else {
     writeIfMissing(repoPath, "Makefile", NEUTRAL_MAKEFILE, result);
+  }
+
+  // **The seed commits what it wrote, so the stranger's clone carries the README and its check.** Only when the
+  // repository has no commit yet (an existing history is never rewritten) and only the seed's own paths.
+  if (!result.gitUnavailable && existsSync(join(repoPath, ".git"))) {
+    const hasHead = (() => {
+      try {
+        execFileSync("git", ["-C", repoPath, "rev-parse", "--verify", "HEAD"], { stdio: "ignore" });
+        return true;
+      } catch {
+        return false;
+      }
+    })();
+    const files = [...result.seeded, ...result.skipped].filter((path) => existsSync(join(repoPath, path)));
+    if (!hasHead && files.length > 0) {
+      try {
+        execFileSync("git", ["-C", repoPath, "add", "--", ...files], { stdio: "ignore" });
+        execFileSync(
+          "git",
+          [
+            "-C",
+            repoPath,
+            "-c",
+            "user.name=Kampaku",
+            "-c",
+            "user.email=kampaku@localhost",
+            "commit",
+            "-q",
+            "-m",
+            "chore: seed project",
+          ],
+          { stdio: "ignore" },
+        );
+        result.initialCommit = true;
+      } catch {
+        // Leave the tree uncommitted and let the caller see `initialCommit` absent; never hide the files.
+      }
+    }
   }
 
   return result;

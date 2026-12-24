@@ -190,6 +190,15 @@ describe("suite 23 — shipment gate", { timeout: 60_000 }, () => {
     ).toMatchObject({ status: "deferred" });
   });
 
+  it("re-derives the checkout toolchain when the stored project toolchain is stale or missing", () => {
+    const store = new PmStore(sqlite.db);
+    const stale = { ...fixture.project, toolchain: undefined };
+    const shipment = createShipment(store, { project: stale, workItems: [fixture.item], createdBy: "operator" });
+    expect(shipment.status).toBe("shippable");
+    const capability = shipment.report.capabilities.find((c) => c.name === "Declared check passes");
+    expect(capability?.status).toBe("shipped");
+  });
+
   it("states a missing order and scope instead of a report that lists only successes", () => {
     const store = persistence();
     const shipment = createShipment(store, {

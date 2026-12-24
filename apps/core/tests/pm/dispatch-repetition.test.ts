@@ -59,6 +59,18 @@ describe("dispatch repetition", () => {
     expect(reading.stop).toBeUndefined();
   });
 
+  it("lets an explicit operator retry clear the repetition block (suite 25 s25r43)", () => {
+    const jobs = [
+      { id: "j1", status: "failed" as const, input: { context: { workItemId: "leaf" } } },
+      { id: "j2", status: "failed" as const, input: { context: { workItemId: "leaf" } } },
+    ];
+    const blocked = readDispatchRepetition({ jobs, workItemId: "leaf", closed: false });
+    expect(blocked.stop).toBeDefined();
+    const retried = readDispatchRepetition({ jobs, workItemId: "leaf", closed: false, clearedByOperator: true });
+    expect(retried.stop).toBeUndefined();
+    expect(retried.fruitless).toBe(2);
+  });
+
   it("thresholds at two fruitless dispatches", () => {
     const one = readDispatchRepetition({ jobs: [job("j1", "failed", "w-1")], workItemId: "w-1", closed: false });
     expect(one.stop).toBeUndefined();
@@ -69,6 +81,22 @@ describe("dispatch repetition", () => {
     });
     expect(two.stop).toBeDefined();
     expect(REPETITION_LIMIT).toBe(2);
+  });
+
+  it("does not count provider-unavailable failures as fruitless dispatches (suite 20)", () => {
+    const jobs = [job("j1", "failed", "w-1"), job("j2", "failed", "w-1")];
+    const provider = readDispatchRepetition({
+      jobs,
+      workItemId: "w-1",
+      closed: false,
+      providerFailed: () => true,
+    });
+    expect(provider.dispatches).toBe(2);
+    expect(provider.fruitless).toBe(0);
+    expect(provider.stop).toBeUndefined();
+
+    // The control: the same failures without the provider code still stop the leaf.
+    expect(readDispatchRepetition({ jobs, workItemId: "w-1", closed: false }).stop).toBeDefined();
   });
 
   it("ignores jobs that belong to another leaf", () => {

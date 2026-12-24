@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { buildCriterionOutcome, parseCriterionChecks, validateCriterionCompletion } from "../../src/application/pm/criterion-checks.js";
 
+it("recognizes quoted HTTP routes without treating API specifications as endpoints", () => {
+  const checks = parseCriterionChecks([
+    { id: "route", text: "Verify `POST /api/items` returns 201" },
+    { id: "spec", text: "JSON tags match API specification exactly" },
+  ]);
+  expect(checks.map((check) => check.kind)).toEqual(["endpoint", "manual"]);
+});
+
 describe("criterion check parsing", () => {
   it("routes heterogeneous criteria without assuming software", () => {
     const checks = parseCriterionChecks([

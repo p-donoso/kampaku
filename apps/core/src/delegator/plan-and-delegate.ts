@@ -13,14 +13,18 @@ import { recordDelegationJournal } from "../application/pm/journal-events.js";
 import { createProject, workOrderReachability } from "../application/projects.js";
 import { createMissingAgentFromSlug, defaultProjectTeamSlugs } from "../application/bootstrap/kampaku-platform-team.js";
 import { decomposeIntent } from "./decompose-intent.js";
+import { alignDeclaredModelFields } from "./model-fields.js";
+import { separateActionableParents } from "./actionable-parents.js";
 import { assertTurnBudget, type TurnDeadline } from "../agents/runtime/turn-budget.js";
 import { expandUntilBudget } from "./expand-phase-leaves.js";
 import { inferProjectLeadSlug, matchAgentsBatch } from "./match-agent.js";
 import { assessPlanRoster, type PlanRosterFinding } from "./roster-validation.js";
-import { assessPlanChecks, linkedFileCheckout, type PlanCheckFinding } from "./check-validation.js";
+import { assessPlanChecks, declarationsOf, linkedFileCheckout, type PlanCheckFinding } from "./check-validation.js";
 import { resolvePlanGranularity, type PlanGranularity } from "./plan-granularity.js";
 import {
   dropInvalidLeaves,
+  hasVerifiableAcceptanceCriterion,
+  plannedLeaves,
   formatPlanValidationIssues,
   validatePlan,
 } from "./plan-validation.js";
@@ -297,6 +301,15 @@ export async function planAndDelegate(
   const openWorkItems = existingProject
     ? listOpenWorkItems(ctx.pmStore.listWorkItemsByProject(existingProject.id), ctx.agentStore)
     : [];
+  // Every non-container item the project already holds, so an incremental defect plan is capped on the **project**,
+  // not only on the plan in front of this call (F-258: the six-item plan grew across delegations).
+  const existingLeafCount = existingProject
+    ? (() => {
+        const items = ctx.pmStore.listWorkItemsByProject(existingProject.id);
+        const parentIds = new Set(items.map((item) => item.parentId).filter(Boolean));
+        return items.filter((item) => !parentIds.has(item.id)).length;
+      })()
+    : 0;
 
   const granularity = resolvePlanGranularity({
     granularity: input.granularity,
@@ -373,8 +386,49 @@ export async function planAndDelegate(
     turn: input.turn,
   });
   const retainedPlan = plannerUsed === "llm" ? preparedPlan : dropInvalidLeaves(preparedPlan);
-  preparedPlan = { ...retainedPlan, work_items: assignFormalPhaseKeys(retainedPlan.work_items) };
-  let validation = validatePlan(preparedPlan, { intent: input.intent, granularity, mode });
+  preparedPlan = { ...retainedPlan, work_items: assignFormalPhaseKeys(separateActionableParents(retainedPlan.work_items)) };
+  const effectiveIntent = input.intent?.trim() || approvedPreview?.intent || "";
+  const intakeCheckout = linkedFileCheckout(existingProject?.repositories[0]?.url);
+  const declaredCheck = declarationsOf(intakeCheckout)[0]?.command;
+  // A model's vague acceptance statement can be made actionable with the checkout's own gate.
+  // Keep the original criterion and never invent a command when the checkout declares none.
+  const attachDeclaredEvidence = (candidate: PlannedProject): PlannedProject => {
+    if (!declaredCheck || approvedPreview || plannerUsed !== "llm") return candidate;
+    const leaves = new Set(plannedLeaves(candidate.work_items));
+    return { ...candidate, work_items: candidate.work_items.map(item => {
+      if (!leaves.has(item)) return item;
+      const criteria = item.acceptance_criteria ?? [];
+      const evidence = `\`${declaredCheck}\` exits 0 from the checkout root.`;
+      const acceptance_criteria = criteria.length
+        ? criteria.map(criterion => {
+            const scope = `${item.title} ${item.description ?? ""}`;
+            const manifest = /\b(?:node(?:\.js)?|javascript|typescript)\b/i.test(scope) ? "package.json" :
+              /\bgo(?:lang)?\b/i.test(scope) ? "go.mod" : /\brust\b/i.test(scope) ? "Cargo.toml" : undefined;
+            if (manifest && /\b(?:package manifest|module manifest|manifest file)\b/i.test(criterion) &&
+                /\b(?:created|exists|written|present)\b/i.test(criterion)) {
+              return `${criterion} ${manifest} file exists.`;
+            }
+            if (/\b(?:reproduc|baseline|expected failing|fails? before)\w*\b/i.test(`${item.title} ${criterion}`)) return criterion;
+            if (criterion.includes(declaredCheck) && /\b(?:exits? 0|passes|succeeds)\b/i.test(criterion)) return criterion;
+            if (!criterion.includes(declaredCheck) && hasVerifiableAcceptanceCriterion([criterion])) return criterion;
+            return `${criterion} Evidence: ${evidence}`;
+          })
+        : [evidence];
+      const originalDescription = item.description ?? "";
+      const description = originalDescription.length >= 200 ? originalDescription :
+        `${originalDescription}\nScope: ${item.title}. Acceptance evidence: ${acceptance_criteria.join(" ")}`;
+      return { ...item, description, acceptance_criteria };
+    }) };
+  };
+  preparedPlan = attachDeclaredEvidence({ ...preparedPlan,
+    work_items: alignDeclaredModelFields(preparedPlan.work_items, existingProject?.description) });
+  let validation = validatePlan(preparedPlan, {
+    intent: effectiveIntent,
+    granularity,
+    mode,
+    existingLeafCount,
+    strictCriteria: plannerUsed === "llm",
+  });
   if (plannerUsed === "llm" && !validation.ok && !approvedPreview) {
     assertTurnBudget(input.turn, "Plan repair");
     const repair = await broker().chat([
@@ -390,11 +444,18 @@ export async function planAndDelegate(
           validation_issues: formatPlanValidationIssues(validation.issues),
         }),
       },
-    ]);
+    ], { deadlineAt: input.turn?.deadlineAt });
     const repaired = parsePlannedProject(JSON.parse(repair.content));
     if (input.projectSlug && repaired.project) repaired.project.slug = input.projectSlug;
-    preparedPlan = { ...repaired, work_items: assignFormalPhaseKeys(repaired.work_items) };
-    validation = validatePlan(preparedPlan, { intent: input.intent, granularity, mode });
+    preparedPlan = attachDeclaredEvidence({ ...repaired, work_items: alignDeclaredModelFields(
+      assignFormalPhaseKeys(separateActionableParents(repaired.work_items)), existingProject?.description) });
+    validation = validatePlan(preparedPlan, {
+    intent: effectiveIntent,
+    granularity,
+    mode,
+    existingLeafCount,
+    strictCriteria: plannerUsed === "llm",
+  });
   }
   if (plannerUsed === "llm" && !validation.ok) {
     throw new Error(`LLM plan failed validation after repair:\n${formatPlanValidationIssues(validation.issues)}`);
@@ -414,13 +475,13 @@ export async function planAndDelegate(
     plan.project_lead_slug ??
     inferProjectLeadSlug(ctx.agentStore, input.intent, prospectiveSlug) ??
     (input.createMissingAgents === true ? `${prospectiveSlug}-lead` : undefined);
-  const roster = assessPlanRoster(preparedPlan.work_items, {
+  let roster = assessPlanRoster(preparedPlan.work_items, {
     projectSlug: prospectiveSlug,
     projectLeadSlug: rosterLeadSlug,
     agentStore: ctx.agentStore,
   });
   preparedPlan = { ...preparedPlan, work_items: roster.workItems };
-  const rosterReasonByTitle = new Map(roster.owners.map((owner) => [owner.title, owner.reason]));
+  let rosterReasonByTitle = new Map(roster.owners.map((owner) => [owner.title, owner.reason]));
   plan.work_items = preparedPlan.work_items;
   // **The plan's checks are read against the checkout before anything is recorded or applied.** A criterion
   // naming a check the repository does not declare is either a default carried over from another project or a
@@ -430,10 +491,72 @@ export async function planAndDelegate(
   // `python3 -m unittest discover -s tests -v` on a repository with no `tests/` directory.
   const linkedRepositoryUrl = ctx.store.getProjectBySlug(prospectiveSlug)?.repositories[0]?.url;
   const linkedCheckout = linkedFileCheckout(linkedRepositoryUrl);
-  const checks = assessPlanChecks(preparedPlan.work_items, {
+  let checks = assessPlanChecks(preparedPlan.work_items, {
     checkoutPath: linkedCheckout,
     repositoryLabel: linkedRepositoryUrl,
   });
+  // **A plan that names a check the checkout does not declare gets one repair pass before preview.** Measured
+  // 2026-12-22 on suite 25 `s25r56` beat 3: the lead previewed and approved two plans whose criteria still
+  // carried `go test -v -run Integration` beside a checkout declaring only make check/go build; apply refused
+  // the untraceable check, the lead re-previewed instead of correcting it, and the 45-minute turn ended with 0
+  // work items. The planner already repairs validation failures; check findings are the same kind of fix and
+  // belong in the same layer, not in another model round-trip (F-329).
+  if (plannerUsed === "llm" && !approvedPreview && checks.findings.length > 0) {
+    assertTurnBudget(input.turn, "Plan check repair");
+    try {
+      const repair = await broker().chat([
+        {
+          role: "system",
+          content:
+            "You repair Kampaku execution plans whose acceptance criteria name check commands the repository " +
+            "does not declare. Return only a complete JSON plan matching the original schema. Preserve every " +
+            "work item, owner, dependency and scope. Rewrite only the criteria named in check_findings so they " +
+            "name one of the repository's declared checks (or a file/path fact), using the exact declared " +
+            "command. Never invent a command, never add a new phase, and never drop requested work.",
+        },
+        {
+          role: "user",
+          content: JSON.stringify({
+            intent: input.intent,
+            invalid_plan: preparedPlan,
+            check_findings: checks.findings,
+            declared_checks: checks.summary,
+          }),
+        },
+      ], { deadlineAt: input.turn?.deadlineAt });
+      const repaired = parsePlannedProject(JSON.parse(repair.content));
+      if (input.projectSlug && repaired.project) repaired.project.slug = input.projectSlug;
+      const candidate = { ...repaired, work_items: assignFormalPhaseKeys(separateActionableParents(repaired.work_items)) };
+      const candidateValidation = validatePlan(candidate, {
+        intent: effectiveIntent,
+        granularity,
+        mode,
+        existingLeafCount,
+        strictCriteria: plannerUsed === "llm",
+      });
+      if (candidateValidation.ok) {
+        const candidateRoster = assessPlanRoster(candidate.work_items, {
+          projectSlug: prospectiveSlug,
+          projectLeadSlug: rosterLeadSlug,
+          agentStore: ctx.agentStore,
+        });
+        const candidateWithRoster = { ...candidate, work_items: candidateRoster.workItems };
+        const candidateChecks = assessPlanChecks(candidateWithRoster.work_items, {
+          checkoutPath: linkedCheckout,
+          repositoryLabel: linkedRepositoryUrl,
+        });
+        if (candidateChecks.findings.length < checks.findings.length) {
+          preparedPlan = candidateWithRoster;
+          roster = candidateRoster;
+          rosterReasonByTitle = new Map(roster.owners.map((owner) => [owner.title, owner.reason]));
+          checks = candidateChecks;
+          plan.work_items = preparedPlan.work_items;
+        }
+      }
+    } catch {
+      // Keep the original plan and its findings: a failed repair must not discard the caller's plan.
+    }
+  }
   // **Which repositories this plan touches, resolved before anything is recorded or applied.**
   //
   // A plan over a project that links two repositories used to be approved as one unit while only the first
@@ -555,6 +678,18 @@ export async function planAndDelegate(
     for (const finding of checks.findings) {
       problems.push(finding.detail);
     }
+    // **A checkout with no check cannot be the source of the check its plan is judged by.** Measured 2026-12-11 on
+    // suite 18's `s18r20` scenario B: a README-only checkout produced a plan that established `npm test` in the
+    // manifest the plan itself created — the check came from the plan, not from the repository. The factory must
+    // ask which command proves the change first (BOARD F-255). An apply on such a checkout refuses; the question
+    // stays the operator's to answer.
+    if (checks.declaresNothing) {
+      problems.push(
+        `This checkout declares no check at all: nothing in ${linkedRepositoryUrl ?? linkedCheckout ?? "the repository"} ` +
+          `declares one, and a plan cannot establish the check it is then judged by. Ask the emperor which command ` +
+          `proves this change, record the answer, and apply again. Nothing was persisted.`,
+      );
+    }
     if (
       problems.length === 0 &&
       input.approvalReference &&
@@ -572,6 +707,29 @@ export async function planAndDelegate(
           "again, or preview again if the plan changed.",
       );
     }
+    // **A second plan cannot silently clone an unfinished tree.** Measured 2026-12-22 on suite 25
+    // `s25r51` beat 5d (F-317): while Phase 2's `create-server-entry` was in progress, a re-plan applied
+    // duplicate Phase 2–5 containers and leaves beside the original tree, leaving two contradictory sets of
+    // open work items. Reuse/extend the open items, or complete/cancel them before applying a new plan.
+    if (existingProject) {
+      const openByTitle = new Map(
+        ctx.pmStore
+          .listWorkItemsByProject(existingProject.id)
+          .filter((item) => item.status !== "done" && item.status !== "cancelled")
+          .map((item) => [item.title.trim().toLowerCase(), item]),
+      );
+      const repeated = preparedPlan.work_items
+        .filter((item) => openByTitle.has(item.title.trim().toLowerCase()))
+        .map((item) => item.title);
+      if (repeated.length > 0) {
+        problems.push(
+          `The plan repeats open work items already on project "${existingProject.slug}": ${repeated
+            .map((title) => `"${title}"`)
+            .join(", ")}. Extend the existing items or finish/cancel them before applying a new tree; nothing ` +
+            "was persisted.",
+        );
+      }
+    }
     if (problems.length > 0) {
       throw new Error(
         `Plan apply refused:\n- ${problems.join("\n- ")}\nNothing was persisted.`,
@@ -582,7 +740,7 @@ export async function planAndDelegate(
   if (input.mode === "preview") {
     const previewSlug = plan.project?.slug ?? input.projectSlug ?? slugifyName("new-project");
     const approvalReference = `plan-${uuidv4()}`;
-    const { expiresAt: previewExpiresAt } = ctx.store.recordPlanPreview({ projectSlug: previewSlug, approvalReference, planFingerprint, planContentHash, plan: { ...plan, work_items: preparedPlan.work_items }, plannerUsed });
+    const { expiresAt: previewExpiresAt } = ctx.store.recordPlanPreview({ projectSlug: previewSlug, approvalReference, planFingerprint, planContentHash, plan: { ...plan, work_items: preparedPlan.work_items }, plannerUsed, intent: input.intent });
     return {
       projectSlug: previewSlug,
       projectId: "",
@@ -768,9 +926,12 @@ export async function planAndDelegate(
     intent: input.intent,
     pmStore: ctx.pmStore,
     skillStore: ctx.skillStore,
+    turn: input.turn,
   });
 
-  const workItemIdByTitle = new Map<string, string>();
+  const existingItems = ctx.pmStore.listWorkItemsByProject(project.id);
+  const sortOffset = existingItems.length ? Math.max(...existingItems.map(item => item.sortOrder)) + 1 : 0;
+  const workItemIdByTitle = new Map<string, string>(existingItems.map(item => [item.title.toLowerCase(), item.id]));
   const assignments: PlanAndDelegateResult["assignments"] = [];
   let workItemsCreated = 0;
 
@@ -800,7 +961,7 @@ export async function planAndDelegate(
       description: item.description,
       status: "todo",
       priority: item.priority,
-      sortOrder: index,
+      sortOrder: sortOffset + index,
       assigneeAgentId: agent.id,
       assignedByAgentId: projectLead?.id ?? kampaku.id,
       routingReason: reason,

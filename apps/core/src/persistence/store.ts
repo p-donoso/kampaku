@@ -318,7 +318,7 @@ export class Store extends BaseStore {
     this.recordEvent("plan.revoked", input.projectSlug, input);
   }
 
-  recordPlanPreview(input: { projectSlug: string; approvalReference: string; planFingerprint: string; planContentHash: string; plan: PlannedProject; plannerUsed: "llm" | "stub" }): { expiresAt: string } {
+  recordPlanPreview(input: { projectSlug: string; approvalReference: string; planFingerprint: string; planContentHash: string; plan: PlannedProject; plannerUsed: "llm" | "stub"; intent?: string }): { expiresAt: string } {
     // The preview's lifetime is stamped when it is recorded, not derived when it is read: a value computed
     // at read time would make every preview immortal again the moment someone changed the window.
     const expiresAt = new Date(Date.now() + PLAN_PREVIEW_WINDOW_MS).toISOString();
@@ -334,7 +334,7 @@ export class Store extends BaseStore {
    * therefore treated as expired rather than as immortal (the safe direction: the caller is told to preview
    * again, which costs one planning call, while the other direction would apply a stale plan).
    */
-  getPlanPreview(approvalReference: string): { projectSlug: string; planFingerprint: string; planContentHash: string; plan: PlannedProject; plannerUsed: "llm" | "stub"; expiresAt?: string } | undefined {
+  getPlanPreview(approvalReference: string): { projectSlug: string; planFingerprint: string; planContentHash: string; plan: PlannedProject; plannerUsed: "llm" | "stub"; expiresAt?: string; intent?: string } | undefined {
     const preview = this.readPlanPreview(approvalReference);
     if (!preview) return undefined;
     if (!preview.expiresAt) return undefined;
@@ -355,11 +355,11 @@ export class Store extends BaseStore {
   }
 
   /** The stored payload, expiry and all, without deciding whether it is live. */
-  readPlanPreview(approvalReference: string): { projectSlug: string; planFingerprint: string; planContentHash: string; plan: PlannedProject; plannerUsed: "llm" | "stub"; expiresAt?: string } | undefined {
+  readPlanPreview(approvalReference: string): { projectSlug: string; planFingerprint: string; planContentHash: string; plan: PlannedProject; plannerUsed: "llm" | "stub"; expiresAt?: string; intent?: string } | undefined {
     const row = this.db.select().from(events).where(eq(events.eventType, "plan.previewed")).all().find((entry) => entry.correlationId === approvalReference);
     if (!row) return undefined;
     try {
-      const payload = JSON.parse(row.payloadJson) as { projectSlug: string; planFingerprint: string; planContentHash: string; plan: PlannedProject; plannerUsed: "llm" | "stub"; expiresAt?: string };
+      const payload = JSON.parse(row.payloadJson) as { projectSlug: string; planFingerprint: string; planContentHash: string; plan: PlannedProject; plannerUsed: "llm" | "stub"; expiresAt?: string; intent?: string };
       return payload;
     } catch { return undefined; }
   }

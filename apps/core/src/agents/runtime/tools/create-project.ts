@@ -1,3 +1,5 @@
+import { dirname, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import type { KampakuToolContext, ToolRuntimeScope } from "./index.js";
 import { KAMPAKU_AGENT_ID } from "../../definitions.js";
 import type { ProjectRecord } from "../../../persistence/store.js";
@@ -50,6 +52,43 @@ export interface CreateProjectResult {
   repoBootstrap?: RepoBootstrapResult;
 }
 
+/**
+ * Whether the emperor's message asks for design decisions **before any code or repository is written**.
+ *
+ * Measured 2026-12-22 on suite 25 `s25r52` beat 2: the order asked *"Before writing code, tell me what design
+ * decisions you need from me, propose how the work is staffed, and show me how you will verify it. Do not
+ * start executing."* The front office created the project, initialized the repository and seeded files before
+ * the stack decision was answered. That is a repository before the design, which the order explicitly put
+ * second.
+ *
+ * A turn that asks to create/seed the project explicitly is not this case; the request has to ask for the
+ * design decisions first and say code waits for them, without also asking for the container now.
+ */
+export function asksForDesignBeforeCode(requestText: string | undefined): boolean {
+  if (!requestText) return false;
+  const asksDesign =
+    /\b(?:design decisions?|what (?:design )?decisions? (?:do )?you need|before writing code)\b/i.test(requestText);
+  const waitsForDecisions =
+    /\b(?:before writing code|before any code|do not start (?:executing|execution)|design decisions?[^.\n]{0,40}need from me)\b/i.test(
+      requestText,
+    );
+  const namesContainerNow =
+    /\b(?:create|open|seed|bootstrap|stand up)\s+(?:the\s+|a\s+|an\s+|new\s+)?(?:project|repo(?:sitory)?|container|work order)\b/i.test(
+      requestText,
+    );
+  return asksDesign && waitsForDecisions && !namesContainerNow;
+}
+
+/** Read an explicitly named checkout from the operator's conversation. */
+export function requestedCheckout(messages: Array<{ role: string; content: string }>): string | undefined {
+  for (const message of [...messages].reverse()) {
+    if (message.role !== "user") continue;
+    const match = message.content.match(/\b(?:lives at|repository at|checkout at)\s+(?:file:\/\/)?(\/[^\s`"'<>]+(?:\/[^\s`"'<>]+)*)/i);
+    if (match?.[1]) return resolve(match[1].replace(/[.,;]$/, ""));
+  }
+  return undefined;
+}
+
 export function executeCreateProject(
   ctx: KampakuToolContext,
   args: CreateProjectArgs,
@@ -57,6 +96,46 @@ export function executeCreateProject(
 ): CreateProjectResult {
   if (scope && scope.agentId !== KAMPAKU_AGENT_ID) {
     throw new Error("Only the root agent may create a project.");
+  }
+  if (asksForDesignBeforeCode(scope?.requestText)) {
+    throw new Error(
+      "This request asks for design decisions before any code or repository is written. Ask the emperor the " +
+        "blocking design question(s) first and record the answers durably; no project was created and no " +
+        "repository was seeded. Create the project and seed the checkout after the design decisions are answered.",
+    );
+  }
+
+  if (scope?.conversationId) {
+    const expected = requestedCheckout([
+      ...ctx.conversationStore.getMessages(scope.conversationId),
+      { role: "user", content: scope.requestText ?? "" },
+    ]);
+    if (expected) {
+      const matches = (args.repositories ?? []).some((repository) => {
+        try {
+          return repository.url.startsWith("file://") && resolve(fileURLToPath(repository.url)) === expected;
+        } catch {
+          return false;
+        }
+      });
+      // Models sometimes repeat the containing folder instead of the explicitly named checkout.
+      // Correct only that one unambiguous parent; unrelated repositories remain a refusal.
+      if (!matches && args.repositories?.length === 1) {
+        const repository = args.repositories[0]!;
+        try {
+          if (repository.url.startsWith("file://") && resolve(fileURLToPath(repository.url)) === dirname(expected)) {
+            args = { ...args, repositories: [{ ...repository, url: pathToFileURL(expected).href }] };
+          }
+        } catch { /* Invalid URLs remain subject to the refusal below. */ }
+      }
+      const corrected = (args.repositories ?? []).some(repository => {
+        try { return repository.url.startsWith("file://") && resolve(fileURLToPath(repository.url)) === expected; }
+        catch { return false; }
+      });
+      if (!corrected) {
+        throw new Error(`The operator named checkout "${expected}". Link that exact directory before creating the project.`);
+      }
+    }
   }
 
   const name = args.name?.trim();

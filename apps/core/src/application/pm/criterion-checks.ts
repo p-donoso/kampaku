@@ -88,7 +88,7 @@ export function validateCriterionCompletion(criteria: CriterionCheck[], outcomes
 const JUDGEMENT_ABOUT_PROSE = /\bjournal notes\b|\bprose\b/i;
 
 const PATH_EXISTENCE_CHECK =
-  /\btest -[fed]\b|\bexists at\b|\b(?:file|path|artifact|deliverable|document|directory|readme|script)\s+exists\b/i;
+  /\btest -[fed]\b|\bexists at\b|\b(?:file|path|artifact|deliverable|document|directory|readme|script)\s+(?:`[^`]+`|[\w./-]+)\s+exists\b|\b(?:file|path|artifact|deliverable|document|directory|readme|script)\s+(?:`[^`]+`|[\w./-]+)\s+created\b|\b(?:file|path|artifact|deliverable|document|directory|readme|script)\s+exists\b|\b(?:directories|directory|dirs?|folders?)\b[^.\n]{0,240}\bexist(?:s)?\b/i;
 
 /**
  * Formats whose existence is decided by the reader for that format, not by a plain path check.
@@ -189,7 +189,18 @@ export function parseCriterionChecks(criteria: Array<{ id: string; text: string 
     // to a verifier that can only look at a file, and it was then "covered" by that file's existence. Measured
     // 2026-10-21 on run `s11r1` (BOARD F-123). The quoted span is the check; the prose around it is the claim.
     const prose = lower.replace(/`[^`]+`/g, " ");
-    const kind: CriterionCheckKind = /endpoint|api|url|http/.test(lower)
+    // **A bare "API" word is not an endpoint observation.** Measured 2026-12-22 on suite 25 `s25r61` beat 5:
+    // `JSON tags match API specification exactly` was routed to `request_endpoint` by the old `/api/` arm, so
+    // the closure asked for endpoint evidence no tool could produce; the criterion is a judgement until the
+    // plan names a path or a check. An endpoint signal now has to name an endpoint/route/URL, an HTTP verb/path,
+    // or an API call/response/status.
+    const quotedHttpRoute = /`(?:get|post|put|patch|delete)\s+\/[^\s`]*`/.test(lower);
+    const endpointSignal =
+      quotedHttpRoute ||
+      /\b(?:endpoint|route|url)\b|\bhttps?:\/\/|\b(?:get|post|put|patch|delete)\s+\/|\bapi\b[^.\n]{0,100}\b(?:return|respond|status|request|call|endpoint|route|health)\b/.test(
+        prose,
+      );
+    const kind: CriterionCheckKind = endpointSignal
         ? "endpoint"
         : /\.pdf\b|docx|document contains|document states|report states/.test(lower)
           ? "document"

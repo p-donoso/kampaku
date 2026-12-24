@@ -310,7 +310,7 @@ export class ModelBroker {
   async chatWithTools(
     messages: ChatMessage[],
     tools: OpenAI.Chat.Completions.ChatCompletionTool[],
-    options?: { deadlineAt?: number },
+    options?: { deadlineAt?: number; requiredTool?: string },
   ): Promise<ChatCompletionWithToolsResult> {
     // Tool schemas are part of the prompt the endpoint reads, and they are not small: the front
     // office's twelve schemas measured 8 220 characters. Counting them is the difference between
@@ -325,7 +325,9 @@ export class ModelBroker {
           model: this.model,
           messages: messages as OpenAI.Chat.Completions.ChatCompletionMessageParam[],
           tools,
-          tool_choice: "auto",
+          tool_choice: options?.requiredTool
+            ? { type: "function", function: { name: options.requiredTool } }
+            : "auto",
           ...this.effortField(),
         },
         { timeout: timeoutMs, maxRetries: 0 },

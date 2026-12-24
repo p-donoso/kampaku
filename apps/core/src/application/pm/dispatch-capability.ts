@@ -40,6 +40,8 @@ export interface CarrierSkill {
   capabilities: string[];
   /** True when the skill was authored for this project rather than shipped in the seed catalog. */
   projectScoped: boolean;
+  /** The owning project id for a project-scoped skill; absent for seed catalog skills. */
+  projectId?: string | null;
 }
 
 export type DispatchCapabilityOrder =
@@ -74,6 +76,8 @@ export function resolveDispatchCapability(input: {
   assignee: DispatchSeat;
   seats: DispatchSeat[];
   carriers: CarrierSkill[];
+  /** The project the leaf belongs to, so another project's scoped skill is never offered or assigned. */
+  projectId?: string;
 }): DispatchCapabilityOrder {
   const required = [...new Set(input.required.filter(Boolean))];
   if (required.length === 0) {
@@ -113,7 +117,14 @@ export function resolveDispatchCapability(input: {
 
   // `extend_seat`, and the `author_cargo` fallthrough, both come down to: is there a skill to hand this seat?
   const missing = decision.missing.length > 0 ? decision.missing : required;
-  const carrier = pickCarrier(missing, input.carriers);
+  const eligibleCarriers = input.carriers.filter(
+    (carrier) =>
+      !carrier.projectScoped ||
+      !carrier.projectId ||
+      !input.projectId ||
+      carrier.projectId === input.projectId,
+  );
+  const carrier = pickCarrier(missing, eligibleCarriers);
   if (carrier) {
     return {
       action: "extend_seat",
