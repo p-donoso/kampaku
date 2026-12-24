@@ -77,7 +77,7 @@ languages and architectures.
 
 ### Model and contracts
 
-- [ ] Define ownership, portable schema versions and identity rules.
+- [x] Define ownership, portable schema versions and identity rules.
 
 ### Behavior
 
@@ -99,4 +99,5 @@ languages and architectures.
 
 ## Delivery record
 
-Pending delivery.
+The initial ownership registry and versioned manifest contract are covered by
+`apps/core/tests/persistence/project-portability.test.ts`. No export, import or migration is active yet.
