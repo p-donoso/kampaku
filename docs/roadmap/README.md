@@ -61,6 +61,7 @@ issues, and commits may cite them.
 | 16 | [Prohibited operations](16-prohibited-operations.md) | Enforce operations that are out of bounds |
 | 17 | [AI interaction expertise](17-ai-interaction-expertise.md) | Prompts, skills, and model-call cost in built software |
 | 18 | [Self-extension](18-self-extension.md) | Author agents and skills beyond the seed set |
+| 22 | [Hybrid platform and project persistence](22-hybrid-persistence.md) | Separate global state from portable project data |
 
 Use [`00-template.md`](00-template.md) for new deliverable specifications.
 
