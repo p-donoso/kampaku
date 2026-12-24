@@ -12,6 +12,7 @@ import { getProjectByIdOrSlug } from "../../src/application/projects.js";
 import {
   CREATE_PROJECT_TOOL,
   executeCreateProject,
+  requestedCheckout,
 } from "../../src/agents/runtime/tools/create-project.js";
 import { executeUpdateProject } from "../../src/agents/runtime/tools/update-project.js";
 import { executeToolCall } from "../../src/agents/runtime/tools/index.js";
@@ -67,6 +68,24 @@ describe("create_project tool", () => {
     });
     return slug;
   }
+
+  it("corrects a parent directory to the explicitly named checkout", () => {
+    const { ctx, agentStore, dir } = setup();
+    const checkout = join(dir, "path");
+    const messages = [
+      { role: "user", content: `The product lives at ${checkout}.` },
+      { role: "assistant", content: "Ready." },
+      { role: "user", content: "Create the project." },
+    ];
+    expect(requestedCheckout(messages)).toBe(checkout);
+    ctx.conversationStore = { getMessages: () => messages } as unknown as KampakuToolContext["conversationStore"];
+    mkdirSync(checkout);
+    const project = executeCreateProject(ctx, {
+      name: "Demo", project_lead_slug: leadSlug(agentStore),
+      repositories: [{ url: `file://${dir}` }],
+    }, { agentId: KAMPAKU_AGENT_ID, conversationId: "conversation" });
+    expect(project.repositories[0]?.url).toBe(`file://${checkout}`);
+  });
 
   /**
    * Measured: the agent passed `file:///workspace/voice-language-trainer` — a container-style path

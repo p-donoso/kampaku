@@ -82,7 +82,7 @@ export function readsAsDefectReport(intent: string): boolean {
 const MAINTENANCE_REQUEST_PATTERNS: RegExp[] = [
   /\bupgrade\b[^.\n]{0,60}\b(?:to|the)\b/i,
   /\bbump\b/i,
-  /\bdependenc(?:y|ies)\b/i,
+  /\b(?:update|upgrade|refresh|replace|audit)\b[^.\n]{0,60}\bdependenc(?:y|ies)\b/i,
   /\boutdated\b/i,
   /\bsecurity\s+advisory\b/i,
   /\blatest\s+version\b/i,

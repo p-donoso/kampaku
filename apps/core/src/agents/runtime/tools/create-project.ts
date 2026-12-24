@@ -1,3 +1,5 @@
+import { dirname, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import type { KampakuToolContext, ToolRuntimeScope } from "./index.js";
 import { KAMPAKU_AGENT_ID } from "../../definitions.js";
 import type { ProjectRecord } from "../../../persistence/store.js";
@@ -77,6 +79,16 @@ export function asksForDesignBeforeCode(requestText: string | undefined): boolea
   return asksDesign && waitsForDecisions && !namesContainerNow;
 }
 
+/** Read an explicitly named checkout from the operator's conversation. */
+export function requestedCheckout(messages: Array<{ role: string; content: string }>): string | undefined {
+  for (const message of [...messages].reverse()) {
+    if (message.role !== "user") continue;
+    const match = message.content.match(/\b(?:lives at|repository at|checkout at)\s+(?:file:\/\/)?(\/[^\s`"'<>]+(?:\/[^\s`"'<>]+)*)/i);
+    if (match?.[1]) return resolve(match[1].replace(/[.,;]$/, ""));
+  }
+  return undefined;
+}
+
 export function executeCreateProject(
   ctx: KampakuToolContext,
   args: CreateProjectArgs,
@@ -91,6 +103,39 @@ export function executeCreateProject(
         "blocking design question(s) first and record the answers durably; no project was created and no " +
         "repository was seeded. Create the project and seed the checkout after the design decisions are answered.",
     );
+  }
+
+  if (scope?.conversationId) {
+    const expected = requestedCheckout([
+      ...ctx.conversationStore.getMessages(scope.conversationId),
+      { role: "user", content: scope.requestText ?? "" },
+    ]);
+    if (expected) {
+      const matches = (args.repositories ?? []).some((repository) => {
+        try {
+          return repository.url.startsWith("file://") && resolve(fileURLToPath(repository.url)) === expected;
+        } catch {
+          return false;
+        }
+      });
+      // Models sometimes repeat the containing folder instead of the explicitly named checkout.
+      // Correct only that one unambiguous parent; unrelated repositories remain a refusal.
+      if (!matches && args.repositories?.length === 1) {
+        const repository = args.repositories[0]!;
+        try {
+          if (repository.url.startsWith("file://") && resolve(fileURLToPath(repository.url)) === dirname(expected)) {
+            args = { ...args, repositories: [{ ...repository, url: pathToFileURL(expected).href }] };
+          }
+        } catch { /* Invalid URLs remain subject to the refusal below. */ }
+      }
+      const corrected = (args.repositories ?? []).some(repository => {
+        try { return repository.url.startsWith("file://") && resolve(fileURLToPath(repository.url)) === expected; }
+        catch { return false; }
+      });
+      if (!corrected) {
+        throw new Error(`The operator named checkout "${expected}". Link that exact directory before creating the project.`);
+      }
+    }
   }
 
   const name = args.name?.trim();

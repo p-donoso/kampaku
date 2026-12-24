@@ -81,3 +81,9 @@ describe("worker-verification", () => {
     expect(resolveRequiredCheckScripts(prompt, ["docs:build"])).toEqual(["docs:build"]);
   });
 });
+
+it("does not record a refused command as an executed check", () => {
+  const results = new Map<string, boolean>();
+  recordCheckResult(results, '{"ok":false,"error":"Invalid script name"}', "run main.go");
+  expect(results.size).toBe(0);
+});

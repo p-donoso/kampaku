@@ -158,8 +158,12 @@ export function buildObjective(
   description?: string,
   acceptanceCriteria: string[] = [],
   projectDocuments: ProjectDocumentRecord[] = [],
+  projectBrief?: string,
 ): string {
   const parts = [title];
+  if (projectBrief?.trim()) {
+    parts.push(`Project brief and constraints (apply to this work item):\n${projectBrief.trim()}`);
+  }
   if (description?.trim()) parts.push(description.trim());
   if (acceptanceCriteria.length > 0) {
     parts.push("Acceptance criteria:");
@@ -454,6 +458,7 @@ export async function executeWorkItem(
     workItem.description,
     workItem.acceptanceCriteria,
     ctx.pmStore.listDocumentsByProject(project.id),
+    project.description,
   );
   // The plan's freeze, in the form a tool can enforce.
   //

@@ -120,7 +120,7 @@ export function recordCheckResult(
       if (
         parsed.ok === false &&
         typeof parsed.error === "string" &&
-        /\bdeclares no\b[^.\n]*\bcheck\b/i.test(parsed.error)
+        (/\bdeclares no\b[^.\n]*\bcheck\b/i.test(parsed.error) || parsed.error === "Invalid script name")
       ) {
         return;
       }

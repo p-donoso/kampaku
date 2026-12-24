@@ -18,7 +18,8 @@ import type { PmStore } from "../persistence/pm-store.js";
 import type { SkillStore } from "../persistence/skill-store.js";
 import { registerAgentRoutes } from "./agents-routes.js";
 import { registerSkillsRoutes } from "./skills-routes.js";
-import { advanceProjectIfAutoExecuting } from "../application/pm/execute-project.js";
+import { advanceProjectIfAutoExecuting, isProjectAutoExecuting } from "../application/pm/execute-project.js";
+import { reviewCompletedWork } from "../application/pm/automatic-peer-review.js";
 import type { ExecuteProjectContext } from "../application/pm/execute-project.js";
 import { registerPmRoutes, syncWorkItemFromJobResult } from "./pm-routes.js";
 import { createBodyFieldGuard } from "./request-body.js";
@@ -487,6 +488,15 @@ export function createApp(
       };
       if (result.status === "succeeded" || result.status === "failed") {
         await advanceProjectIfAutoExecuting(executeCtx, workItem.projectId);
+      }
+      if (result.status === "succeeded" && memoryStore && journalStore &&
+          isProjectAutoExecuting(store, workItem.projectId)) {
+        const reviewCtx = { ...executeCtx, conversationStore, memoryStore, journalStore, wikiStore, postActionStore };
+        void reviewCompletedWork(reviewCtx, workItem.id).then(async (closed) => {
+          if (closed) await advanceProjectIfAutoExecuting(executeCtx, workItem.projectId);
+        }).catch((error: unknown) => {
+          console.error("Automatic peer review failed", workItem.id, error);
+        });
       }
     }
 

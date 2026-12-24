@@ -2031,3 +2031,28 @@ Prepared fresh data dir `.kampaku/runs/s25r59/data`, empty fixture `/home/pdonos
 ### Fresh clean rerun `s25r60` — beats 1–2 green, beat 3 provider-latency budget stop at 90 min (2026-12-22)
 
 Prepared fresh data dir `.kampaku/runs/s25r60/data`, empty fixture `/home/pdonoso/kampaku-projects/s25r60/path`, fresh brownfield clone `/home/pdonoso/kampaku-projects/s25r60/brownfield-rust` (baseline `4df4efe`), ports 28140/28144, roles `auto:developers`, 90-min budget, F-331 built, bootstrap `Kampaku` (`c201081b-…`). **Beat 1 green** (`b1.out`, 251s, conv `42854d6c-…`): only `kampaku`, 10 agents, 0 work. **Beat 2 green plenamente** (`b2.out`, 30s, tools none): no project/repo/work; listed design decisions, a written staffing proposal and verification approach, and asked stack gate `stack-choice` (options `Go (service + CLI)`, …). **Beat 3 budget stop** (`b3.out`, 5406s of 90.0/90.0 min): F-328 auto-answered stack (`Go`), project `s25r60` (`0018b4a1-…`) created, `design-decisions` **published**, lead created 6 specialists (`service`, `cli`, `contract`, `infra`, `qa`, `auditor`), then delegated 16 model calls in 5366s (avg ~335s/call on `auto:developers`) with no `plan.previewed` and **0 work items, 0 jobs**. Provider latency, not a product defect: 16 delegated calls finished only ~6.5 min before the 90-min stop; no operator recoveries. **F-332** is this provider-capacity observation. Stack stopped; next rerun `s25r61` raises turn budget to 180 min, client timeout 3.5 h, model initial timeout 600 s (U6 disclosed); `main` unmerged.
+
+### Interrupted runs `s25r61` and `s25r62` (2026-12-22)
+
+`s25r61` reached beat 5. The client lost its connection after 1777 seconds (`b5.out`); the stack was stopped. No clean full-arc verdict was established.
+
+`s25r62` used fresh data, ports 28000/28004, `auto:developers`, a 180-minute turn budget and a fresh Rust brownfield clone. Raw logs are in `.kampaku/runs/s25r62/logs/`. Beat 1 returned inventory. Beat 2 asked for a stack but omitted the requested written staffing and verification proposal. The operator answered Go, HTTP/JSON, standard-library-only atomic JSON storage and verification choices over three turns. These turns created the project and applied plans before beat 4, which then showed the first slice. Beat 5 completed the service phase with four successful jobs. `make check` in the fixture passed.
+
+Beat 6 requested a decision about deleted task ID reuse. No pending question appeared in `questions list`. The agent started phase 2 and retried the CLI leaf. Three jobs failed (`5016cb35-c8c2-4866-bb0f-bb9e81e86a4a`, `4f1fefe5-18c6-4d80-a4f1-d2a23780507c`, `9b89c023-3468-46c7-a2b6-4e4ac5620a8a`). Three triage items were created. The CLI leaf and its container became mutually blocked with no pending escalation or closure rule. The fixture's `make check` exited 2 because `pflag.Flag.Required` does not exist. The operator stopped the isolated stack while the turn was still active. No human gate was answered, and beats 7–14 were not run. This is an interrupted, failed candidate, with no operator recovery or 10/10 verdict.
+
+Next inspect the failed job reports and the circular block, lock the observed behavior with tests, then run a fresh isolated candidate. The absent human question also needs a regression check. The earlier local planner and criterion changes passed the full test run on this tree, with one skipped test.
+
+### Candidate `s25r93` — incomplete (2026-12-23)
+
+Fresh instance with `auto:developers`, Go checkout and Rust fixture. Beats 1–5 reached a durable plan and one completed job. Beat 6's decision was answered `No` in the web UI. Beat 7 applied the Node.js plan. The run then required a manual sort-order correction to release execution and stopped at the architecture task's `peer_review_required` closure gate after its job succeeded. No independent approval was recorded. Beats 8–14 and complete per-beat surface parity remain unverified. This candidate does not satisfy U5 or the suite oracle. Logs are in `.kampaku/runs/s25r93/logs/`. The stack was stopped and the FreeLLMAPI profile restored.
+
+### Fresh re-drive `s25r95` (2026-12-23) — beats 1–7 in progress
+
+The run uses an empty Core data directory, a fresh Go fixture and the configured FreeLLMAPI `auto:developers`
+route. Beats 1–4 produced a project and a gated plan with Go/REST/JSON decisions. Beat 5's first data-structure
+job was abandoned when the local Core process ended; the explicit retry completed. During Go work the model
+repeatedly hit its 30-iteration limit and tried writes outside the linked checkout. The filesystem boundary
+refused those writes. An operator ran `gofmt`, corrected one undefined update-field reference in `server.go`,
+then verified `make check` and `make lint`; this assistance is disclosed and means the run is not an unaided clean
+pass. Beat 6's pending question was answered in the web UI. Beat 7 produced a Node.js plan, but the Node.js
+component has not yet been implemented. Beats 8–14 have not been run. **No suite pass is claimed.**

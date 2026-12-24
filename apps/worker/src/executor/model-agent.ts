@@ -314,6 +314,7 @@ export async function runModelAgent(
   /** The agent's last message that carried text — kept for the report of a run this platform ends. */
   let lastAssistantText: string | undefined;
   let iterationsSinceLastMutation = 0;
+  let stalledCheckRepairs = 0;
   const requiredChecks = resolveRequiredCheckScripts(input.prompt, input.requiredChecks);
   // The files this work item actually names, so a report the job invents cannot land at the root of the
   // checkout it was asked to repair (suite 19; see `assertReportPathDeclared`).
@@ -618,6 +619,16 @@ export async function runModelAgent(
 
       if (!message.tool_calls?.length) {
         const summary = message.content ?? "Task completed";
+        if (resolveRequiresDeliverables(input) && !input.expectsFailingCheck && requiredChecks.length && stalledCheckRepairs < 2) {
+          await verifyRequiredChecks(requiredChecks, checkResults, sandboxPath, (name, raw) => checkOutput.set(name, raw));
+          const failed = requiredChecks.filter(name => checkResults.get(name) !== true);
+          if (failed.length) {
+            stalledCheckRepairs += 1;
+            messages.push({ role: "user", content: "Required checks failed. Repair the implementation using this output, then rerun the checks.\n" +
+              failed.map(name => `${name}: ${(checkOutput.get(name) ?? "No output").slice(0, 6000)}`).join("\n") });
+            continue;
+          }
+        }
         log(`Model finished: ${summary.slice(0, 500)}${summary.length > 500 ? "…" : ""}`);
         return attemptFinish({
           summary,
@@ -720,6 +731,25 @@ export async function runModelAgent(
       }
 
       if (successfulMutations > 0 && iterationsSinceLastMutation >= 5) {
+        // A failed required check is actionable work. Give the agent its actual output before
+        // ending a stalled run, with a bounded number of repair opportunities.
+        if (resolveRequiresDeliverables(input) && !input.expectsFailingCheck && requiredChecks.length && stalledCheckRepairs < 2) {
+          await verifyRequiredChecks(requiredChecks, checkResults, sandboxPath, (name, raw) => {
+            checkOutput.set(name, raw);
+          });
+          const failed = requiredChecks.filter((name) => checkResults.get(name) !== true);
+          if (failed.length > 0) {
+            stalledCheckRepairs += 1;
+            iterationsSinceLastMutation = 0;
+            messages.push({
+              role: "user",
+              content: "Required checks still fail. Repair the implementation, then rerun the checks. " +
+                "Do not change protected checks. Results:\n" +
+                failed.map((name) => `${name}: ${(checkOutput.get(name) ?? "No output").slice(0, 6000)}`).join("\n"),
+            });
+            continue;
+          }
+        }
         log("Agent stalled after writing files; verifying required checks…");
         return attemptFinish({
           summary: composeInterruptedReport({

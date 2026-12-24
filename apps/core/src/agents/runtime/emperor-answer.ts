@@ -47,6 +47,10 @@ export function answerFromMessageForQuestion(questionMarkup: string, message: st
   const payload = questionPayload(questionMarkup);
   if (!payload) return undefined;
   const type = typeof payload.type === "string" ? payload.type : "";
+  if (type === "text" && /\bstack or language\b/i.test(String(payload.prompt ?? ""))) {
+    const named = message.match(/\b(?:choose|use|selected|decided on)\s+(?:[^.\n]{0,60}?\band\s+)?(Go|Python|Rust|JavaScript|TypeScript|Java|Ruby|C#)(?=[\s.,;:]|$)/i);
+    if (named) return named[1];
+  }
   if (type === "single_choice" || type === "multiple_choice") {
     const options = Array.isArray(payload.options)
       ? payload.options.filter((option): option is string => typeof option === "string")

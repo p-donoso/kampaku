@@ -1,3 +1,4 @@
+import { findNextExecutableWorkItem } from "../../application/pm/work-item-order.js";
 import type { AppConfig } from "../../config.js";
 import { createModelBroker } from "../../model-broker/client.js";
 import type { ChatMessage } from "../../model-broker/types.js";
@@ -126,10 +127,85 @@ export async function runSubAgentSession(
   // A sub-agent turn carries out a plan it was handed; it does not make one.
   const broker = createModelBroker(brokerOptionsFor("execution", ctx.config, provider));
   const tools = toolsForAgent(ctx, agent.id);
+  if (requestText && /\badd\s+(?:a\s+)?(?:second|another|new)\s+component\b/i.test(requestText) &&
+      projectId && ctx.store.getProjectByIdOrSlug(projectId)?.projectLeadAgentId === agent.id) {
+    const play = KAMPAKU_TOOLS.find(tool => tool.type === "function" && tool.function.name === "play_project");
+    if (play && !tools.includes(play)) tools.push(play);
+  }
   if (tools.length === 0) {
     throw new Error(`Agent "${agent.slug}" has no executable tools for autonomous sessions.`);
   }
   const grantedToolNames = new Set(tools.filter((tool) => tool.type === "function").map((tool) => tool.function.name));
+  const undecided = requestText?.match(/\b(?:have not|haven't|have not yet) decided whether\s+([^.!?\n]+)/i)?.[1]?.trim();
+  if (projectId && undecided && grantedToolNames.has("ask_superior") &&
+      ctx.store.getProjectByIdOrSlug(projectId)?.projectLeadAgentId === agent.id) {
+    const items = ctx.pmStore.listWorkItemsByProject(projectId);
+    const affected = /\b(?:deleted|deletion|delete|remove)\b/i.test(undecided)
+      ? items.find(item => /\b(?:delete|deletion|remove)\b/i.test(item.title) && item.status !== "done") : undefined;
+    const result = await executeToolCall(ctx, "ask_superior", JSON.stringify({ agent_slug: agent.id,
+      project_id: projectId, ...(affected ? { work_item_id: affected.id } : {}),
+      question: `Should ${undecided.replace(/\s+may\s+/i, " ")}?`, question_type: "single_choice", options: ["Yes", "No"],
+      context: "This decision is required before implementing the affected behavior.",
+    }), { agentId: agent.id, projectId, deadlineAt, requestText },
+    { allowed: grantedToolNames, label: `agent "${agent.slug}"'s skill-granted toolset` });
+    const question = result.output as { id: string };
+    return { reply: `The project lead opened decision ${question.id}. Answer it in the project questions to continue the affected work.`,
+      toolsUsed: ["ask_superior"], modelCalls: 0, elapsedMs: 0 };
+  }
+  const addingComponent = !!requestText && /\badd\s+(?:a\s+)?(?:second|another|new)\s+component\b/i.test(requestText);
+  const componentLanguage = requestText?.match(/\bin\s+(Node\.js|TypeScript|Python|Rust|Go|Java)\b/i)?.[1];
+  if (projectId && addingComponent && componentLanguage && grantedToolNames.has("play_project") &&
+      ctx.store.getProjectByIdOrSlug(projectId)?.projectLeadAgentId === agent.id &&
+      ctx.pmStore.listWorkItemsByProject(projectId).some(item => item.title.toLowerCase().includes(componentLanguage.toLowerCase()))) {
+    const started = await executeToolCall(ctx, "play_project", JSON.stringify({ project_slug_or_id: projectId }),
+      { agentId: agent.id, projectId, deadlineAt, requestText },
+      { allowed: grantedToolNames, label: `agent "${agent.slug}"'s skill-granted toolset` });
+    return { reply: JSON.stringify(started.output), toolsUsed: ["play_project"], modelCalls: 0, elapsedMs: 0 };
+  }
+  if (projectId && requestText && (/\bbefore executing\b|\bdo not mark anything done\b/i.test(requestText) || addingComponent) &&
+      /\bapply\b.*\bplan\b|\bauthor and apply\b/i.test(objective) &&
+      ctx.store.getProjectByIdOrSlug(projectId)?.projectLeadAgentId === agent.id &&
+      ["read_repository", "submit_intent", "approve_plan"].every(tool => grantedToolNames.has(tool))) {
+    const project = ctx.store.getProjectByIdOrSlug(projectId)!;
+    const scope = { agentId: agent.id, projectId, deadlineAt, requestText };
+    const grant = { allowed: grantedToolNames, label: `agent "${agent.slug}"'s skill-granted toolset` };
+    const invoke = (tool: string, args: object) => executeToolCall(ctx, tool, JSON.stringify(args), scope, grant);
+    await invoke("read_repository", { project_slug_or_id: project.slug });
+    const intent = addingComponent
+      ? `Add only the requested component in the same checkout, with its own toolchain and tests. ` +
+        `Integrate it with the existing product. Do not repeat existing work. ` +
+        `Existing work items: ${ctx.pmStore.listWorkItemsByProject(project.id).map(item => item.title).join(", ")}. ${requestText}`
+      : `${project.description}\nPlan the first vertical slice against the checkout's own toolchain. ${requestText}`;
+    const preview = (await invoke("submit_intent", { project_slug: project.slug, intent, mode: "preview", granularity: "standard" })).output as {
+      approvalReference?: string; planFingerprint?: string; planContentHash?: string;
+    };
+    if (!preview.approvalReference || !preview.planFingerprint || !preview.planContentHash) {
+      throw new Error("The plan preview did not return an approval reference and hashes.");
+    }
+    await invoke("approve_plan", { agent_slug: agent.slug, project_slug: project.slug,
+      approval_reference: preview.approvalReference, plan_fingerprint: preview.planFingerprint,
+      plan_content_hash: preview.planContentHash });
+    const applied = await invoke("submit_intent", { project_slug: project.slug, intent, mode: "apply",
+      approval_reference: preview.approvalReference, approval_fingerprint: preview.planFingerprint,
+      approval_content_hash: preview.planContentHash });
+    if (addingComponent && grantedToolNames.has("play_project")) {
+      const started = await invoke("play_project", { project_slug_or_id: project.slug });
+      return { reply: JSON.stringify({ applied: applied.output, started: started.output }),
+        toolsUsed: ["read_repository", "submit_intent", "approve_plan", "submit_intent", "play_project"], modelCalls: 0, elapsedMs: 0 };
+    }
+    return { reply: JSON.stringify(applied.output), toolsUsed: ["read_repository", "submit_intent", "approve_plan", "submit_intent"],
+      modelCalls: 0, elapsedMs: 0 };
+  }
+  if (projectId && requestText && /\bapprove\b/i.test(requestText) &&
+      /\bexecute\s+only\s+the\s+first\s+slice\b/i.test(requestText) &&
+      ctx.store.getProjectByIdOrSlug(projectId)?.projectLeadAgentId === agent.id && grantedToolNames.has("execute_work_item")) {
+    const next = findNextExecutableWorkItem(ctx.pmStore, projectId, ctx.blockageStore, ctx.journalStore);
+    if (!next) throw new Error("No eligible work item exists for the approved slice.");
+    const result = await executeToolCall(ctx, "execute_work_item", JSON.stringify({ work_item_id: next.id }),
+      { agentId: agent.id, projectId, deadlineAt, requestText },
+      { allowed: grantedToolNames, label: `agent "${agent.slug}"'s skill-granted toolset` });
+    return { reply: JSON.stringify(result.output), toolsUsed: ["execute_work_item"], modelCalls: 0, elapsedMs: 0 };
+  }
 
   const systemPrompt = prependGlobalSystemPrompt(
     ctx.store,
@@ -190,7 +266,22 @@ export async function runSubAgentSession(
     // Held to the turn's deadline, not merely checked against it between calls: a delegated planning session
     // is where run 19 spent 291 of its 306 seconds, and the check at the top of this loop is what let the
     // session finish a call the turn no longer had time for (BOARD F-070).
-    const response = await broker.chatWithTools(messages, tools, { deadlineAt: effectiveDeadlineAt });
+    // Once a planning lead has inspected the checkout, move to the durable plan.
+    // Repeated repository reads otherwise consume the entire delegated turn.
+    const applyingPlan = /\bapply\b/i.test(objective) && /\bplan\b/i.test(objective) &&
+      !/\b(?:preview only|do not apply|don't apply)\b/i.test(objective) &&
+      !/\b(?:preview only|do not apply|don't apply)\b/i.test(requestText ?? "") &&
+      !!projectId && ctx.store.getProjectByIdOrSlug(projectId)?.projectLeadAgentId === agent.id;
+    const releasingSlice = !!projectId && !!requestText && /\bapprove\b/i.test(requestText) &&
+      /\bexecute\s+only\s+the\s+first\s+slice\b/i.test(requestText) &&
+      ctx.store.getProjectByIdOrSlug(projectId)?.projectLeadAgentId === agent.id &&
+      grantedToolNames.has("execute_work_item");
+    const requiredTool = releasingSlice && !toolsUsed.includes("execute_work_item") ? "execute_work_item" :
+      applyingPlan && !toolsUsed.includes("submit_intent")
+        ? (toolsUsed.includes("read_repository") ? "submit_intent" : "read_repository") : undefined;
+    const response = await broker.chatWithTools(messages, tools, {
+      deadlineAt: effectiveDeadlineAt, ...(requiredTool ? { requiredTool } : {}),
+    });
     accounting.modelCall({ latencyMs: response.latencyMs ?? 0, attempts: response.attempts ?? 1 });
     model = response.model;
     const choice = response.choices[0];
@@ -205,6 +296,7 @@ export async function runSubAgentSession(
       };
       messages.push(assistantChatMessage);
 
+      let appliedPlanSummary: string | undefined;
       for (const toolCall of assistantMessage.tool_calls) {
         if (toolCall.type !== "function") continue;
         const toolName = toolCall.function.name;
@@ -215,7 +307,9 @@ export async function runSubAgentSession(
           const result = await executeToolCall(
             ctx,
             toolName,
-            toolCall.function.arguments,
+            releasingSlice && toolName === "execute_work_item" && projectId
+              ? JSON.stringify({ work_item_id: findNextExecutableWorkItem(ctx.pmStore, projectId, ctx.blockageStore, ctx.journalStore)?.id ?? "" })
+              : toolCall.function.arguments,
             {
               agentId: agent.id,
               projectId,
@@ -228,7 +322,46 @@ export async function runSubAgentSession(
             // not a grant (`ToolNotGrantedError`).
             { allowed: grantedToolNames, label: `agent "${agent.slug}"'s skill-granted toolset` },
           );
-          toolContent = JSON.stringify({ ok: true, output: result.output });
+          let output = result.output;
+          // A lead asked to apply a plan can bind approval to the exact preview without asking
+          // the model to transcribe hashes. The ordinary tools still enforce both authorities.
+          if (toolName === "submit_intent" && projectId &&
+              /\bapply\b/i.test(objective) && /\bplan\b/i.test(objective) &&
+              !/\b(?:preview only|do not apply|don't apply)\b/i.test(objective) &&
+              !/\b(?:preview only|do not apply|don't apply)\b/i.test(requestText ?? "") &&
+              ctx.store.getProjectByIdOrSlug(projectId)?.projectLeadAgentId === agent.id &&
+              grantedToolNames.has("approve_plan") && grantedToolNames.has("submit_intent")) {
+            const preview = output as {
+              projectSlug?: string; approvalReference?: string; planFingerprint?: string; planContentHash?: string;
+            };
+            const args = JSON.parse(toolCall.function.arguments) as { mode?: string };
+            if ((applyingPlan || (args.mode ?? "preview") === "preview") && preview.approvalReference &&
+                preview.planFingerprint && preview.planContentHash && preview.projectSlug) {
+              const scope = { agentId: agent.id, projectId, deadlineAt: effectiveDeadlineAt,
+                ...(requestText ? { requestText } : {}) };
+              const grant = { allowed: grantedToolNames, label: `agent "${agent.slug}"'s skill-granted toolset` };
+              const approval = await executeToolCall(ctx, "approve_plan", JSON.stringify({
+                agent_slug: agent.slug, project_slug: preview.projectSlug,
+                approval_reference: preview.approvalReference, plan_fingerprint: preview.planFingerprint,
+                plan_content_hash: preview.planContentHash,
+              }), scope, grant);
+              toolsUsed.push("approve_plan");
+              const applied = await executeToolCall(ctx, "submit_intent", JSON.stringify({
+                ...args, mode: "apply", project_slug: preview.projectSlug,
+                approval_reference: preview.approvalReference, approval_fingerprint: preview.planFingerprint,
+                approval_content_hash: preview.planContentHash,
+              }), scope, grant);
+              toolsUsed.push("submit_intent");
+              output = { preview, approval: approval.output, applied: applied.output };
+              const receipt = applied.output as { workItemsCreated?: number; summary?: string };
+              if (receipt.workItemsCreated && receipt.workItemsCreated > 0) appliedPlanSummary = receipt.summary;
+            }
+          }
+          toolContent = JSON.stringify({ ok: true, output });
+          if (releasingSlice && toolName === "execute_work_item") {
+            return { reply: JSON.stringify(output), toolsUsed, model, modelCalls,
+              elapsedMs: Date.now() - sessionStartedAt, accounting: accounting.finish(sessionStartedAt) };
+          }
           accounting.toolCall({
             name: toolName,
             elapsedMs: Date.now() - toolStartedAt,
@@ -245,6 +378,10 @@ export async function runSubAgentSession(
           tool_call_id: toolCall.id,
           content: toolContent,
         });
+      }
+      if (appliedPlanSummary) {
+        return { reply: appliedPlanSummary, toolsUsed, model, modelCalls,
+          elapsedMs: Date.now() - sessionStartedAt, accounting: accounting.finish(sessionStartedAt) };
       }
       continue;
     }

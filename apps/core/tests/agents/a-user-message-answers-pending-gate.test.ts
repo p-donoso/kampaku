@@ -73,3 +73,9 @@ describe("the emperor's chat message answers the emperor's own pending gate", ()
     )).toBe("No");
   });
 });
+
+it("records an explicitly chosen stack in a text question", () => {
+  const question = '<kampaku-question>{"id":"stack","type":"text","prompt":"What stack or language should this project use?"}</kampaku-question>';
+  expect(answerFromMessageForQuestion(question, "Choose HTTP/REST with JSON and Go.")).toBe("Go");
+  expect(answerFromMessageForQuestion(question, "Show me the plan.")).toBeUndefined();
+});

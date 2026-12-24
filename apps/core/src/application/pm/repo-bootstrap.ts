@@ -518,7 +518,7 @@ const GO_SEEDED_FILES = [
   "smoke_test.go",
 ] as const;
 
-const GO_SMOKE_TEST = `package seed
+const GO_SMOKE_TEST = `package main
 
 import (
 	"os"

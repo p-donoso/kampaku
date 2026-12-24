@@ -217,6 +217,31 @@ describe("the evidence Core reads for itself (suite 19 / s19r17)", () => {
     expect(records.every((record) => record.passed && record.verificationMethod === "file-inspection")).toBe(true);
   });
 
+  it("witnesses a File created with named types and does not route API wording to an endpoint", () => {
+    const root = checkout([]);
+    repoWrite(
+      root,
+      "internal/models/models.go",
+      "package models\ntype Account struct{}\ntype Entry struct{}\ntype BalanceResponse struct{}\n",
+    );
+    const created = identifyAcceptanceCriteria([
+      "File internal/models/models.go created with Account, Entry, BalanceResponse structs",
+    ]);
+    expect(parseCriterionChecks(created)).toEqual([
+      expect.objectContaining({ criterionId: "ac-1", kind: "artifact" }),
+    ]);
+    expect(platformArtifactObservations(created, root)).toEqual([]);
+    expect(platformContentObservations(created, root).map((record) => record.criterionId)).toEqual(["ac-1"]);
+
+    const missingType = identifyAcceptanceCriteria([
+      "File internal/models/models.go created with Account, MissingType structs",
+    ]);
+    expect(platformContentObservations(missingType, root)).toEqual([]);
+
+    const prose = identifyAcceptanceCriteria(["JSON tags match API specification exactly"]);
+    expect(parseCriterionChecks(prose)[0]?.kind).not.toBe("endpoint");
+  });
+
   it("witnesses quoted literal content tokens in an existing file but not unquoted prose content", () => {
     const root = checkout(["go.mod", "internal/health/health.go"]);
     repoWrite(root, "go.mod", "module github.com/example/s25r51\n\ngo 1.23\n");

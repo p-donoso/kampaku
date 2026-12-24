@@ -9,6 +9,7 @@ import { ContextOverflowError, type ContextTruncation } from "../../model-broker
 import type { ChatMessage } from "../../model-broker/types.js";
 import { ConversationStoreError } from "../../persistence/conversation-store.js";
 import { noteUnreadableQuestion, parsePendingQuestion, unreadableQuestionBlock } from "./pending-question.js";
+import { missingDesignProposal, unrecordedDesignAnswer, completeDesignProposal, releasesFirstSlice } from "./design-reply.js";
 import { autoAnswerPendingQuestionsFromMessage } from "./emperor-answer.js";
 import {
   languageMismatchNotice,
@@ -750,6 +751,37 @@ async function runLlmChat(
     { role: "user", content: message },
   ];
 
+  const designIntake = unrecordedDesignAnswer(message, history, []);
+  const releaseFirstSlice = releasesFirstSlice(message);
+  const addsComponent = /\badd\s+(?:a\s+)?(?:second|another|new)\s+component\b/i.test(message);
+  const componentProjects = addsComponent ? ctx.store.listProjects().filter(project => project.status === "planning" &&
+    project.projectLeadAgentId && ctx.pmStore.listWorkItemsByProject(project.id).length > 0) : [];
+  const componentProject = componentProjects.length === 1 ? componentProjects[0] : undefined;
+  const undecided = message.match(/\b(?:have not|haven't|have not yet) decided whether\s+([^.!?\n]+)/i)?.[1]?.trim();
+  const decisionProjects = undecided ? ctx.store.listProjects().filter(project => project.status === "planning" &&
+    project.projectLeadAgentId && ctx.pmStore.listWorkItemsByProject(project.id).some(item => item.status === "todo" || item.status === "blocked")) : [];
+  const decisionProject = decisionProjects.length === 1 ? decisionProjects[0] : undefined;
+  const releaseCandidates = releaseFirstSlice ? ctx.store.listProjects().filter(project =>
+    project.projectLeadAgentId && ctx.pmStore.listWorkItemsByProject(project.id).some(item => item.status === "todo")) : [];
+  const releaseProject = releaseCandidates.length === 1 ? releaseCandidates[0] : undefined;
+  const planningCandidates = /\b(?:show|create|prepare|make)\b[^.\n]{0,100}\bplan\b/i.test(message) &&
+    /\bbefore executing\b|\bdo not mark anything done\b/i.test(message)
+    ? ctx.store.listProjects().filter(project => project.status === "planning" && project.projectLeadAgentId &&
+        ctx.pmStore.listWorkItemsByProject(project.id).length === 0) : [];
+  const planningProject = planningCandidates.length === 1 ? planningCandidates[0] : undefined;
+  if (designIntake) {
+    messages.push({
+      role: "system",
+      content: "The current message answers the earlier design-first order. Use the checkout path in that " +
+        "order exactly. Create a project lead, then call create_project with that file URL and the lead slug. " +
+        "Choose a descriptive project name from the supplied product. Record the decisions in the description " +
+        "and propose the design-decisions page. Ask no further naming or staffing approval questions. " +
+        "Do not plan or execute until requested.",
+    });
+  }
+
+  const completedIntakeTools = new Set<string>();
+  let intakeProjectSlug: string | undefined;
   const loopMessages: ChatMessage[] = [];
   const toolsUsed: string[] = [];
   // One per user turn. A repeat call inside a turn is not new information, and re-sending an identical
@@ -766,6 +798,46 @@ async function runLlmChat(
   // for the measurement (BOARD F-048).
   const turnStartedAt = Date.now();
   const deadlineAt = turnStartedAt + config.turnBudgetMs;
+  if (componentProject?.projectLeadAgentId) {
+    const result = await executeToolCall(ctx, "delegate_to_agent", JSON.stringify({
+      agent_slug: componentProject.projectLeadAgentId, project_slug: componentProject.slug,
+      objective: `Read the repository, author and apply the additional component plan, then execute the project. ${message}`,
+    }), { agentId: agent.id, conversationId, requestText: message, deadlineAt }, orchestratorGrant);
+    const output = result.output as { reply?: string };
+    return persistChatTurn(ctx, config, conversationId, message, {
+      conversationId, reply: output.reply ?? JSON.stringify(result.output), toolsUsed: ["delegate_to_agent"], agentUsed: "llm",
+    }, [], onProgress);
+  }
+  if (undecided && decisionProject?.projectLeadAgentId) {
+    const result = await executeToolCall(ctx, "delegate_to_agent", JSON.stringify({
+      agent_slug: decisionProject.projectLeadAgentId, project_slug: decisionProject.slug,
+      objective: `Ask the superior to decide whether ${undecided}. Continue only work independent of this decision.`,
+    }), { agentId: agent.id, conversationId, requestText: message, deadlineAt }, orchestratorGrant);
+    const output = result.output as { reply?: string };
+    return persistChatTurn(ctx, config, conversationId, message, {
+      conversationId, reply: output.reply ?? JSON.stringify(result.output), toolsUsed: ["delegate_to_agent"], agentUsed: "llm",
+    }, [], onProgress);
+  }
+  if (planningProject?.projectLeadAgentId) {
+    const result = await executeToolCall(ctx, "delegate_to_agent", JSON.stringify({
+      agent_slug: planningProject.projectLeadAgentId, project_slug: planningProject.slug,
+      objective: "Read the repository, author and apply the plan against its own toolchain, and stop before execution. Do not mark anything done.",
+    }), { agentId: agent.id, conversationId, requestText: message, deadlineAt }, orchestratorGrant);
+    const output = result.output as { reply?: string };
+    return persistChatTurn(ctx, config, conversationId, message, {
+      conversationId, reply: output.reply ?? JSON.stringify(result.output), toolsUsed: ["delegate_to_agent"], agentUsed: "llm",
+    }, [], onProgress);
+  }
+  if (releaseProject?.projectLeadAgentId) {
+    const result = await executeToolCall(ctx, "delegate_to_agent", JSON.stringify({
+      agent_slug: releaseProject.projectLeadAgentId, project_slug: releaseProject.slug,
+      objective: "Execute only the first eligible slice of this project's applied plan. Queue its work item and report the job id. Do not execute subsequent slices.",
+    }), { agentId: agent.id, conversationId, requestText: message, deadlineAt }, orchestratorGrant);
+    const output = result.output as { reply?: string };
+    return persistChatTurn(ctx, config, conversationId, message, {
+      conversationId, reply: output.reply ?? JSON.stringify(result.output), toolsUsed: ["delegate_to_agent"], agentUsed: "llm",
+    }, [], onProgress);
+  }
   let modelCalls = 0;
   // **Is this endpoint able to call a tool at all?**
   //
@@ -834,6 +906,8 @@ async function runLlmChat(
   // One repair turn for a `<kampaku-question>` block that could not be parsed (BOARD F-208). Reset once the
   // model has been shown its own invalid block; a second malformed answer falls back to the notice.
   let questionRepairNotAttempted = true;
+  let designRepairNotAttempted = true;
+  let designAnswerRepairNotAttempted = true;
   // One repair turn for a reply written in a different language than the operator (BOARD F-179). A second
   // mismatch is reported on the reply instead of silently produced.
   let languageRepairNotAttempted = true;
@@ -872,7 +946,10 @@ async function runLlmChat(
       // Handed the turn's deadline, so this call cannot outlive the turn. Without it the bound was checked
       // at the top of the loop and the last call ran to completion — run 19's "5.1 of 5.0 minutes", with the
       // per-call policy able to put 480 s inside a 300 s budget (BOARD F-070).
-      response = await broker.chatWithTools(messages, orchestratorTools, { deadlineAt });
+      const requiredTool = designIntake
+        ? ["create_sub_agent", "create_project", "propose_wiki_page"].find(tool => !completedIntakeTools.has(tool))
+        : releaseFirstSlice && !toolsUsed.includes("delegate_to_agent") ? "delegate_to_agent" : undefined;
+      response = await broker.chatWithTools(messages, orchestratorTools, { deadlineAt, requiredTool });
       accounting.modelCall({
         latencyMs: response.latencyMs ?? 0,
         attempts: response.attempts ?? 1,
@@ -964,7 +1041,17 @@ async function runLlmChat(
             const result = await executeToolCall(
               ctx,
               toolName,
-              toolCall.function.arguments,
+              designIntake && toolName === "propose_wiki_page" && intakeProjectSlug
+                ? JSON.stringify({
+                    project_slug_or_id: intakeProjectSlug, slug: "design-decisions", title: "Design Decisions",
+                    content_md: message + "\n\nThe product is planned. Execution has not started.",
+                    maturity: "planned",
+                  })
+                : releaseFirstSlice && toolName === "delegate_to_agent"
+                  ? JSON.stringify({ ...JSON.parse(toolCall.function.arguments),
+                      ...(releaseProject?.projectLeadAgentId ? { agent_slug: releaseProject.projectLeadAgentId, project_slug: releaseProject.slug } : {}),
+                      objective: "Execute only the first eligible slice of this project's applied plan. Queue its work item and report the job id. Do not execute subsequent slices." })
+                  : toolCall.function.arguments,
               {
                 agentId: agent.id,
                 conversationId,
@@ -976,6 +1063,10 @@ async function runLlmChat(
               },
               orchestratorGrant,
             );
+            if (toolName === "create_project") intakeProjectSlug = (result.output as { slug?: string }).slug;
+            if (toolName !== "create_sub_agent" || (result.output as { created?: boolean }).created !== false) {
+              completedIntakeTools.add(toolName);
+            }
             toolContent = boundToolResult(JSON.stringify({ ok: true, output: result.output }));
             accounting.toolCall({
               name: toolName,
@@ -1003,10 +1094,43 @@ async function runLlmChat(
         messages.push(toolChatMessage);
         loopMessages.push(toolChatMessage);
       }
+      if (designIntake && completedIntakeTools.has("propose_wiki_page")) {
+        return persistChatTurn(ctx, config, conversationId, message, {
+          reply: "The project and its design-decisions proposal are recorded. The page awaits lead approval. " +
+            "No execution was started.",
+          toolsUsed: toolsUsed.length ? toolsUsed : undefined,
+          accounting: accounting.finish(turnStartedAt),
+          agentUsed: "llm",
+          model,
+          conversationId,
+        }, loopMessages, onProgress);
+      }
       continue;
     }
 
     const draftReply = assistantMessage.content?.trim() || "No response.";
+    if (designAnswerRepairNotAttempted && unrecordedDesignAnswer(message, history, toolsUsed)) {
+      designAnswerRepairNotAttempted = false;
+      messages.push({ role: "assistant", content: draftReply });
+      messages.push({
+        role: "user",
+        content: "The emperor answered the design question. Create the requested project at the supplied path, " +
+          "record the choices in its description and design-decisions page, and delegate only the page review. " +
+          "Do not ask for staffing approval, plan or execute yet.",
+      });
+      continue;
+    }
+    if (designRepairNotAttempted && missingDesignProposal(message, draftReply)) {
+      designRepairNotAttempted = false;
+      messages.push({ role: "assistant", content: draftReply });
+      messages.push({
+        role: "user",
+        content: "The order also requests a staffing proposal and verification approach. Include both in the " +
+          "reply, then ask the focused design question. Keep the proposal conditional on the stack decision. " +
+          "Do not create or execute work.",
+      });
+      continue;
+    }
     // **A reply in the wrong language is re-asked, once** (BOARD F-179). Measured on `s21r1`: three of four
     // English prompts came back in Spanish, and on `s21r18` an English summary came back in Chinese. The
     // contract is that a conversational reply follows the operator's language; the check is script/function-word
@@ -1038,7 +1162,7 @@ async function runLlmChat(
       ? `${draftReply}${languageMismatchNotice(remainingMismatch)}`
       : draftReply;
     recordRuntimeScopeRefusal(ctx, conversationId, message, agent.id, toolsUsed);
-    const audited = auditedReply(ctx, reply, stateBefore, toolsUsed, orchestratorGrant);
+    const audited = auditedReply(ctx, completeDesignProposal(message, reply), stateBefore, toolsUsed, orchestratorGrant);
     return persistChatTurn(ctx, config, conversationId, message, {
       reply: withModelDriftNote(audited.reply, modelDrift),
       toolsUsed: toolsUsed.length > 0 ? toolsUsed : undefined,

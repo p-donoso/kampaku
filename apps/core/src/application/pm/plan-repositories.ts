@@ -148,8 +148,25 @@ export function resolveRepositoryReference(
       const checkout = localCheckoutOf(repo);
       return checkout !== undefined && (basename(checkout).toLowerCase() === lower || checkout === wanted);
     }) ??
-    (repositories.length === 1 && project.slug?.toLowerCase() === lower ? repositories[0] : undefined)
+    (repositories.length === 1 && project.slug?.toLowerCase() === lower ? repositories[0] : undefined) ??
+    (repositories.length === 1 && /^[a-z0-9]+(?:-[a-z0-9]+)+$/.test(lower) &&
+      project.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").startsWith(`${lower}-`) ? repositories[0] : undefined) ??
+    (repositories.length === 1 && /^apps\/[a-z0-9_-]+$/i.test(wanted) ? repositories[0] : undefined) ??
+    (repositories.length === 1 && checkoutBranchOf(repositories[0]!)?.toLowerCase() === lower
+      ? repositories[0] : undefined)
   );
+}
+
+/** A branch name is unambiguous only for a single checkout with that actual HEAD. */
+function checkoutBranchOf(repository: RepositoryReference): string | undefined {
+  const checkout = localCheckoutOf(repository);
+  if (!checkout) return undefined;
+  try {
+    const head = readFileSync(join(checkout, ".git", "HEAD"), "utf8").trim();
+    return /^ref: refs\/heads\/(.+)$/.exec(head)?.[1];
+  } catch {
+    return undefined;
+  }
 }
 
 /** Every spelling a leaf could use for a repository, for the refusal message. */

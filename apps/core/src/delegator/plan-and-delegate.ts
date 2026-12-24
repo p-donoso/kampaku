@@ -13,14 +13,18 @@ import { recordDelegationJournal } from "../application/pm/journal-events.js";
 import { createProject, workOrderReachability } from "../application/projects.js";
 import { createMissingAgentFromSlug, defaultProjectTeamSlugs } from "../application/bootstrap/kampaku-platform-team.js";
 import { decomposeIntent } from "./decompose-intent.js";
+import { alignDeclaredModelFields } from "./model-fields.js";
+import { separateActionableParents } from "./actionable-parents.js";
 import { assertTurnBudget, type TurnDeadline } from "../agents/runtime/turn-budget.js";
 import { expandUntilBudget } from "./expand-phase-leaves.js";
 import { inferProjectLeadSlug, matchAgentsBatch } from "./match-agent.js";
 import { assessPlanRoster, type PlanRosterFinding } from "./roster-validation.js";
-import { assessPlanChecks, linkedFileCheckout, type PlanCheckFinding } from "./check-validation.js";
+import { assessPlanChecks, declarationsOf, linkedFileCheckout, type PlanCheckFinding } from "./check-validation.js";
 import { resolvePlanGranularity, type PlanGranularity } from "./plan-granularity.js";
 import {
   dropInvalidLeaves,
+  hasVerifiableAcceptanceCriterion,
+  plannedLeaves,
   formatPlanValidationIssues,
   validatePlan,
 } from "./plan-validation.js";
@@ -382,13 +386,48 @@ export async function planAndDelegate(
     turn: input.turn,
   });
   const retainedPlan = plannerUsed === "llm" ? preparedPlan : dropInvalidLeaves(preparedPlan);
-  preparedPlan = { ...retainedPlan, work_items: assignFormalPhaseKeys(retainedPlan.work_items) };
+  preparedPlan = { ...retainedPlan, work_items: assignFormalPhaseKeys(separateActionableParents(retainedPlan.work_items)) };
   const effectiveIntent = input.intent?.trim() || approvedPreview?.intent || "";
+  const intakeCheckout = linkedFileCheckout(existingProject?.repositories[0]?.url);
+  const declaredCheck = declarationsOf(intakeCheckout)[0]?.command;
+  // A model's vague acceptance statement can be made actionable with the checkout's own gate.
+  // Keep the original criterion and never invent a command when the checkout declares none.
+  const attachDeclaredEvidence = (candidate: PlannedProject): PlannedProject => {
+    if (!declaredCheck || approvedPreview || plannerUsed !== "llm") return candidate;
+    const leaves = new Set(plannedLeaves(candidate.work_items));
+    return { ...candidate, work_items: candidate.work_items.map(item => {
+      if (!leaves.has(item)) return item;
+      const criteria = item.acceptance_criteria ?? [];
+      const evidence = `\`${declaredCheck}\` exits 0 from the checkout root.`;
+      const acceptance_criteria = criteria.length
+        ? criteria.map(criterion => {
+            const scope = `${item.title} ${item.description ?? ""}`;
+            const manifest = /\b(?:node(?:\.js)?|javascript|typescript)\b/i.test(scope) ? "package.json" :
+              /\bgo(?:lang)?\b/i.test(scope) ? "go.mod" : /\brust\b/i.test(scope) ? "Cargo.toml" : undefined;
+            if (manifest && /\b(?:package manifest|module manifest|manifest file)\b/i.test(criterion) &&
+                /\b(?:created|exists|written|present)\b/i.test(criterion)) {
+              return `${criterion} ${manifest} file exists.`;
+            }
+            if (/\b(?:reproduc|baseline|expected failing|fails? before)\w*\b/i.test(`${item.title} ${criterion}`)) return criterion;
+            if (criterion.includes(declaredCheck) && /\b(?:exits? 0|passes|succeeds)\b/i.test(criterion)) return criterion;
+            if (!criterion.includes(declaredCheck) && hasVerifiableAcceptanceCriterion([criterion])) return criterion;
+            return `${criterion} Evidence: ${evidence}`;
+          })
+        : [evidence];
+      const originalDescription = item.description ?? "";
+      const description = originalDescription.length >= 200 ? originalDescription :
+        `${originalDescription}\nScope: ${item.title}. Acceptance evidence: ${acceptance_criteria.join(" ")}`;
+      return { ...item, description, acceptance_criteria };
+    }) };
+  };
+  preparedPlan = attachDeclaredEvidence({ ...preparedPlan,
+    work_items: alignDeclaredModelFields(preparedPlan.work_items, existingProject?.description) });
   let validation = validatePlan(preparedPlan, {
     intent: effectiveIntent,
     granularity,
     mode,
     existingLeafCount,
+    strictCriteria: plannerUsed === "llm",
   });
   if (plannerUsed === "llm" && !validation.ok && !approvedPreview) {
     assertTurnBudget(input.turn, "Plan repair");
@@ -408,12 +447,14 @@ export async function planAndDelegate(
     ], { deadlineAt: input.turn?.deadlineAt });
     const repaired = parsePlannedProject(JSON.parse(repair.content));
     if (input.projectSlug && repaired.project) repaired.project.slug = input.projectSlug;
-    preparedPlan = { ...repaired, work_items: assignFormalPhaseKeys(repaired.work_items) };
+    preparedPlan = attachDeclaredEvidence({ ...repaired, work_items: alignDeclaredModelFields(
+      assignFormalPhaseKeys(separateActionableParents(repaired.work_items)), existingProject?.description) });
     validation = validatePlan(preparedPlan, {
     intent: effectiveIntent,
     granularity,
     mode,
     existingLeafCount,
+    strictCriteria: plannerUsed === "llm",
   });
   }
   if (plannerUsed === "llm" && !validation.ok) {
@@ -485,12 +526,13 @@ export async function planAndDelegate(
       ], { deadlineAt: input.turn?.deadlineAt });
       const repaired = parsePlannedProject(JSON.parse(repair.content));
       if (input.projectSlug && repaired.project) repaired.project.slug = input.projectSlug;
-      const candidate = { ...repaired, work_items: assignFormalPhaseKeys(repaired.work_items) };
+      const candidate = { ...repaired, work_items: assignFormalPhaseKeys(separateActionableParents(repaired.work_items)) };
       const candidateValidation = validatePlan(candidate, {
         intent: effectiveIntent,
         granularity,
         mode,
         existingLeafCount,
+        strictCriteria: plannerUsed === "llm",
       });
       if (candidateValidation.ok) {
         const candidateRoster = assessPlanRoster(candidate.work_items, {
@@ -887,7 +929,9 @@ export async function planAndDelegate(
     turn: input.turn,
   });
 
-  const workItemIdByTitle = new Map<string, string>();
+  const existingItems = ctx.pmStore.listWorkItemsByProject(project.id);
+  const sortOffset = existingItems.length ? Math.max(...existingItems.map(item => item.sortOrder)) + 1 : 0;
+  const workItemIdByTitle = new Map<string, string>(existingItems.map(item => [item.title.toLowerCase(), item.id]));
   const assignments: PlanAndDelegateResult["assignments"] = [];
   let workItemsCreated = 0;
 
@@ -917,7 +961,7 @@ export async function planAndDelegate(
       description: item.description,
       status: "todo",
       priority: item.priority,
-      sortOrder: index,
+      sortOrder: sortOffset + index,
       assigneeAgentId: agent.id,
       assignedByAgentId: projectLead?.id ?? kampaku.id,
       routingReason: reason,

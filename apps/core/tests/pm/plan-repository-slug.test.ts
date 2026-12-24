@@ -1,3 +1,6 @@
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { describePlanRepositories, resolveRepositoryReference } from "../../src/application/pm/plan-repositories.js";
 import type { ProjectRecord } from "../../src/persistence/store.js";
@@ -35,4 +38,20 @@ describe("a plan leaf naming the project slug on a single-repository project", (
     const two = project([core, { url: "file:///tmp/client", role: "client" }]);
     expect(resolveRepositoryReference(two, "svc-cli")).toBeUndefined();
   });
+});
+
+it("resolves the actual branch of a single checkout", () => {
+  const root = mkdtempSync(join(tmpdir(), "kampaku-branch-"));
+  try {
+    mkdirSync(join(root, ".git"));
+    writeFileSync(join(root, ".git", "HEAD"), "ref: refs/heads/main\n");
+    const repo = { url: `file://${root}`, role: "core" };
+    expect(resolveRepositoryReference(project([repo]), "main")).toEqual(repo);
+    expect(resolveRepositoryReference(project([repo, core]), "main")).toBeUndefined();
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+it("resolves a role prefixed with apps for a single linked repository", () => {
+  expect(resolveRepositoryReference(project([core]), "apps/core")).toEqual(core);
+  expect(resolveRepositoryReference(project([core, { url: "file:///tmp/client", role: "client" }]), "apps/core")).toBeUndefined();
 });

@@ -116,7 +116,7 @@ export function platformContentObservations(
   for (const criterion of criteria) {
     if (!artifactCriteria.has(criterion.id)) continue;
     if (isPresenceOnlyCriterion(criterion.text)) continue;
-    if (!/\bexists\b/i.test(criterion.text)) continue;
+    if (!/\b(?:exists?|created?)\b/i.test(criterion.text)) continue;
     const namedPaths = pathsNamedIn(criterion.text);
     if (namedPaths.length === 0) continue;
     const named = namedPaths[0]!;
@@ -132,8 +132,16 @@ export function platformContentObservations(
     const quoted = [...criterion.text.matchAll(/`([^`]+)`/g)]
       .map((match) => match[1]!.trim())
       .filter((token) => token !== named && token !== `./${named}` && token.length >= 2);
-    if (quoted.length === 0) continue;
-    if (!quoted.every((token) => content.includes(token))) continue;
+    // An unquoted `File path created with Account, Entry, … structs` criterion names identifiers after
+    // `with`; the platform can check those exact capitalised tokens exist in the file it is holding
+    // (measured 2026-12-22 on suite 25 `s25r61` beat 5, F-332).
+    const createdWith = criterion.text.match(/\bcreated? with\s+([\s\S]+)$/i)?.[1];
+    const namedTokens = createdWith
+      ? [...createdWith.matchAll(/\b[A-Z][A-Za-z0-9_]{2,}\b/g)].map((match) => match[0])
+      : [];
+    const tokens = [...new Set([...quoted, ...namedTokens])];
+    if (tokens.length === 0) continue;
+    if (!tokens.every((token) => content.includes(token))) continue;
     records.push({
       criterionId: criterion.id,
       criterionIds: [criterion.id],

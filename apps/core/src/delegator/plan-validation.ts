@@ -699,6 +699,12 @@ export function validatePlan(
     requireVerticalSlices?: boolean;
     /** Leaves the project already holds, so an incremental defect plan cannot grow past the cap. */
     existingLeafCount?: number;
+    /**
+     * Require **every** acceptance criterion to name a produced artifact or declared check, not merely one per
+     * leaf. Used by the LLM planner so a judgement criterion such as "JSON tags match API specification exactly"
+     * is sent to repair instead of becoming a block the worker cannot close (F-332/F-333).
+     */
+    strictCriteria?: boolean;
   },
 ): PlanValidationResult {
   const items = plan.work_items;
@@ -933,6 +939,18 @@ export function validatePlan(
         title: leaf.title,
         message: `Leaf "${leaf.title}" acceptance criteria must state observable evidence: a passing check the checkout declares (for example \`make check\` or \`npm test\`), an artifact path, a documented endpoint/UI behavior, or an explicit publication/export/persistence result.`,
       });
+    } else if (input.strictCriteria && !/\b(?:audit|phase[- ]gate|independently\s+verify)\b/i.test(leaf.title)) {
+      for (const criterion of leaf.acceptance_criteria ?? []) {
+        if (hasVerifiableAcceptanceCriterion([criterion])) continue;
+        issues.push({
+          code: "missing_verifiable_ac",
+          title: leaf.title,
+          message:
+            `Leaf "${leaf.title}" acceptance criterion "${criterion}" names no produced artifact path or ` +
+            `declared check. Rewrite it to name a file/path fact (e.g. "File path exists with …") or one ` +
+            `of the repository's declared checks.`,
+        });
+      }
     }
     // One rule for the planner and the executor (see `assessWorkItemBudget`): the file budget counts what the
     // leaf's own scope names, the check budget counts the checks its criteria require in the runner's
