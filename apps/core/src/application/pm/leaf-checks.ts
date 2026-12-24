@@ -26,6 +26,8 @@
  * that), and nothing here invents a name.
  */
 
+import { basename } from "node:path";
+import { extractImpliedFilePaths } from "../../delegator/plan-validation.js";
 import { resolveDeclaredCheckCommands } from "./declared-checks.js";
 import { hasEvidenceOnlyWording } from "./deliverable-requirements.js";
 import { inferRequiredCheckScripts } from "./work-item-checks.js";
@@ -99,6 +101,34 @@ function successTexts(input: LeafCheckInput): string[] {
 }
 
 /**
+ * The member check that exercises the source file a repair leaf names, when the leaf cites only the runner.
+ *
+ * Measured 2026-12-11 on suite 19's `s19r40`: the leaf "Add comment line skip logic in parse_lines()" named
+ * `src/ledger/parse.py` and its only success criterion was the aggregate `./run-tests.sh` exits 0. The job fixed
+ * the parse defect, `checks/test_parse.py` passed, and the leaf was failed on the aggregate, which still failed
+ * on the sibling (F-256). The member is derived by the source file's **stem** (`parse` → `checks/test_parse.py`),
+ * and only when exactly one member matches; two matches are an ambiguity the plan has to state.
+ */
+function derivedMemberChecks(input: LeafCheckInput, checkoutPath: string | undefined): string[] {
+  if (!checkoutPath) return [];
+  const paths = extractImpliedFilePaths(textOf(input));
+  if (paths.length === 0) return [];
+  const members = resolveDeclaredCheckCommands(checkoutPath).filter((command) =>
+    command.evidence.includes("enumerated by"),
+  );
+  if (members.length === 0) return [];
+  const matched = new Set<string>();
+  for (const path of paths) {
+    const stem = basename(path).replace(/\.[^.]+$/, "").toLowerCase();
+    if (stem.length < 3) continue;
+    for (const member of members) {
+      if (member.name.toLowerCase().includes(stem)) matched.add(member.name);
+    }
+  }
+  return [...matched];
+}
+
+/**
  * A check the repository declares **as a file its runner enumerates**, quoted by this leaf's criteria.
  *
  * The name is the relative path, which is what the runner writes and what the worker's `run_check` resolves; the
@@ -131,7 +161,10 @@ export function requiredPassingChecksFor(input: LeafCheckInput, checkoutPath?: s
   if (hasEvidenceOnlyWording(textOf(input))) return [];
   const members = quotedMemberChecks(input, checkoutPath);
   if (members.length > 0) return [...new Set(members)];
-  return [...new Set(successTexts(input).flatMap((text) => inferRequiredCheckScripts(text)))];
+  const inferred = [...new Set(successTexts(input).flatMap((text) => inferRequiredCheckScripts(text)))];
+  const derived = derivedMemberChecks(input, checkoutPath);
+  if (derived.length === 1 && inferred.includes("test")) return derived;
+  return inferred;
 }
 
 /**

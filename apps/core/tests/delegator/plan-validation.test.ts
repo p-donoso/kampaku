@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { complexityBudget, countIntentFeatures, resolvePlanGranularity } from "../../src/delegator/plan-granularity.js";
 import {
   dropInvalidLeaves,
+  hasVerifiableAcceptanceCriterion,
   isOverweightPlannedLeaf,
   validatePlan,
 } from "../../src/delegator/plan-validation.js";
@@ -168,6 +169,57 @@ describe("plan validation", () => {
     expect(result.issues.some((issue) => issue.code === "thin_description")).toBe(true);
     expect(result.issues.some((issue) => issue.code === "missing_verifiable_ac")).toBe(true);
     expect(findNodesNeedingExpansion(plan, "fine", "greenfield", "Build canvas, API, tests, wiki, CI").map((item) => item.title)).toContain("Do everything");
+  });
+
+  it("strict planner validation rejects a mixed leaf whose judgement criterion names no path or check (F-332/F-333)", () => {
+    const longDescription =
+      "Implement the Go service data model in internal/models/models.go with the Account, Entry and " +
+      "BalanceResponse types, JSON tags, and no persistence logic in this leaf; this description is long " +
+      "enough to clear the two-hundred-character floor for a planned leaf.";
+    const plan: PlannedProject = {
+      work_items: [
+        { title: "Phase", description: "Container", priority: 0 },
+        {
+          title: "Data models",
+          description: longDescription,
+          priority: 1,
+          parent_ref: "Phase",
+          acceptance_criteria: [
+            "File internal/models/models.go exists with Account, Entry, BalanceResponse",
+            "JSON tags match API specification exactly",
+          ],
+        },
+      ],
+    };
+    const loose = validatePlan(plan, { intent: "Go service models", granularity: "standard" });
+    expect(loose.issues.some((issue) => issue.code === "missing_verifiable_ac")).toBe(false);
+    const strict = validatePlan(plan, {
+      intent: "Go service models",
+      granularity: "standard",
+      strictCriteria: true,
+    });
+    const issue = strict.issues.find((candidate) => candidate.code === "missing_verifiable_ac");
+    expect(issue?.message).toContain("JSON tags match API specification exactly");
+    expect(issue?.message).toMatch(/names no produced artifact path or declared check/i);
+  });
+
+  it("accepts the checkout's own declared check command, including `make check` (suite 10 / F-250)", () => {
+    // Measured 2026-12-11 on suite 10's `s10r20`: `textstats` declares exactly one check — `make check` via
+    // the root Makefile — and the planner's leaves that named it were refused `missing_verifiable_ac`,
+    // because the pattern knew `npm test`, `pytest` and `cargo test` but not `make check`. The lead retried
+    // five times and stopped at its budget with no plan (BOARD F-250). The plan validator and the runner
+    // must share one vocabulary: a check the runner resolves is evidence a criterion can be judged against.
+    for (const criterion of [
+      "`make check` exits 0.",
+      "`just check` exits 0.",
+      "`./run-tests.sh` exits 0.",
+      "`npm test` passes.",
+      "`pytest` passes.",
+    ]) {
+      expect(hasVerifiableAcceptanceCriterion([criterion]), criterion).toBe(true);
+    }
+    // The control: prose that names no observable result is still refused.
+    expect(hasVerifiableAcceptanceCriterion(["looks good"])).toBe(false);
   });
 
   it("accepts an acceptance criterion that names a produced technical artifact", () => {

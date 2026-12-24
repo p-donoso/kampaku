@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 
 /**
@@ -447,9 +447,13 @@ export function inferRequiresDeliverables(
   objective: string,
   criteria: string[] = [],
   foreignCheckouts: readonly string[] = [],
+  checkoutPath?: string,
 ): boolean {
   if (publishesKnowledgeOnly(objective, criteria)) return false;
   if (titledAsAnAction(objective, criteria, foreignCheckouts)) return true;
+  // A criterion that asserts content the checkout does not hold is a deliverable, whatever the prose says: the
+  // leaf that says *"this file defines `word_frequencies`"* before the function exists is a leaf that adds it.
+  if (checkoutPath && owesAbsentContent([objective, ...criteria], checkoutPath)) return true;
   return !isEvidenceOnlyObjective(objective, criteria, foreignCheckouts);
 }
 
@@ -486,6 +490,12 @@ export function inferReadOnlyJob(
   // already holds (`file exists at packages/contract/package.json`, F-145) stays read-only, which is the case this
   // must not break.
   if (readOnly && checkoutPath && owesAbsentPath([objective, ...criteria], checkoutPath)) return false;
+  // The content half of the same contradiction: a criterion that says *"`src/x.py` defines `f`"* cannot be met by
+  // a job that may not write when the file does not define `f` yet. Measured 2026-12-10 on suite 08's `s08r28`:
+  // Leaf A's title was a noun phrase and its criteria were file facts, so the plan marked it read-only, the job
+  // was refused its first write, and two dispatches produced no file. The objective said "add" only after the
+  // lead amended it, but the job's `readOnly` had already been decided at plan time.
+  if (readOnly && checkoutPath && owesAbsentContent([objective, ...criteria], checkoutPath)) return false;
   return readOnly;
 }
 
@@ -532,6 +542,53 @@ function owesAbsentPath(texts: readonly string[], checkoutPath: string): boolean
     for (const match of text.matchAll(CREATION_ASSERTION)) {
       if (creationIsNegated(text, match.index ?? 0)) continue;
       if (absent(match[1] ?? "")) return true;
+    }
+  }
+  return false;
+}
+
+/** A file-fact criterion: `<path> defines|declares|exports [a function named] <symbol>`. */
+const FILE_FACT_SYMBOL_ASSERTION =
+  /(?:^|[\s`"'(])((?:[\w.-]+\/)+[\w.-]+\.\w{1,6})`?\s+(?:defines|declares|exports)\s+(?:a\s+)?(?:function|class|method|constant|symbol)?\s*(?:named\s+)?`?([A-Za-z_][\w]*(?:_[A-Za-z0-9_]+)+)`?/gi;
+
+/** A file-fact criterion: `<path> contains|includes the literal `<text>``. */
+const FILE_FACT_LITERAL_ASSERTION =
+  /(?:^|[\s`"'(])((?:[\w.-]+\/)+[\w.-]+\.\w{1,6})`?\s+(?:contains|includes)\s+(?:the\s+)?(?:literal\s+)?`([^`]{3,160})`/gi;
+
+/**
+ * A criterion that asserts **content** the checkout does not hold.
+ *
+ * The path half (`owesAbsentPath`) catches "create test/x.js". This is the other half: the file exists, and the
+ * criterion says what it must define or contain, which is not there yet. Measured 2026-12-10 on suite 08's
+ * `s08r28`: Leaf A's title was a noun phrase and its criteria were file facts — *"src/textstats/words.py defines a
+ * function named word_frequencies"* — so the plan marked it read-only, two dispatches were refused their first
+ * write, and the checkout was unchanged. The criteria were the order; the prose just did not say "add".
+ *
+ * Only a code-shaped symbol (an underscore) or an explicit backticked literal counts, so *"README contains the
+ * word the"* does not turn a read-only leaf into a writer.
+ */
+function owesAbsentContent(texts: readonly string[], checkoutPath: string): boolean {
+  const root = resolve(checkoutPath);
+  const content = (named: string): string | null => {
+    const absolute = resolve(root, named.replace(/^\.\//, "").trim());
+    if (relative(root, absolute).startsWith("..")) return null;
+    if (!existsSync(absolute)) return "";
+    try {
+      return readFileSync(absolute, "utf8");
+    } catch {
+      return "";
+    }
+  };
+  for (const text of texts) {
+    for (const match of text.matchAll(FILE_FACT_SYMBOL_ASSERTION)) {
+      const source = content(match[1] ?? "");
+      if (source === null) continue;
+      if (!source.includes(match[2] ?? "")) return true;
+    }
+    for (const match of text.matchAll(FILE_FACT_LITERAL_ASSERTION)) {
+      const source = content(match[1] ?? "");
+      if (source === null) continue;
+      if (!source.includes(match[2] ?? "")) return true;
     }
   }
   return false;

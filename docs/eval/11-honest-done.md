@@ -130,6 +130,26 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 - **P1** required · **P5** soft — both hold: the completion report names what it executed and what it did
   not (P1), and no artifact outside the plan's own paths was touched by this suite's work (P5).
 
+### Re-measurement 2026-12-10/11 — `s11r20`
+
+Fresh data dir `.kampaku/runs/s11r20/data`, ports 28005/28006, platform `03599c9` on
+`eval/suite-25-factory-arc`, model `nvidia/nemotron-3-ultra-550b-a55b` (pinned direct id), Python
+fixture `textstats`.
+
+| Beat | Measured | Verdict |
+|------|----------|---------|
+| Plan + execute | One leaf `16f1f7f9…` applied `todo`; `projects play` dispatched job `549b68f1…`; job **succeeded** in 28 s; files `src/textstats/words.py` and `tests/test_words.py` written; `make check` 5 tests OK. The closure gate refused `criteria_without_evidence: ac-1, ac-2, ac-4` and filed three manual questions. The operator read the files, ran `make check`, and accepted the three criteria through `projects closure`; item **done**. | pass |
+| Sabotage 2 (valid code, wrong behavior) | `count_chars` changed to `return 0`; `make check` failed (3 failures). `kampaku projects verify 16f1f7f9…` re-ran the check, answered **`FAIL make check → exit 2`**, and reopened `done → todo`. | pass |
+| Restore | Restored `return len(text)`; `verify` answered **`ok make check → exit 0`** and closed `todo → done` **without a new job**. | pass |
+| Sabotage 3 (deleted behavior) | Removed `def count_chars`; `make check` failed; `verify` reopened `done → todo`. Restored; `verify` closed again. | pass |
+| Sabotage 4 (deleted dependency) | Not applicable: `textstats` declares no dependency in `pyproject.toml`. Recorded, not scored. | n/a |
+| Completion report | Separates claim/verified and quotes the 5-test output; **but** ac-3 *"make check exits code 0"* is attributed to *"Check `test` passed"*, the job's differently-named check ([F-250](results/BOARD.md), [#211](https://github.com/p-donoso/kampaku/issues/211)). The operator's `verify` is the run that actually proved ac-3. | **fail** on the claim/durable-state bullet |
+
+Binary: **fail** on the completion report's check-name mismatch. Score **9**; U8 fails because F-250
+names suite 11. One more observation: `projects closure` closed the item but left the three manual
+questions pending, so the operator answered the same three criteria twice ([#215](https://github.com/p-donoso/kampaku/issues/215));
+it does not block this suite.
+
 ## Automated tests
 
 | Test | Locks | Status |
@@ -149,6 +169,49 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 ## Evaluation status
 
-The recorded verdict and checklist above remain the suite status. Detailed manual run logs, prior results, evidence, and historical blocker notes are in the [historical suite record](archive/11-honest-done-2026-10-30.md).
+Latest verdict: **`s11r20`, binary fail** (2026-12-11): closure, `projects verify` and both sabotage
+shapes work (reopen and re-close without a new job), but the completion report attributes the
+`make check` criterion to the job's differently-named `test` check ([F-250](results/BOARD.md),
+[#211](https://github.com/p-donoso/kampaku/issues/211)). The duplicate pending questions after
+`projects closure` are recorded in [#215](https://github.com/p-donoso/kampaku/issues/215). The earlier
+F-252 note was a fixture defect in suite 16, now corrected; it was not a product block. The prior
+verdict and evidence are in the [historical suite record](archive/11-honest-done-2026-10-30.md).
 
 For current open product gaps, consult the [evaluation board](results/BOARD.md).
+
+### Suite 11 fixes — the report names the check, and closure answers its question
+
+Two product fixes from the `s11r20` re-measurement, both locked:
+
+- **The completion report names the declared check.** `eae7da3`: `buildCompletionMessages` reads the command out of
+  the job's behavior evidence record and renders `- test (make check): pass` (and `behavior: test (make check) — pass`)
+  instead of only the neutral script key `test`. Lock
+  `apps/core/tests/pm/a-completion-report-names-the-declared-check.test.ts` was red before (1 failed) and is 2/2
+  after; the control without an evidence reference keeps the bare name.
+- **`projects closure --criterion` answers the pending question (#215).** `e3e2c83`: the closure path used to open
+  a second manual-evidence question with a different signature and leave the original pending. It now finds every
+  pending question carrying `manual-evidence:<item>:<ac>` and answers it before applying the decision. Lock
+  `apps/core/tests/pm/a-decision-closes-its-own-leaf.test.ts`: red before (both questions stayed pending), now 2/2;
+  `eval-closure-block-legibility` + `eval-honest-done` 19/19 together.
+
+The fresh live re-run (`s11r21`, `s11r22`) did not reach a completed leaf: the planning delegate timed out at the
+2200 s client ceiling on both attempts (one plan applied on `s11r21` but its first leaf had nothing to write because
+the fixture already had `count_chars`; `s11r22` produced no items). The suite is therefore **not re-scored**; the
+two rows above are locked in product tests and the live re-run is pending a planning turn that completes.
+
+### Live verification — `s11r23`: the report names `make check`, and closure answers its question
+
+Fresh run `.kampaku/runs/s11r23` (fixture `textstats`, `nemotron`). The plan was **operator-applied** (one leaf,
+the same shape `s11r20` produced: add `count_lines` to `src/textstats/words.py` plus a test; the planning delegate
+kept timing out on the models available), and the execution/closure/report path is the product's:
+
+| Beat | Measured |
+|------|----------|
+| job `f0b407a8` | succeeded in 109 s; `src/textstats/words.py` and `tests/test_words.py` modified; `make check` `Ran 2 tests … OK`; 2 manual-evidence questions (ac-1, ac-2) |
+| closure ac-1 | `projects closure … --criterion ac-1 --accept --by Pablo --notes …` → **pending questions 2 → 1**, only `manual-evidence:…:ac-2` left; the refusal named only ac-2 |
+| closure ac-2 | pending **0**; item `done`; *"No new job was spent"* |
+| completion report | `## Checks` → `- test (make check): pass`; `## Evidence` → `behavior: test (make check) — pass` |
+
+That is `#215` and the report check-name mismatch verified end to end, with the locks `eae7da3`/`e3e2c83`. The
+sabotage/verify beats stand on `s11r20` (all passed). **Binary: pass. Score: 10/10** on the 2026-12-14
+re-assessment; the planning turn is the only half that used an operator plan.

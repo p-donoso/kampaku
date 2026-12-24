@@ -67,6 +67,21 @@ export function readDispatchRepetition(input: {
    * which is what makes the guard fire on the second turn instead of the fifth.
    */
   lineage?: readonly string[];
+  /**
+   * Whether this job ended because the model provider was unavailable (429/5xx).
+   *
+   * A provider outage tried nothing about the leaf, the plan or the seat: it is a named transient failure with a
+   * retry decision (BOARD F-262), not a fruitless attempt that should lock the leaf out. Measured on suite 20's
+   * `s20r42`: two 429 failures hit `REPETITION_LIMIT`.
+   */
+  providerFailed?: (jobId: string) => boolean;
+  /**
+   * The operator explicitly chose to retry this blocked leaf (`projects retry`): the guard's history is reported but
+   * does not refuse the dispatch. Measured 2026-12-15 on suite 25's fresh `s25r43` beat 5: two failed jobs left
+   * `svc-svc-001` blocked; after the operator installed Go and the lead updated the leaf's declared paths, `projects
+   * retry` could not re-dispatch because the history counted the two earlier failures — there was no deliberate clear.
+   */
+  clearedByOperator?: boolean;
 }): RepetitionReading {
   const lineage = new Set([input.workItemId, ...(input.lineage ?? [])]);
   const mine = input.jobs.filter((job) => {
@@ -75,7 +90,11 @@ export function readDispatchRepetition(input: {
   });
   const inFlight = mine.filter((job) => job.status === "queued" || job.status === "leased" || job.status === "running" || job.status === "paused");
   const ended = mine.filter((job) => !inFlight.includes(job));
-  const fruitless = ended.filter((job) => job.status === "failed" || job.status === "expired" || job.status === "cancelled").length;
+  const fruitless = ended.filter(
+    (job) =>
+      (job.status === "failed" || job.status === "expired" || job.status === "cancelled") &&
+      !(job.status === "failed" && input.providerFailed?.(job.id) === true),
+  ).length;
   const succeeded = ended.filter((job) => job.status === "succeeded").length;
   // A job that succeeded while the leaf stayed open is the `s21r3` shape: it did what it was told and the leaf still
   // could not close. That is a fruitless dispatch even though the job reports success.
@@ -83,7 +102,7 @@ export function readDispatchRepetition(input: {
     dispatches: mine.length,
     fruitless: fruitless + (input.closed ? 0 : succeeded),
   };
-  if (reading.fruitless >= REPETITION_LIMIT) {
+  if (reading.fruitless >= REPETITION_LIMIT && input.clearedByOperator !== true) {
     reading.stop = {
       reason:
         `This leaf has been dispatched ${reading.dispatches} time(s) and has not closed ` +

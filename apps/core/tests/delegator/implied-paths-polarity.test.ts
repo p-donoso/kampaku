@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractImpliedFilePaths, impliedDeliverablePaths } from "../../src/delegator/plan-validation";
+import { deriveFrozenPaths, extractImpliedFilePaths, impliedDeliverablePaths } from "../../src/delegator/plan-validation";
 
 /**
  * A path named in order to forbid it is not a deliverable.
@@ -57,4 +57,57 @@ describe("a path a text forbids is not a path it asks for", () => {
       "Add the ranking to src/textstats/stats.py.";
     expect(extractImpliedFilePaths(frozen)).toEqual(["src/textstats/stats.py"]);
   });
+});
+
+describe("Go module manifests are deliverables (suite 25 / s25r43 beat 5)", () => {
+  it("recognises go.mod in a leaf's allowed write paths", () => {
+    const desc =
+      "Allowed write paths: cmd/server/main.go, internal/server/handler.go, internal/server/router.go, " +
+      "internal/server/config.go, go.mod, AGENTS.md";
+    expect(extractImpliedFilePaths(desc)).toEqual([
+      "cmd/server/main.go",
+      "internal/server/handler.go",
+      "internal/server/router.go",
+      "internal/server/config.go",
+      "go.mod",
+      "AGENTS.md",
+    ]);
+  });
+});
+
+describe("shell scripts are deliverables (suite 25 / s25r45 beat 5)", () => {
+  it("recognises integration_test.sh in a leaf's allowed write paths", () => {
+    const desc = "Create executable shell script integration_test.sh at repository root. Target file: integration_test.sh.";
+    expect(extractImpliedFilePaths(desc)).toContain("integration_test.sh");
+  });
+});
+
+describe("runtime names like Node.js are not deliverable paths (suite 25 / s25r45 beat 7)", () => {
+  it("does not treat Node.js in prose as a file path", () => {
+    expect(extractImpliedFilePaths("Add a Node.js CLI client that talks to the Go service.")).toEqual([]);
+    expect(extractImpliedFilePaths("Create node-client/index.js for Node.js.")).toEqual(["node-client/index.js"]);
+  });
+});
+
+describe("a path excluded by 'other than' is not frozen (suite 25 / F-293)", () => {
+  it("does not freeze the one allowed file in an 'other than' prohibition", () => {
+    const frozen = deriveFrozenPaths({
+      title: "Repair total() preserving existing signature",
+      description:
+        "Repair src/lib.rs so total(lines: &[&str]) keeps its existing public signature and " +
+        "tests/parser.rs compile unchanged. Within total(), trim each line, skip trimmed empty " +
+        "lines and trimmed lines starting with #, and parse the trimmed line. " +
+        "Do not change Cargo.toml, Cargo.lock, tests/parser.rs or any file other than src/lib.rs.",
+    });
+    expect(frozen).not.toContain("src/lib.rs");
+    expect(frozen).toContain("tests/parser.rs");
+  });
+});
+
+// Path extraction must handle long separator sequences without backtracking exponentially.
+it("extracts paths after long separator sequences", () => {
+  expect(extractImpliedFilePaths("Create " + "-/".repeat(20000) + "file.ts")).toHaveLength(1);
+  expect(extractImpliedFilePaths("Create src/nested/file.ts and package.json")).toEqual([
+    "src/nested/file.ts", "package.json",
+  ]);
 });

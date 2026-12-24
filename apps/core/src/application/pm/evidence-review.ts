@@ -318,6 +318,14 @@ export function evaluateEvidenceCoverage(
    * Absent, every red counts, which is the reading `eval 14/24` states.
    */
   baselineFailedSubjects?: ReadonlySet<string>,
+  /**
+   * Declared checks this item was **not** required to pass (`leaf-checks.ts` decides the set).
+   *
+   * A repair leaf is judged on the member it repairs; the aggregate still covers a sibling's defect and belongs to
+   * the plan's verification leaf. A red record about one of these is the sibling's state, not this criterion's
+   * failure (suite 19 `s19l42`, BOARD F-256). Absent, every red counts.
+   */
+  unrequiredCheckSubjects?: ReadonlySet<string>,
 ): EvidenceCoverageReport {
   // Criteria are addressed by stable `ac-N` ids when the caller provides them.
   // Without ids the text itself is the key so coverage is still per criterion.
@@ -385,7 +393,12 @@ export function evaluateEvidenceCoverage(
         // `s19r16`, the third reader of one rule (`quality-gates.ts` and `done-honesty.ts` hold the other two). When
         // the check is out of scope the record is not a gate at all: it is the observation the criterion asked for,
         // so it proves it.
-        if (evidenceOnly !== true && !container && baselineFailedSubjects?.has(String(record.subject)) !== true) {
+        if (
+          evidenceOnly !== true &&
+          !container &&
+          baselineFailedSubjects?.has(String(record.subject)) !== true &&
+          unrequiredCheckSubjects?.has(String(record.subject)) !== true
+        ) {
           reasons.push(`evidence failed: ${record.subject}`);
           continue;
         }

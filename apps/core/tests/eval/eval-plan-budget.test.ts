@@ -238,6 +238,11 @@ describe("eval 06 — a tool call cannot outlive the turn that started it", () =
     // for. Measured pre-fix on the live instance: 41 calls and counting, with no end in sight.
     expect(mockBroker.chat.mock.calls.length).toBeGreaterThanOrEqual(1);
     expect(mockBroker.chat.mock.calls.length).toBeLessThanOrEqual(4);
+    // Every planner call carries the turn's deadline, so a slow provider attempt is cut by the turn's clock
+    // rather than running to the broker's own multi-attempt ceiling (F-315/F-321).
+    for (const call of mockBroker.chat.mock.calls) {
+      expect(call[1]).toEqual({ deadlineAt: turn.deadlineAt });
+    }
     expect(elapsed).toBeLessThan(2_000);
     // And it stopped *because of its clock*: the deadline had passed by the time it gave up.
     expect(Date.now()).toBeGreaterThanOrEqual(turn.deadlineAt);
@@ -251,11 +256,12 @@ describe("eval 06 — a tool call cannot outlive the turn that started it", () =
 
     // A preview with a clock that has not run out: planning reaches the model, which is the behaviour the
     // guard must not have removed. `maxDepth` is 0 for standard granularity, so this is one call.
+    const deadlineAt = Date.now() + 300_000;
     const outcome = await executeToolCall(
       ctx,
       "submit_intent",
       JSON.stringify({ intent: "Seed a minimal checkout.", project_slug: project.slug, mode: "preview" }),
-      { agentId: lead.id, projectId: project.id, deadlineAt: Date.now() + 300_000 },
+      { agentId: lead.id, projectId: project.id, deadlineAt },
     ).then(
       (result) => ({ ok: true as const, result }),
       (error: Error) => ({ ok: false as const, message: error.message }),
@@ -267,6 +273,9 @@ describe("eval 06 — a tool call cannot outlive the turn that started it", () =
       expect(outcome.message).not.toMatch(/stopped at the turn's time budget/i);
     }
     expect(mockBroker.chat).toHaveBeenCalled();
+    for (const call of mockBroker.chat.mock.calls) {
+      expect(call[1]).toEqual({ deadlineAt });
+    }
   });
 
   it("repairs one malformed expansion instead of discarding the whole plan", async () => {

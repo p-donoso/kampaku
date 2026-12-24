@@ -89,6 +89,8 @@ export function registerAgentRoutes(
       blockageStore,
       journalStore,
       refusalStore,
+      // Per request: the handler records into it and the reply states what the model left out (F-263).
+      turnRefusals: [],
       scopeRequestStore,
       wikiStore,
       postActionStore,

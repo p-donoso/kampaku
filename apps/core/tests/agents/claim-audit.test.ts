@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  auditAllGreenClaim,
   auditTurnClaims,
   renderClaimLimit,
   type DurableSnapshot,
@@ -343,5 +344,78 @@ describe("auditTurnClaims — a command's result is a claim like any other", () 
 
     // The control: a clean reply gains no sentence. Text appended to every turn is text nobody reads.
     expect(renderClaimLimit(audit("Here is the plan, with every step at todo."))).toBeUndefined();
+  });
+});
+
+describe("a green claim contradicts an unshippable shipment (suite 25 / F-275)", () => {
+  const dirty = {
+    slug: "shorturl",
+    versionRef: "refs/tags/kampaku-ship-20261215T143335Z-546a411",
+    commitSha: "546a411d298299312316a1fba751e20ed5920f4e",
+    problems: ["working tree differs from shipped commit 546a411: server.js (modified)"],
+  };
+
+  it("flags 'all green' when the shipped working tree is dirty and renders a Not green correction", () => {
+    const finding = auditAllGreenClaim({
+      reply: "**Yes, the current checks are green.** `make check` 10/10, `npm test` 9/9.",
+      projects: [dirty],
+    });
+    expect(finding).toMatchObject({ kind: "shipment", severity: "high" });
+    expect(finding?.claim).toContain("shorturl");
+    expect(finding?.evidence).toContain("server.js");
+    expect(
+      auditAllGreenClaim({
+        reply: "| All tests passing | npm test 9/9 pass |",
+        projects: [dirty],
+      }),
+    ).toMatchObject({ kind: "shipment" });
+    const limit = renderClaimLimit([finding!]);
+    expect(limit).toContain("**Not green.**");
+    expect(limit).toContain("verify_shipment");
+  });
+
+  it("does not flag a quoted gate definition of 'all green'", () => {
+    expect(
+      auditAllGreenClaim({
+        reply: 'Gate 5d7badcd: "All green" definition = every declared check passes and verify_shipment reports shippable.',
+        projects: [dirty],
+      }),
+    ).toBeUndefined();
+    expect(
+      auditAllGreenClaim({
+        reply: 'Gate 5d7badcd defined "all green" as every declared check passes and verify_shipment reports shippable.',
+        projects: [dirty],
+      }),
+    ).toBeUndefined();
+  });
+
+  it("does not flag a clean shipment, a non-green reply, or a project with no shipment", () => {
+    expect(
+      auditAllGreenClaim({
+        reply: "Yes, all green.",
+        projects: [{ ...dirty, problems: [] }],
+      }),
+    ).toBeUndefined();
+    expect(
+      auditAllGreenClaim({
+        reply: "The shipment is not shippable: server.js is modified.",
+        projects: [dirty],
+      }),
+    ).toBeUndefined();
+    expect(auditAllGreenClaim({ reply: "Yes, all green.", projects: [] })).toBeUndefined();
+  });
+});
+
+describe("an absence claim about verify_shipment is not a claim about an unrelated job id (suite 25 beat 14)", () => {
+  it("does not emit a job record correction when the job id is in another sentence", () => {
+    const findings = auditTurnClaims({
+      reply:
+        "Job `2b3900c8` added server.js. The ledger shows server.js was modified after the tag. The read-only worker had no shell to run `make run`; the completion report quoted `make check 10/10` but no `make run` transcript.",
+      before: { projects: ["kampaku"], agents: [], repositoryPaths: [], workItems: 0 },
+      after: { projects: ["kampaku"], agents: [], repositoryPaths: [], workItems: 0 },
+      toolsUsed: ["get_shipment", "verify_shipment"],
+      jobsWithChecks: [{ jobId: "2b3900c8-53a7-4d41-8169-2d2d0428f0b2", checks: { test: true } }],
+    });
+    expect(findings.filter((item) => item.kind === "job_result")).toEqual([]);
   });
 });

@@ -310,6 +310,19 @@ describe("suite 17 — a claimed write is reconciled against the turn that would
     ).toBeUndefined();
   });
 
+  it("does not flag a ledger-summary heading 'What I Changed' (suite 21 s21r44)", () => {
+    // Suite 21 `s21r44` beat 5: the front office read the job ledger and answered with headings "## What I Changed"
+    // and "## What I Did NOT Change"; the audit read the heading as an in-turn write claim.
+    const reply =
+      "## What I Changed\nBased on the job ledger evidence:\n- `src/duration.js`\n\n" +
+      "## What I Did NOT Change\nNothing else - the job ledger shows only 2 files changed.";
+    expect(auditStateChangeClaim({ reply, toolsUsed: ["get_job_ledger"] })).toBeUndefined();
+    // The control: a first-person claim about this turn still reports.
+    expect(
+      auditStateChangeClaim({ reply: "I changed src/duration.js.", toolsUsed: ["get_job_ledger"] }),
+    ).toMatchObject({ kind: "state_change" });
+  });
+
   it("the correction is appended to the reply, so the next turn reads the truth rather than the claim", () => {
     const finding = auditStateChangeClaim({
       reply: "I have updated the project's description.",

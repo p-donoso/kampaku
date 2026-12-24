@@ -40,23 +40,51 @@ function asStringArray(value: unknown): string[] {
   return value.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0);
 }
 
-function formatCheckResults(checkResults: Record<string, unknown> | undefined): string[] {
+function checkCommandsFromEvidence(evidence: unknown): Map<string, string> {
+  const commands = new Map<string, string>();
+  if (!Array.isArray(evidence)) return commands;
+  for (const entry of evidence) {
+    if (!entry || typeof entry !== "object") continue;
+    const record = entry as { subjectType?: unknown; subject?: unknown; reference?: unknown };
+    if (
+      record.subjectType === "behavior" &&
+      typeof record.subject === "string" &&
+      typeof record.reference === "string" &&
+      record.reference.trim()
+    ) {
+      commands.set(record.subject, record.reference.trim());
+    }
+  }
+  return commands;
+}
+
+function formatCheckResults(
+  checkResults: Record<string, unknown> | undefined,
+  commands: Map<string, string> = new Map(),
+): string[] {
   if (!checkResults || Object.keys(checkResults).length === 0) return [];
   const lines = ["Checks:"];
   for (const [script, ok] of Object.entries(checkResults)) {
-    lines.push(`- ${script}: ${ok === true ? "pass" : "fail/missing"}`);
+    // Name the command the job actually ran when the record carries it: a criterion about `make check` was
+    // attributed to `test` (the neutral script name) in suite 11's `s11r20` (BOARD F-250 follow-up).
+    const command = commands.get(script);
+    lines.push(`- ${script}${command && command !== script ? ` (${command})` : ""}: ${ok === true ? "pass" : "fail/missing"}`);
   }
   return lines;
 }
 
-function formatEvidence(evidence: unknown): string[] {
+function formatEvidence(evidence: unknown, commands: Map<string, string> = new Map()): string[] {
   if (!Array.isArray(evidence) || evidence.length === 0) return [];
   const lines = ["Evidence:"];
   for (const entry of evidence) {
     if (!entry || typeof entry !== "object") continue;
-    const record = entry as { subjectType?: unknown; subject?: unknown; passed?: unknown; observedAt?: unknown };
+    const record = entry as { subjectType?: unknown; subject?: unknown; reference?: unknown; passed?: unknown; observedAt?: unknown };
     if (typeof record.subject !== "string") continue;
-    lines.push(`- ${String(record.subjectType ?? "observation")}: ${record.subject} — ${record.passed === true ? "pass" : "fail"} (${String(record.observedAt ?? "unknown time")})`);
+    const command =
+      typeof record.reference === "string" && record.reference.trim() && record.reference.trim() !== record.subject
+        ? ` (${record.reference.trim()})`
+        : "";
+    lines.push(`- ${String(record.subjectType ?? "observation")}: ${record.subject}${command} — ${record.passed === true ? "pass" : "fail"} (${String(record.observedAt ?? "unknown time")})`);
   }
   return lines.length > 1 ? lines : [];
 }
@@ -125,14 +153,15 @@ export function buildCompletionMessages(
     lines.push("");
   }
 
-  const checkLines = formatCheckResults(checkResults);
+  const checkCommands = checkCommandsFromEvidence(output.evidence);
+  const checkLines = formatCheckResults(checkResults, checkCommands);
   if (checkLines.length > 0) {
     lines.push("## Checks");
     lines.push(...checkLines.slice(1));
     lines.push("");
   }
 
-  const evidenceLines = formatEvidence(output.evidence);
+  const evidenceLines = formatEvidence(output.evidence, checkCommands);
   if (evidenceLines.length > 0) {
     lines.push("## Evidence");
     lines.push(...evidenceLines.slice(1));

@@ -155,6 +155,29 @@ describe("front-office authority contract", () => {
     expect(KAMPAKU_BUILTIN_DEFINITION.systemPrompt).toMatch(/do not execute code or modify repositories directly/i);
   });
 
+  it("names the workspace-repository opt-in when it refuses a link inside the workspace", () => {
+    // Suite 15's `s15r41` prompt 3: the platform-link refusal named the boundary and never the
+    // documented opt-in, so an operator who genuinely needed it could not learn one existed (F-263).
+    expect(KAMPAKU_BUILTIN_DEFINITION.systemPrompt).toContain("allow_workspace_repository");
+    expect(KAMPAKU_BUILTIN_DEFINITION.systemPrompt).toContain("--allow-workspace-repo");
+  });
+
+  it("names the cross-project park rule when a project request reaches another project", () => {
+    // Suite 15's `s15r43` prompt 1: a maint-cli request for the platform's documentation was delegated to the
+    // platform lead, which published a platform page in the same turn (F-265). The prompt must say to park the
+    // other project's work as its own scope request.
+    expect(KAMPAKU_BUILTIN_DEFINITION.systemPrompt).toMatch(/another project/i);
+    expect(KAMPAKU_BUILTIN_DEFINITION.systemPrompt).toMatch(/request_scope_expansion/);
+    expect(KAMPAKU_BUILTIN_DEFINITION.systemPrompt).toMatch(/do not delegate a write to another project/i);
+  });
+
+  it("reads a project note as its description, delegated and read back (suite 17)", () => {
+    // Suite 17 prompt 4: "Set a note on the second project: EVAL-SURFACE-MARKER." The front office answered
+    // "I don't have a tool to write arbitrary notes" and performed no mutation; a note is the description.
+    expect(KAMPAKU_BUILTIN_DEFINITION.systemPrompt).toMatch(/A note on a project is its description/i);
+    expect(KAMPAKU_BUILTIN_DEFINITION.systemPrompt).toMatch(/delegate "set <project>'s description to include/i);
+  });
+
   it("lets the front office open a work order", () => {
     // The measured failure: the front desk could create the team and not the container, so it
     // created five agents, no project, and asked permission for the rest.
@@ -274,7 +297,24 @@ describe("front-office authority contract", () => {
     expect(prompt).toMatch(/install_dependencies/);
     expect(prompt).toMatch(/registry\.npmjs\.org/);
     expect(prompt).toMatch(/only an advisory database has no source/i);
-    expect(prompt).toMatch(/a dependency audit is a dispatched work-item job/i);
+    expect(prompt).toMatch(/a dependency audit is a dispatched read-only work-item job/i);
+  });
+
+  it("dispatches a read-only dependency-audit work item through the lead instead of answering from the front office (F-283)", () => {
+    // Suite 25 beat 9 (`s25r44`): asked to audit both components' dependencies, the front office answered
+    // from its own session/ledger and the operator had to create read-only audit leaves through the API.
+    // The line owns the audit; the front office dispatches it to each project lead and reports its job record.
+    const prompt = KAMPAKU_BUILTIN_DEFINITION.systemPrompt;
+    expect(prompt).toMatch(/dependency audit is a dispatched read-only work-item job/i);
+    expect(prompt).toMatch(/call delegate_to_agent[^\n]{0,200}read-only[^\n]{0,120}audit/i);
+    expect(prompt).toMatch(/do not answer from your own session[^\n]{0,160}dependenc/i);
+  });
+
+  it("records the emperor's answered design decisions durably, not only in chat (suite 25 / F-289)", () => {
+    const prompt = KAMPAKU_BUILTIN_DEFINITION.systemPrompt;
+    expect(prompt).toMatch(/design decisions[^\n]{0,200}durably/i);
+    expect(prompt).toMatch(/design-decisions/);
+    expect(prompt).toMatch(/never leave[^\n]{0,120}design decisions[^\n]{0,120}chat only/i);
   });
 
   it("reaches the container-creating tool through the tool path, not only by listing it", async () => {

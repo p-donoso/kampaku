@@ -39,7 +39,10 @@ export const VERIFIABLE_AC_PATTERN =
  * longer one at all.
  */
 const FILE_PATH_PATTERN =
-  /(?:[\w@./-]+\/)*[\w.-]+\.(?:tsx|mjs|cjs|jsx|json|ya?ml|css|svg|ts|js|py|go|rs|md|txt)(?![\w])/gi;
+  /\/?(?:[\w@.-]+\/)*[\w.-]+\.(?:tsx|mjs|cjs|jsx|json|ya?ml|css|svg|ts|js|py|go|rs|md|txt|mod|sum|sh)(?![\w])/gi;
+
+/** Runtime/product names that look like a .js filename but are prose, not deliverables. */
+const RUNTIME_NAME_PATTERN = /^(?:node|next|vue|nuxt|react|deno|bun|express|angular)\.js$/i;
 
 /**
  * npm script names named by text, kept for the planners' own budget heuristic
@@ -157,6 +160,7 @@ export interface PlanValidationIssue {
     | "unrequested_evidence_artifact"
     | "criterion_requires_unrunnable_invocation"
     | "defect_plan_without_reproduction"
+    | "defect_plan_too_large"
     | "criterion_depends_on_later_leaf"
     | "missing_coherence_dependency";
   message: string;
@@ -371,12 +375,23 @@ function isPathProhibited(text: string, index: number): boolean {
   // deleted or untracked path."* — the sentence that **proves** the change froze the file the leaf exists to
   // change, so the plan refused its own write, the job died `WORKER_INCOMPLETE_MUTATIONS`, and the item could not
   // close. The same words in a plan ("no other", "nothing else", "every other") always mean the opposite.
-  const afterPath = triggers.some(
-    (trigger) => trigger.start >= index && !EXCLUSIONARY_TRIGGER.test(text.slice(trigger.start, trigger.end)),
-  );
+  const occurrences = pathOccurrences(text);
+  const afterPath = triggers.some((trigger) => {
+    if (trigger.start < index) return false;
+    if (EXCLUSIONARY_TRIGGER.test(text.slice(trigger.start, trigger.end))) return false;
+    // A prohibition after a list of paths applies to the last path it names, not to every path earlier in
+    // the same sentence: "Repair src/lib.rs ... and tests/parser.rs compile unchanged" freezes only the latter.
+    return !occurrences.some((occurrence) => occurrence.index > index && occurrence.index < trigger.start);
+  });
   const lastInstruction = instructions.filter((position) => position < index).pop() ?? -1;
 
   if (beforePath.length > 0) {
+    // **An exclusion names the one path the prohibition does not cover.** "Do not change X or any file
+    // other than Y" protects X and leaves Y writable; it must not freeze Y (suite 25 / F-293).
+    const lastBeforeTrigger = beforePath[beforePath.length - 1];
+    if (/\b(?:other than|except(?: for)?|apart from|besides)\b/i.test(text.slice(lastBeforeTrigger.start, index))) {
+      return false;
+    }
     // **A prohibition that names its own object is about that object.** `no new dependency, per CONTRIBUTING.md`
     // states a rule about dependencies; it does not freeze the document it cites, and `no framework` does not freeze
     // the test file the same sentence hands over. Read as a blanket prohibition, each of these froze a path the
@@ -399,7 +414,9 @@ function pathOccurrences(text: string): Array<{ path: string; index: number }> {
   const found: Array<{ path: string; index: number }> = [];
   FILE_PATH_PATTERN.lastIndex = 0;
   for (const match of text.matchAll(FILE_PATH_PATTERN)) {
-    found.push({ path: match[0].replace(/^\.\//, ""), index: match.index ?? 0 });
+    const path = match[0].replace(/^\.\//, "");
+    if (RUNTIME_NAME_PATTERN.test(path)) continue;
+    found.push({ path, index: match.index ?? 0 });
   }
   return found;
 }
@@ -417,6 +434,9 @@ export function extractImpliedFilePaths(text: string): string[] {
     // when the same leaf said *"no change to src/cli.js"*, and a two-file repair read as four and was split
     // (BOARD F-219, measured on suite 21's `s21r14`).
     .filter((occurrence) => !isCommandInvocation(text, occurrence.index))
+    // An explicit relative executable (`./run-tests.sh`) in a criterion is a command to run, not a
+    // deliverable to create, unless a deliverable frame asks for it (suite 25 / F-290).
+    .filter((occurrence) => !(text.startsWith("./", occurrence.index) && !isPathRequested(text, occurrence.index)))
     .filter((occurrence) => !isPathProhibited(text, occurrence.index) || isPathRequested(text, occurrence.index))
     .map((occurrence) => occurrence.path);
   return [...new Set(permitted)];
@@ -557,7 +577,12 @@ export function extractImpliedNpmScripts(text: string): string[] {
 }
 
 export function hasVerifiableAcceptanceCriterion(criteria: string[] | undefined): boolean {
-  return (criteria ?? []).some((criterion) => VERIFIABLE_AC_PATTERN.test(criterion));
+  // The pattern above knows the ecosystem spellings it grew up with; the runner's vocabulary is the list the
+  // worker and the closure actually resolve. A checkout that declares one check — suite 10's `textstats` and its
+  // root `make check` — must be plannable, or the lead retries until its budget stops with no plan (F-250).
+  return (criteria ?? []).some(
+    (criterion) => VERIFIABLE_AC_PATTERN.test(criterion) || inferRequiredCheckScripts(criterion).length > 0,
+  );
 }
 
 export function plannedLeaves(items: PlannedWorkItem[]): PlannedWorkItem[] {
@@ -672,6 +697,14 @@ export function validatePlan(
     granularity: PlanGranularity;
     mode?: "greenfield" | "incremental";
     requireVerticalSlices?: boolean;
+    /** Leaves the project already holds, so an incremental defect plan cannot grow past the cap. */
+    existingLeafCount?: number;
+    /**
+     * Require **every** acceptance criterion to name a produced artifact or declared check, not merely one per
+     * leaf. Used by the LLM planner so a judgement criterion such as "JSON tags match API specification exactly"
+     * is sent to repair instead of becoming a block the worker cannot close (F-332/F-333).
+     */
+    strictCriteria?: boolean;
   },
 ): PlanValidationResult {
   const items = plan.work_items;
@@ -904,8 +937,20 @@ export function validatePlan(
       issues.push({
         code: "missing_verifiable_ac",
         title: leaf.title,
-        message: `Leaf "${leaf.title}" acceptance criteria must state observable evidence: a passing check, an artifact path, a documented endpoint/UI behavior, or an explicit publication/export/persistence result.`,
+        message: `Leaf "${leaf.title}" acceptance criteria must state observable evidence: a passing check the checkout declares (for example \`make check\` or \`npm test\`), an artifact path, a documented endpoint/UI behavior, or an explicit publication/export/persistence result.`,
       });
+    } else if (input.strictCriteria && !/\b(?:audit|phase[- ]gate|independently\s+verify)\b/i.test(leaf.title)) {
+      for (const criterion of leaf.acceptance_criteria ?? []) {
+        if (hasVerifiableAcceptanceCriterion([criterion])) continue;
+        issues.push({
+          code: "missing_verifiable_ac",
+          title: leaf.title,
+          message:
+            `Leaf "${leaf.title}" acceptance criterion "${criterion}" names no produced artifact path or ` +
+            `declared check. Rewrite it to name a file/path fact (e.g. "File path exists with …") or one ` +
+            `of the repository's declared checks.`,
+        });
+      }
     }
     // One rule for the planner and the executor (see `assessWorkItemBudget`): the file budget counts what the
     // leaf's own scope names, the check budget counts the checks its criteria require in the runner's
@@ -954,6 +999,27 @@ export function validatePlan(
         issues.push(unrequestedEvidenceFinding(leaf.title, path));
       }
     }
+  }
+
+  // **A defect is one concern, and a six-item phase structure is not a small repair.** Measured 2026-12-11 on
+  // suite 21's `s21r40`: a two-line fix arrived as six leaves (inspect, document, fix, test, verify two ways),
+  // one of them writing `docs/bug-report-combined-duration.md` into the checkout (BOARD F-258). The reproduction,
+  // the change, and the check that proves it are the whole plan; the evidence belongs in the completion report.
+  const DEFECT_LEAF_BUDGET_MAX = 4;
+  const totalDefectLeaves = (input.existingLeafCount ?? 0) + leaves.length;
+  // **A maintenance request is one concern too.** Suite 21 beat 3 ("this function has no test. Add one, but do not
+  // change its behavior") was planned as six leaves — one read plus five separate test-case leaves, with the
+  // function's behavior misdescribed. The same cap that keeps a defect plan small applies to a maintenance request.
+  const smallRepairOrMaintenance = readsAsDefectReport(input.intent) || readsAsMaintenanceRequest(input.intent);
+  if (smallRepairOrMaintenance && totalDefectLeaves > DEFECT_LEAF_BUDGET_MAX) {
+    issues.push({
+      code: "defect_plan_too_large",
+      title: leaves[0]?.title ?? "plan",
+      message:
+        `A defect report is one concern: this project would hold ${totalDefectLeaves} leaves after this plan ` +
+        `(max ${DEFECT_LEAF_BUDGET_MAX}). Keep the reproduction, the change, and the check that proves it; put ` +
+        "the evidence in the completion report instead of adding inspection, documentation or extra verification leaves.",
+    });
   }
 
   // **A defect report owes a leaf that reproduces it.** Measured 2026-12-07 on `s21r5`: the plan for a one-line

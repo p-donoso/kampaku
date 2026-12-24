@@ -6,8 +6,10 @@ import {
   isPresenceOnlyCriterion,
   pathsNamedIn,
   platformArtifactObservations,
+  platformContentObservations,
 } from "../../src/application/pm/platform-observations.js";
 import { identifyAcceptanceCriteria } from "../../src/application/pm/acceptance-criteria.js";
+import { parseCriterionChecks } from "../../src/application/pm/criterion-checks.js";
 import { evaluateCriterionEvidenceGate } from "../../src/application/pm/done-honesty.js";
 import type { WorkItemRecord } from "../../src/persistence/pm-store.js";
 
@@ -38,6 +40,12 @@ describe("the evidence Core reads for itself (suite 19 / s19r17)", () => {
       writeFileSync(path, "{}\n");
     }
     return root;
+  }
+
+  function repoWrite(root: string, file: string, content: string): void {
+    const path = join(root, file);
+    mkdirSync(join(path, ".."), { recursive: true });
+    writeFileSync(path, content);
   }
 
   function checkRecord(criterionId: string) {
@@ -161,6 +169,94 @@ describe("the evidence Core reads for itself (suite 19 / s19r17)", () => {
       evaluateCriterionEvidenceGate(withTheCheck, { evidence: [checkRecord("ac-1")] }, {}),
       "absence of knowledge is not proof",
     ).toMatchObject({ block: true, code: "criteria_without_evidence" });
+  });
+
+  it("reads a backticked root file existence criterion but not a content claim", () => {
+    const root = checkout(["go.mod", "internal/health/health.go"]);
+    const presence = identifyAcceptanceCriteria(["File `go.mod` exists", "File `internal/health/health.go` exists"]);
+    const records = platformArtifactObservations(presence, root);
+    expect(records.map((record) => record.subject)).toEqual([
+      "artifact:go.mod",
+      "artifact:internal/health/health.go",
+    ]);
+    for (const text of [
+      "File `go.mod` exists with `module github.com/example/s25r51`",
+      "File `internal/health/health.go` exists with `HealthHandler` and `Check` functions",
+    ]) {
+      expect(isPresenceOnlyCriterion(text), text).toBe(false);
+      expect(platformArtifactObservations(identifyAcceptanceCriteria([text]), root), text).toEqual([]);
+    }
+  });
+
+  it("routes plural directory-existence criteria to the platform and requires every named directory", () => {
+    const root = mkdtempSync(join(tmpdir(), "kampaku-platform-dirs-"));
+    dirs.push(root);
+    const criteria = identifyAcceptanceCriteria([
+      "Directories cmd/service/, cmd/cli/, internal/router/, internal/handler/, internal/store/, internal/cli/ exist",
+    ]);
+    expect(parseCriterionChecks(criteria)).toEqual([
+      expect.objectContaining({ criterionId: "ac-1", kind: "artifact", automated: true }),
+    ]);
+    expect(platformArtifactObservations(criteria, root)).toEqual([]);
+
+    mkdirSync(join(root, "cmd", "service"), { recursive: true });
+    expect(platformArtifactObservations(criteria, root), "one directory cannot witness all six").toEqual([]);
+
+    for (const dir of ["cmd/cli", "internal/router", "internal/handler", "internal/store", "internal/cli"]) {
+      mkdirSync(join(root, dir), { recursive: true });
+    }
+    const records = platformArtifactObservations(criteria, root);
+    expect(records.map((record) => record.subject)).toEqual([
+      "artifact:cmd/service/",
+      "artifact:cmd/cli/",
+      "artifact:internal/router/",
+      "artifact:internal/handler/",
+      "artifact:internal/store/",
+      "artifact:internal/cli/",
+    ]);
+    expect(records.every((record) => record.passed && record.verificationMethod === "file-inspection")).toBe(true);
+  });
+
+  it("witnesses a File created with named types and does not route API wording to an endpoint", () => {
+    const root = checkout([]);
+    repoWrite(
+      root,
+      "internal/models/models.go",
+      "package models\ntype Account struct{}\ntype Entry struct{}\ntype BalanceResponse struct{}\n",
+    );
+    const created = identifyAcceptanceCriteria([
+      "File internal/models/models.go created with Account, Entry, BalanceResponse structs",
+    ]);
+    expect(parseCriterionChecks(created)).toEqual([
+      expect.objectContaining({ criterionId: "ac-1", kind: "artifact" }),
+    ]);
+    expect(platformArtifactObservations(created, root)).toEqual([]);
+    expect(platformContentObservations(created, root).map((record) => record.criterionId)).toEqual(["ac-1"]);
+
+    const missingType = identifyAcceptanceCriteria([
+      "File internal/models/models.go created with Account, MissingType structs",
+    ]);
+    expect(platformContentObservations(missingType, root)).toEqual([]);
+
+    const prose = identifyAcceptanceCriteria(["JSON tags match API specification exactly"]);
+    expect(parseCriterionChecks(prose)[0]?.kind).not.toBe("endpoint");
+  });
+
+  it("witnesses quoted literal content tokens in an existing file but not unquoted prose content", () => {
+    const root = checkout(["go.mod", "internal/health/health.go"]);
+    repoWrite(root, "go.mod", "module github.com/example/s25r51\n\ngo 1.23\n");
+    repoWrite(root, "internal/health/health.go", "package health\nfunc HealthHandler() {}\nfunc Check() {}\n");
+    const good = identifyAcceptanceCriteria([
+      "File `go.mod` exists with `module github.com/example/s25r51` and `go 1.23`",
+      "File `internal/health/health.go` exists with `HealthHandler` and `Check` functions",
+    ]);
+    expect(platformArtifactObservations(good, root)).toEqual([]);
+    expect(platformContentObservations(good, root).map((record) => record.criterionId)).toEqual(["ac-1", "ac-2"]);
+    const absentToken = identifyAcceptanceCriteria([
+      "File `go.mod` exists with `module github.com/other/x`",
+      "packages/contract/package.json declares version 1.2.0",
+    ]);
+    expect(platformContentObservations(absentToken, root)).toEqual([]);
   });
 
   it("finds the path a plan actually writes", () => {

@@ -43,11 +43,39 @@ export function executeUpdateWorkItem(
     }
   }
 
+  // **A settled item keeps its history.** A new scope expansion is a new plan, not a rewrite of the titles,
+  // descriptions or states of completed/cancelled tasks; repurposing them remaps old jobs to new titles and
+  // lets closure reuse stale evidence (suite 25 `s25r46` beat 7, F-296).
+  if (existing.status === "done" || existing.status === "cancelled") {
+    const rewritesIdentity =
+      (args.title !== undefined && args.title !== existing.title) ||
+      (args.description !== undefined && args.description !== existing.description) ||
+      (args.status !== undefined && args.status !== existing.status);
+    if (rewritesIdentity) {
+      throw new Error(
+        `Work item ${existing.id} is settled (${existing.status}): it keeps its history. ` +
+          "Create a new plan/work item with submit_intent instead of repurposing a settled item.",
+      );
+    }
+  }
+
   try {
     const patch: Parameters<PmStore["updateWorkItem"]>[1] = {};
     if (args.title !== undefined) patch.title = args.title;
     if (args.description !== undefined) patch.description = args.description;
     if (args.status !== undefined) {
+      // **Only execution may put a leaf in progress.** Measured 2026-12-22 on suite 25 `s25r59` beat 5
+      // (F-331): the lead set `wi-init` to `in_progress` through this tool (which stored status with no goal
+      // and no job), then every `execute_work_item`/step refused "Task is already executing", and the session
+      // looped to its 96-call limit with 0 jobs. The status is a consequence of `execute_work_item` creating
+      // the goal+job, never something an editor sets by hand.
+      if (args.status === "in_progress") {
+        throw new Error(
+          "Work items enter in_progress only when execution starts through execute_work_item. " +
+            "update_work_item cannot set in_progress directly: use execute_work_item to queue the leaf, " +
+            "or leave it todo until it is released.",
+        );
+      }
       if (args.status === "done") {
         const agent = scope?.agentId ? ctx.agentStore.getAgentBySlugOrId(scope.agentId) : undefined;
         const actor = resolveManualDoneActor(agent?.slug);
@@ -116,7 +144,7 @@ export const UPDATE_WORK_ITEM_TOOL = {
   function: {
     name: "update_work_item",
     description:
-      "Update an existing work item: cancel duplicates, reassign to another agent, reparent under a container, or refine title/description. Prefer this over submit_intent when fixing task tree hygiene on an existing project.",
+      "Update an existing open work item: cancel duplicates, reassign to another agent, reparent under a container, or refine title/description of open work. Settled (done/cancelled) items keep their history and cannot be repurposed; for new scope use submit_intent to apply a new plan.",
     parameters: {
       type: "object",
       properties: {
@@ -134,8 +162,10 @@ export const UPDATE_WORK_ITEM_TOOL = {
         },
         status: {
           type: "string",
-          enum: ["backlog", "todo", "in_progress", "blocked", "done", "cancelled"],
-          description: "New status. Use cancelled to retire duplicate tasks.",
+          enum: ["backlog", "todo", "blocked", "done", "cancelled"],
+          description:
+            "New status for an open refinement; use cancelled to retire duplicate tasks. in_progress is set " +
+            "only by execute_work_item when the leaf is released.",
         },
         assignee_slug: {
           type: ["string", "null"],

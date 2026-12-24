@@ -244,9 +244,45 @@ export class TurnToolCalls {
     return false;
   }
 
+  /** Forgets cached reads after a state-mutating tool so a follow-up read is fresh (F-297). */
+  reset(): void {
+    this.seen.clear();
+  }
+
+  mark(toolName: string, args: string): void {
+    this.seen.set(toolCallKey(toolName, args), true);
+  }
+
   get size(): number {
     return this.seen.size;
   }
+}
+
+/** Tools whose result is a pure projection; every other tool may change durable state. */
+const READ_ONLY_TOOL_NAMES = new Set([
+  "get_project",
+  "list_projects",
+  "get_job_ledger",
+  "get_agent_dashboard",
+  "list_agents",
+  "list_skills",
+  "get_skill",
+  "get_agent_capacity",
+  "list_allowed_folders",
+  "get_project_journal",
+  "get_work_item_journal",
+  "get_reporting_status",
+  "get_project_knowledge",
+  "get_wiki_tree",
+  "get_wiki_page",
+  "list_wiki_pending",
+  "get_shipment",
+  "recall",
+]);
+
+/** Unknown tools default to mutating, so cached reads are never kept across them. */
+export function toolCallMayMutateState(toolName: string): boolean {
+  return !READ_ONLY_TOOL_NAMES.has(toolName);
 }
 
 /**

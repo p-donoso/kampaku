@@ -189,6 +189,11 @@ force, so an operator who hits it is told what to do rather than left guessing.
 
 #### The folder the factory works in
 
+Repository scripts keep development data in `.kampaku/data` inside the checkout by default.
+Standalone Core defaults to `~/.kampaku`. Leave `KAMPAKU_DATA_DIR` unset in `.env` to use the
+script default, or set it explicitly to select another data directory. Evaluation runs use
+`scripts/runs.sh` to isolate their data under `.kampaku/runs/<id>`.
+
 ```bash
 KAMPAKU_PROJECTS_DIR=~/kampaku-projects   # the default
 ```

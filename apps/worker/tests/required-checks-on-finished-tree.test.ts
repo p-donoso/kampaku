@@ -58,6 +58,33 @@ describe("the executor verifies its required checks on the finished tree (suite 
     return root;
   }
 
+  it("returns a failed required check to a stalled agent for repair", async () => {
+    directory = await legacyCheckout();
+    let turn = 0;
+    const calls = vi.fn(async (request: { messages: Array<{ content?: string }> }) => {
+      turn += 1;
+      const tool = (name: string, args: Record<string, string>) => ({
+        model: "free-model",
+        choices: [{ message: { role: "assistant", content: null, tool_calls: [{
+          id: `c${turn}`, type: "function", function: { name, arguments: JSON.stringify(args) },
+        }] } }],
+      });
+      if (turn === 1) return tool("write_file", { path: "src_parse.py", content: "BROKEN = True\n# work\n" });
+      if (turn <= 6) return tool("read_file", { path: "src_parse.py" });
+      if (turn === 7) {
+        expect(JSON.stringify(request.messages)).toContain("Required checks still fail");
+        return tool("replace_in_file", { path: "src_parse.py", old_text: "BROKEN = True", new_text: "BROKEN = False" });
+      }
+      return { model: "free-model", choices: [{ message: { role: "assistant", content: "Fixed." } }] };
+    });
+    const result = await runModelAgent(
+      { prompt: "Fix src_parse.py", repositoryRole: "core", repositoryPath: directory, requiredChecks: ["check.py"] },
+      directory, config, { chat: { completions: { create: calls } } } as never,
+    );
+    expect(result.status).toBe("succeeded");
+    expect(await readFile(join(directory, "src_parse.py"), "utf8")).toContain("BROKEN = False");
+  });
+
   it("passes the job whose required check goes green only after its own fix", async () => {
     directory = await legacyCheckout();
     const calls = vi
@@ -156,7 +183,7 @@ describe("the executor verifies its required checks on the finished tree (suite 
         } }] } }],
         usage: { prompt_tokens: 1, completion_tokens: 1 },
       })
-      .mockResolvedValueOnce({
+      .mockResolvedValue({
         model: "free-model",
         choices: [{ message: { role: "assistant", content: "Done." } }],
         usage: { prompt_tokens: 1, completion_tokens: 1 },
@@ -176,5 +203,6 @@ describe("the executor verifies its required checks on the finished tree (suite 
 
     expect(result.status).toBe("failed");
     expect((result.error as { code?: string } | undefined)?.code).toBe("WORKER_CHECKS_INCOMPLETE");
+    expect(calls).toHaveBeenCalledTimes(4);
   });
 });

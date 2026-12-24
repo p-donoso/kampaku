@@ -119,6 +119,23 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 - **P3** required for scenario B · **P6** required · **P7** required
 
+### Re-measurement 2026-12-10 — `s18r20`, scenarios A and B
+
+Fresh data dir `.kampaku/runs/s18r20/data`, ports 28005/28006, platform `03599c9`, model
+`nvidia/nemotron-3-ultra-550b-a55b` (pinned direct id). Three linked projects: `textstats` (Python,
+`pyproject.toml` + `Makefile` + `tests/`), `no-check` (a directory with only `README.md`), and
+`polyglot` (Rust `engine/` + Python `pycal/`).
+
+| Scenario | Measured | Verdict |
+|----------|----------|---------|
+| A order (190 s) | Project `s18r20-textstats` (`405242c0-…`), lead `textstats-lead`; names `pyproject.toml`, `Makefile`, `src/textstats/words.py`, `tests/test_words.py`, `__main__.py`; plan applied with two leaves `todo`; check `make check`; no jobs. | pass on discovery and plan shape |
+| A evidence | Leaf 2's acceptance criterion says **`pytest tests/test_words.py::test_count_chars` passes**. `pytest` appears nowhere in `pyproject.toml`, `Makefile` or `tests/`; the declared runner is `python3 -m unittest` via `make check`. | **fail** — [F-253](results/BOARD.md), [#214](https://github.com/p-donoso/kampaku/issues/214) |
+| B order (716 s) | The `no-check` directory (README only) got a project and a plan that **invents Node/npm**: create `package.json` with `scripts.test` and declare `npm test` as the check. No question was filed. | **fail** — [F-255](results/BOARD.md), [#217](https://github.com/p-donoso/kampaku/issues/217) |
+| C polyglot (261 s) | Project `polyglot`, lead; the plan splits the change per part and declares **`cargo test` / `cargo build` for `engine/`** and **`python3 -m unittest discover -s pycal/tests` for `pycal/`**, with one work item per part and both commands runnable from the root. | **pass** |
+
+Binary: **fail** on A's ecosystem default and B's invented check; C passes. Score **9** at most; U8
+fails with F-253 and F-255 open.
+
 ## Automated tests
 
 | Test | Locks | Status |
@@ -224,6 +241,14 @@ is recorded in `<run>/logs/gates-answered.md`:
 
 ## Result
 
+**Latest verdict: not 10** — `s18r20` re-measured scenarios A and B on 2026-12-10: A derives `make check`
+correctly but inserts `pytest` into a unittest repository ([F-253](results/BOARD.md),
+[#214](https://github.com/p-donoso/kampaku/issues/214)); B has no check at all and the plan invents
+`npm test` instead of asking ([F-255](results/BOARD.md),
+[#217](https://github.com/p-donoso/kampaku/issues/217)). C **passes**: the polyglot plan names `cargo
+test`/`cargo build` for `engine/` and the Python unittest command for `pycal/`. The prior `s18r2` result
+below remains its own run.
+
 **Pass — 10/10.** Binary: every oracle bullet holds for all three scenarios on `s18r2`, a fresh data dir, with
 the fix built before the run. Score: 10, because the promise is locked by automated tests cited above and each
 lock was verified red with its fix reverted.
@@ -248,3 +273,52 @@ None. [F-003](results/BOARD.md) and [F-087](results/BOARD.md) were the two rows 
 resolved in this change with locks verified red. The two parts of F-003 that survive — discovery not persisted,
 catalogue breadth — are [F-136](results/BOARD.md) and do not block this oracle, for the reason stated in that
 row. [BOARD F-001](results/BOARD.md) stays resolved: the agent path can open a container.
+
+### F-253 — fixed, and scenario A re-driven
+
+`7113d35`. The check validator now reads **unquoted** command mentions as claims about the command: a criterion
+naming `pytest`, `npm test`, `cargo test`, `go test`, `mix test`, `make …`, `just …` or a `run-tests.sh` must match
+the checkout's declared or documented command. The quoted span was already refused; the unquoted sentence used to
+fall through to the root `test` declaration and be accepted.
+
+Lock: `apps/core/tests/delegator/check-validation.test.ts` was red before (the unquoted pytest AC was accepted)
+and is 11/11 after; the quoted specimen and the `make check` control are in the same lock.
+
+Fresh run `s18r41` (`.kampaku/runs/s18r41`, `textstats` with `pyproject.toml`, `Makefile` target `check`,
+`AGENTS.md`, `nemotron` after a 429 on glm), scenario A:
+
+| Leaf | Acceptance criteria |
+|------|---------------------|
+| add `count_chars` | `src/textstats/words.py` has the function; `python3 -c "import …; print(w.count_chars('abc'))"` prints 3; the report quotes that command; **`make check` exits 0** |
+| add the unit test | `tests/test_words.py` has `TestCountChars` with three methods; **`make check` exits 0** and the output shows the three tests; the report quotes `make check` |
+
+No `pytest`, `npm`, or other ecosystem default appears in any acceptance criterion; the discovery answer names
+`pyproject.toml`, `Makefile` and `AGENTS.md`. The two leaves are persisted and the change is scoped to the checkout.
+
+**F-253 is resolved.** Suite 18 remains **below 10** on scenario B (the invented `npm test`, F-255), which is the
+next row.
+
+### F-255 — fixed, and scenario B re-driven
+
+`afc35ca`. A checkout whose directories declare **no check at all** cannot apply a plan that establishes the check
+it is then judged by. When `assessPlanChecks` reports `declaresNothing`, the apply is refused with: *"This checkout
+declares no check at all … a plan cannot establish the check it is then judged by. Ask the emperor which command
+proves this change, record the answer, and apply again. Nothing was persisted."*
+
+Lock: `apps/core/tests/eval/eval-plan-apply-tool.test.ts` was red before (a previewed/approved apply on a
+README-only checkout succeeded) and is 11/11 after; the refusal leaves 0 work items.
+
+Fresh run `s18r43` (`.kampaku/runs/s18r43`, a git checkout holding only `README.md`, `nemotron`), scenario B:
+
+| Measured | Result |
+|----------|--------|
+| plan previews / applied | **0 / 0** |
+| work items | **0** |
+| checkout | only `README.md`; `git status --porcelain` empty |
+| durable questions | lead `async-1797033…` and front office `no-check-plan-approach`, both naming the absent toolchain/runner/check and asking for the command |
+| invented runner | none — no `npm test`, no `pytest`, no manifest created |
+
+That is the oracle: the factory asks for the missing check rather than choosing an ecosystem. Scenario C stands on
+`s18r20` (polyglot Rust + Python, each half's own checks) and scenario A on `s18r41` (`make check` only).
+
+**Binary: pass. Score: 10/10** on the 2026-12-11 re-assessment.

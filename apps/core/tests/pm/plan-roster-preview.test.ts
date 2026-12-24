@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -149,7 +149,11 @@ describe("pm — the roster a plan previews is the roster the apply persists (BO
    * A project staffed the way this run's was: the platform team exists on the instance, and the project has
    * **one** seat under its own lead. `seatsUnderLead` is the knob the control tests turn.
    */
-  function fixture(slug: string, seatsUnderLead: string[] = [], options: { leadSlug?: string | null } = {}) {
+  function fixture(
+    slug: string,
+    seatsUnderLead: string[] = [],
+    options: { leadSlug?: string | null; repo?: boolean } = {},
+  ) {
     dataDir = mkdtempSync(join(tmpdir(), "kampaku-f102-roster-"));
     const config = loadConfig({
       dataDir,
@@ -186,11 +190,16 @@ describe("pm — the roster a plan previews is the roster the apply persists (BO
       });
     }
 
+    const repoPath = join(dataDir, `repo-${slug}`);
+    if (options.repo) {
+      mkdirSync(repoPath, { recursive: true });
+      writeFileSync(join(repoPath, "Makefile"), "check:\n\t@echo check\n", "utf8");
+    }
     const project = createProject(store, {
       name: slug,
       slug,
       description: `Work order ${slug}`,
-      repositories: [],
+      repositories: options.repo ? [{ url: `file://${repoPath}`, role: "core" }] : [],
     });
     if (lead) store.updateProjectPlanning(project.id, { projectLeadAgentId: lead.id });
 
@@ -457,5 +466,74 @@ describe("pm — the roster a plan previews is the roster the apply persists (BO
     expect(String(refused)).toContain("textstats-lead");
     expect(String(refused)).toMatch(/nothing was persisted/i);
     expect(pmStore.listWorkItemsByProject(project.id)).toHaveLength(0);
+  });
+
+  it("repairs a criterion naming an undeclared check before recording the preview (F-329)", async () => {
+    const { ctx } = fixture("textstats", [], { repo: true });
+    const broken = walkingSkeletonPlan();
+    broken.work_items[1]!.acceptance_criteria = [
+      "`go test -v ./... -run TestCLI` passes with zero failures.",
+    ];
+    const fixed = walkingSkeletonPlan();
+    mockBroker.isAvailable.mockResolvedValue(true);
+    mockBroker.chat
+      .mockResolvedValueOnce({ content: JSON.stringify(broken) })
+      .mockResolvedValueOnce({ content: JSON.stringify(fixed) });
+
+    const previewed = await preview(ctx, "textstats");
+
+    expect(previewed.checkFindings).toEqual([]);
+    expect(mockBroker.chat).toHaveBeenCalledTimes(2);
+    expect(previewed.assignments.map((assignment) => assignment.title)).toContain(
+      "Implement textstats.cli and the runnable __main__ module",
+    );
+  });
+
+  it("refuses an apply whose plan repeats titles of open work items already on the project", async () => {
+    const { ctx, store, pmStore, project } = fixture("textstats");
+    const now = new Date().toISOString();
+    pmStore.createWorkItem({
+      id: "existing-open-leaf",
+      projectId: project.id,
+      title: "Implement textstats.cli and the runnable __main__ module",
+      status: "todo",
+      priority: 0,
+      sortOrder: 0,
+      acceptanceCriteria: [],
+      dependsOn: [],
+      createdAt: now,
+      updatedAt: now,
+    });
+    const plan = walkingSkeletonPlan();
+    plan.work_items = plan.work_items.slice(0, 2);
+    plan.work_items[1]!.assignee_slug = "textstats-lead";
+    plannerReturns(plan);
+
+    const previewed = await preview(ctx, "textstats");
+    store.recordPlanApproval({
+      projectSlug: "textstats",
+      approvalReference: previewed.approvalReference!,
+      planFingerprint: previewed.planFingerprint!,
+      planContentHash: previewed.planContentHash!,
+      agentId: "00000000-0000-4000-8000-000000000001",
+    });
+
+    const refused = await submitIntent(ctx, {
+      intent: "Give a caller a command-line entry point for the word statistics.",
+      projectSlug: "textstats",
+      mode: "apply",
+      granularity: "standard",
+      approvalReference: previewed.approvalReference,
+      approvalFingerprint: previewed.planFingerprint,
+      approvalContentHash: previewed.planContentHash,
+    }).then(
+      () => "the apply was not refused",
+      (error: unknown) => (error instanceof Error ? error.message : `not an Error: ${String(error)}`),
+    );
+
+    expect(String(refused)).toMatch(/Plan apply refused/);
+    expect(String(refused)).toMatch(/repeats open work items/i);
+    expect(String(refused)).toContain("Implement textstats.cli and the runnable __main__ module");
+    expect(pmStore.listWorkItemsByProject(project.id)).toHaveLength(1);
   });
 });

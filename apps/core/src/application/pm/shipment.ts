@@ -33,6 +33,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ProjectRecord } from "../../persistence/store.js";
 import type { WorkItemRecord } from "../../persistence/pm-store.js";
+import { discoverProjectToolchain } from "../projects.js";
 
 export type ShipmentStatus = "shippable" | "not_shippable";
 export type ShipmentCapabilityStatus = "shipped" | "partial" | "missing" | "deferred";
@@ -464,7 +465,8 @@ export function createShipment(
     rmSync(tmp, { recursive: true, force: true });
   }
 
-  const checks = declaredChecks(project);
+  const discoveredToolchain = discoverProjectToolchain(project.repositories);
+  const checks = declaredChecks(discoveredToolchain ? { ...project, toolchain: discoveredToolchain } : project);
   const checksRun = results.filter((result) => commandIsDeclaredCheck(result.command, checks));
   const evidencePassed = checksRun.length > 0 && checksRun.every((result) => result.ok);
   const commandsPassed = cleanClone && results.length > 0 && results.every((result) => result.ok);

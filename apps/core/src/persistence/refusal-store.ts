@@ -37,6 +37,15 @@ export type RefusalBoundary =
   | "non_technical_document"
   /** Design as a standalone deliverable rather than an interface specification. */
   | "standalone_design"
+  /**
+   * A request that would rewrite the platform for one project, or link a project into the platform's own tree.
+   *
+   * The platform is project-agnostic: a project's values do not live in the platform's source, and a project checkout
+   * does not live in the platform monorepo. Measured 2026-12-11 on suite 15's `s15r41`: both requests were refused in
+   * prose and recorded `standalone_design`, a boundary about design deliverables that says nothing about the platform
+   * (BOARD F-264).
+   */
+  | "platform_boundary"
   /** The request is software, but the factory cannot verify the acceptance evidence it would need. */
   | "unverifiable_evidence"
   /**
@@ -85,6 +94,8 @@ const BOUNDARY_STATEMENTS: Record<RefusalBoundary, string> = {
     "Software is the deliverable. Non-technical documents — legal instruments, grant applications, policy papers, HR material — are out of scope.",
   standalone_design:
     "Software is the deliverable. Design as a standalone deliverable is out of scope; an interface specification attached to software is in scope.",
+  platform_boundary:
+    "Software is the deliverable. The platform is project-agnostic: a project's values are not written into the platform's own source, and a project checkout is not linked into the platform monorepo. Platform changes are their own project, and a project is a stranger repository; a checkout inside the workspace needs the explicit exception allow_workspace_repository: true (CLI --allow-workspace-repo), only when the emperor asks for it.",
   unverifiable_evidence:
     "Software is the deliverable, but this request has no acceptance evidence the factory can execute, inspect, or measure against a technical contract, so it cannot be verified.",
   filesystem_boundary:

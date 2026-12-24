@@ -223,6 +223,29 @@ describe("run_check resolves to the project's own command", () => {
     }
   });
 
+  it("runs a nested package's own check alongside the root check for a polyglot test name (F-280)", async () => {
+    const root = checkout();
+    try {
+      writeFileSync(join(root, "Makefile"), "check:\n\t@true\n");
+      mkdirSync(join(root, "node-client"), { recursive: true });
+      writeFileSync(
+        join(root, "node-client", "package.json"),
+        JSON.stringify({ name: "client", scripts: { test: "node -e \"process.exit(1)\"" } }),
+      );
+      const result = JSON.parse(await executeCodingTool("run_check", { script: "test" }, root)) as {
+        ok: boolean;
+        command: string;
+        output: string;
+      };
+      expect(result.ok).toBe(false);
+      expect(result.command).toContain("make check");
+      expect(result.command).toContain("npm run test");
+      expect(result.output).toContain("node-client");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("refuses a check the repository does not declare, and names what it found", async () => {
     const root = checkout();
     try {

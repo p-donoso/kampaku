@@ -39,3 +39,18 @@ describe("the planning prompts separate the work from the record of it (suite 19
     });
   }
 });
+
+describe("the planning prompts make a dependency audit a read-only leaf (suite 25 / F-283)", () => {
+  const prompts: Array<[string, string]> = [
+    ["the project planner", buildDecomposeSystemPrompt("fine")],
+    ["the single-task planner", PLANNER_SYSTEM_PROMPT],
+  ];
+
+  for (const [name, prompt] of prompts) {
+    it(`${name} states a dependency audit writes no files and reports its findings`, () => {
+      expect(prompt).toMatch(/dependency (?:or license )?audit[^\n]{0,120}read-only/i);
+      expect(prompt).toMatch(/read-only[^\n]{0,160}no file changes/i);
+      expect(prompt).toMatch(/dependency (?:or license )?audit[^\n]{0,240}completion report/i);
+    });
+  }
+});

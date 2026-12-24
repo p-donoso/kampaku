@@ -1,4 +1,4 @@
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
 import { parseCriterionChecks } from "./criterion-checks.js";
 import type { CriterionEvidenceRecord } from "./evidence-review.js";
@@ -38,7 +38,7 @@ const PRESENCE_ONLY = /\b(?:exists|exist|present|is there|test -[fed])\b/i;
 
 /** Words that ask about the file's **contents**, which a presence read cannot answer. */
 const CONTENT_CLAIM =
-  /\b(?:contains?|containing|declares?|declaring|states?|reads?|lists?|mentions?|matches?|includes?|same as|unchanged|unmodified|identical)\b/i;
+  /\b(?:contains?|containing|declares?|declaring|states?|reads?|lists?|mentions?|matches?|includes?|with|same as|unchanged|unmodified|identical)\b/i;
 
 /**
  * A path token that can be resolved against a checkout.
@@ -48,9 +48,9 @@ const CONTENT_CLAIM =
  * `README` and `package.json` from being read as relative paths: both resolve to nothing useful, and a wrong hit
  * here would be a false proof.
  */
-const PATH_SHAPED = /(?:[\w.-]+\/)+[\w.-]+\.\w{1,6}/g;
+const PATH_SHAPED = /(?:[\w.-]+\/)*[\w.-]+\.\w{1,6}/g;
 const BACKTICKED_SPAN = /`([^`]+)`/g;
-const BARE_PATH = /(?:^|[\s(])((?:[\w.-]+\/)+[\w.-]+\.\w{1,6})(?=[\s,;.)]|$)/g;
+const BARE_PATH = /(?:^|[\s(])((?:[\w.-]+\/)*[\w.-]+\.\w{1,6})(?=[\s,;.)]|$)/g;
 
 /**
  * Whether this text asks only whether a path is there.
@@ -75,11 +75,88 @@ export function isPresenceOnlyCriterion(text: string): boolean {
 export function pathsNamedIn(text: string): string[] {
   const found: string[] = [];
   for (const span of text.matchAll(BACKTICKED_SPAN)) {
+    const spanned = span[1].trim();
+    // A backticked directory is a path of its own; a file inside a directory stays one file path, not also
+    // its parent directory, so one missing file never gets covered by the directory being present.
+    if (/^(?:\.\/)?(?:[\w@.-]+\/)+$/.test(spanned)) {
+      found.push(spanned.replace(/^\.\//, ""));
+      continue;
+    }
     for (const token of span[1].matchAll(PATH_SHAPED)) found.push(token[0]);
   }
   const prose = text.replace(/`[^`]+`/g, " ");
   for (const match of prose.matchAll(BARE_PATH)) found.push(match[1]);
+  for (const match of prose.matchAll(/(?:^|[\s(,])((?:\.\/)?(?:[\w@.-]+\/)+)(?=[\s,;.)\]]|$)/g)) {
+    found.push(match[1].replace(/^\.\//, ""));
+  }
   return [...new Set(found.map((path) => path.replace(/^\.\//, "").trim()).filter(Boolean))];
+}
+
+/**
+ * Content the platform can check itself when a criterion names **literal tokens** it expects in a file.
+ *
+ * This is deliberately narrower than prose reading: a criterion of the shape ``File `path` exists with
+ * `token` and `token` `` is decided only when the file exists and every backticked content token appears
+ * literally in its text. Prose content claims with no quoted tokens (``declares version 1.2.0``) remain
+ * undecided, because there is nothing exact to compare.
+ */
+export function platformContentObservations(
+  criteria: Array<{ id: string; text: string }>,
+  checkoutPath?: string,
+  observedAt = new Date().toISOString(),
+): CriterionEvidenceRecord[] {
+  if (!checkoutPath) return [];
+  const artifactCriteria = new Set(
+    parseCriterionChecks(criteria)
+      .filter((check) => check.kind === "artifact")
+      .map((check) => check.criterionId),
+  );
+  if (artifactCriteria.size === 0) return [];
+  const records: CriterionEvidenceRecord[] = [];
+  for (const criterion of criteria) {
+    if (!artifactCriteria.has(criterion.id)) continue;
+    if (isPresenceOnlyCriterion(criterion.text)) continue;
+    if (!/\b(?:exists?|created?)\b/i.test(criterion.text)) continue;
+    const namedPaths = pathsNamedIn(criterion.text);
+    if (namedPaths.length === 0) continue;
+    const named = namedPaths[0]!;
+    const absolute = insideCheckout(checkoutPath, named);
+    if (!absolute) continue;
+    let content: string;
+    try {
+      if (!statSync(absolute).isFile()) continue;
+      content = readFileSync(absolute, "utf8");
+    } catch {
+      continue;
+    }
+    const quoted = [...criterion.text.matchAll(/`([^`]+)`/g)]
+      .map((match) => match[1]!.trim())
+      .filter((token) => token !== named && token !== `./${named}` && token.length >= 2);
+    // An unquoted `File path created with Account, Entry, … structs` criterion names identifiers after
+    // `with`; the platform can check those exact capitalised tokens exist in the file it is holding
+    // (measured 2026-12-22 on suite 25 `s25r61` beat 5, F-332).
+    const createdWith = criterion.text.match(/\bcreated? with\s+([\s\S]+)$/i)?.[1];
+    const namedTokens = createdWith
+      ? [...createdWith.matchAll(/\b[A-Z][A-Za-z0-9_]{2,}\b/g)].map((match) => match[0])
+      : [];
+    const tokens = [...new Set([...quoted, ...namedTokens])];
+    if (tokens.length === 0) continue;
+    if (!tokens.every((token) => content.includes(token))) continue;
+    records.push({
+      criterionId: criterion.id,
+      criterionIds: [criterion.id],
+      subjectType: "artifact",
+      format: "code",
+      verificationMethod: "file-inspection",
+      subject: `artifact:${named}`,
+      passed: true,
+      verified: true,
+      sourceTool: "inspect_artifact",
+      observedAt,
+      reference: named,
+    });
+  }
+  return records;
 }
 
 /** Resolves a named path inside the checkout, or `undefined` when it points anywhere else. */
@@ -115,10 +192,14 @@ export function platformArtifactObservations(
   for (const criterion of criteria) {
     if (!artifactCriteria.has(criterion.id)) continue;
     if (!isPresenceOnlyCriterion(criterion.text)) continue;
-    for (const named of pathsNamedIn(criterion.text)) {
-      const absolute = insideCheckout(checkoutPath, named);
-      if (!absolute) continue;
-      const isDirectory = statSync(absolute).isDirectory();
+    const namedPaths = pathsNamedIn(criterion.text);
+    if (namedPaths.length === 0) continue;
+    // Every path the criterion names must exist; one present directory cannot witness a six-directory
+    // criterion while the other five are absent.
+    const resolved = namedPaths.map((named) => ({ named, absolute: insideCheckout(checkoutPath, named) }));
+    if (resolved.some((entry) => !entry.absolute)) continue;
+    for (const { named, absolute } of resolved) {
+      const isDirectory = statSync(absolute!).isDirectory();
       records.push({
         criterionId: criterion.id,
         criterionIds: [criterion.id],

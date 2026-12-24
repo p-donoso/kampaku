@@ -87,6 +87,10 @@ describe("phase auditor gate", () => {
     expect(created?.description).toContain("Do not add files to this checkout");
     expect(created?.description).not.toContain("Write docs/audit/latest.md");
     expect(created?.description, "the verdict and score are still demanded").toMatch(/verdict/i);
+    expect(
+      created?.description,
+      "the report template names the two words the gate reads, so a substantive report is not judged a stub for their absence",
+    ).toMatch(/Score:\s*<0-10>\/10/i);
     expect(created?.acceptanceCriteria.length).toBeGreaterThan(0);
 
     const phase = pmStore.getWorkItem(phaseId);

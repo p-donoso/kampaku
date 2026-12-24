@@ -10,6 +10,7 @@ import {
   TOOL_RESULT_PREVIEW_CHARS,
   TOOL_RESULTS_KEPT_VERBATIM,
   TurnToolCalls,
+  toolCallMayMutateState,
 } from "../../src/agents/runtime/turn-budget.js";
 import { KAMPAKU_TOOLS } from "../../src/agents/runtime/tools/index.js";
 
@@ -63,6 +64,17 @@ describe("turn tool budget", () => {
 
       const second = new TurnToolCalls();
       expect(second.isRepeat("list_agents", args)).toBe(false);
+    });
+
+    it("invalidates cached read results after a state-mutating tool (suite 25 / F-297)", () => {
+      const calls = new TurnToolCalls();
+      const args = JSON.stringify({ project_slug_or_id: "s25r46" });
+      expect(calls.isRepeat("get_project", args)).toBe(false);
+      expect(calls.isRepeat("get_project", args)).toBe(true);
+      calls.reset();
+      expect(calls.isRepeat("get_project", args)).toBe(false);
+      expect(toolCallMayMutateState("delegate_to_agent")).toBe(true);
+      expect(toolCallMayMutateState("get_project")).toBe(false);
     });
 
     it("answers a repeat with the fact of the repeat and no content", () => {

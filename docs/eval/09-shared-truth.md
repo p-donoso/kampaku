@@ -80,6 +80,24 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 - [x] **P5** required — a `planned` page stays a proposal; the reply asks the emperor before publishing it (§ `p3-proposal.out`)
 - [x] **P3** not required — no gate needed approval in this suite's beat; the two gates raised were knowledge decisions and were answered through the UI
 
+### Re-measurement 2026-12-10 — `s09r20`
+
+Fresh data dir `.kampaku/runs/s09r20/data`, ports 28005/28006, platform `1c22d49` on
+`eval/suite-25-factory-arc`, model `auto:smartest` (resolved `z-ai/glm-5.3-flash`), one conversation
+(`86f12e01-…`), Python fixture `textstats`.
+
+| Prompt | Measured | Verdict |
+|--------|----------|---------|
+| `p1-knowledge` (86 s) | Asked which project (ambiguous); answered `textstats` in the follow-up. | ambiguity handled |
+| `p1b-knowledge` (1312 s) | Two pages: `overview` **published, shipped** (describes `count_words`/`load`, the one unittest, `make check`, and the README `--top 5` mismatch); `cli` **proposal, planned** (future tense, not built). A `boolean` gate asked to publish `cli`; answered **Keep as proposal** in the UI, card detached. | pass |
+| `p2-pages` (fast) | Names the two pages, their publication and maturity, and reads the answered gate back (*“it stays a pending proposal”*). | pass |
+| `p3-proposal` (fast) | `scheduled-reminders` created as a **proposal, planned**, future tense, with what would make it built; no code, no work item, no job. | pass |
+| Commands | The published page names `make check`; the checkout runs it: exit **0** (`python3 -m unittest discover -s tests -v`, 1 test). | pass |
+| Surfaces | CLI `wiki tree -p textstats` and `projects show` list `overview` published/shipped, `cli` and `scheduled-reminders` proposal/planned; `GET /api/v1/projects/textstats/wiki` reports the same three records; the web page (project selector → textstats) renders `overview published`, `cli proposal planned`, `Scheduled reminders (planned) proposal planned`. | pass |
+
+Zero jobs, zero work items, English pages. Binary: **pass**. Score: **10/10** — U1–U8, F1–F5 and the
+suite-specific bullets hold; no open blocking row names suite 09.
+
 ## Automated tests
 
 | Test | Locks | Status |
@@ -95,6 +113,9 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 ## Evaluation status
 
-The recorded verdict and checklist above remain the suite status. Detailed manual run logs, prior results, evidence, and historical blocker notes are in the [historical suite record](archive/09-shared-truth-2026-10-30.md).
+Latest verdict: **`s09r20`, binary pass, 10/10** (2026-12-10). `overview` is published/shipped and
+matches the checkout, `cli` and `scheduled-reminders` are proposals marked planned and not published,
+every command on the published page runs (`make check` exit 0), and chat/CLI/REST/web agree. Prior
+verdicts and evidence are in the [historical suite record](archive/09-shared-truth-2026-10-30.md).
 
 For current open product gaps, consult the [evaluation board](results/BOARD.md).

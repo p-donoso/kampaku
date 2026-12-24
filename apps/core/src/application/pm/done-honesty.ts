@@ -6,7 +6,7 @@ import { isPhaseGateWorkItem, isStubAuditText, auditArtifactIsHonest } from "./p
 import { evaluateJobCheckResults, inferRequiredChecksFromWorkItem } from "./work-item-checks.js";
 import type { JobResultRecord } from "../../persistence/store.js";
 import { evaluateQualityGate } from "./quality-gates.js";
-import { platformArtifactObservations } from "./platform-observations.js";
+import { platformArtifactObservations, platformContentObservations } from "./platform-observations.js";
 import { completionRecordFromJournal, reportQuoteObservations } from "./report-quote.js";
 import {
   evaluateEvidenceCoverage,
@@ -17,7 +17,10 @@ import {
   type CriterionEvidenceRecord,
 } from "./evidence-review.js";
 import { identifyAcceptanceCriteria } from "./acceptance-criteria.js";
+import { resolveDeclaredCheckCommands } from "./declared-checks.js";
+import { readCheckoutChangedPaths } from "./checkout-status.js";
 import { dependencyHonestyRefusal } from "./dependency-honesty.js";
+import { isIncidentalCheckoutPath } from "./incidental-paths.js";
 import type { JournalStore } from "../../persistence/journal-store.js";
 import type { ClosureBlock } from "./closure-refusal.js";
 
@@ -155,6 +158,24 @@ function hasVerifiedDeliverable(output: Record<string, unknown>): boolean {
  * A record that names no criterion **and** matches none still fails here: the refusal was right about the shape and
  * wrong about when it was applied.
  */
+/**
+ * The repository's declared checks that this leaf is **not** required to pass.
+ *
+ * A plan's repair leaf can be judged on the member it repairs while its job also records the aggregate red, because
+ * the aggregate still covers a sibling's defect. The platform decided the requirement set (`leaf-checks.ts`); a red on
+ * a declared check outside that set is the sibling's state, not this leaf's failure. Empty when the caller cannot read
+ * the checkout or required no checks at all — then every red still counts (eval 14/24).
+ */
+function unrequiredDeclaredChecks(requiredChecks: readonly string[], checkoutPath?: string): ReadonlySet<string> {
+  if (!checkoutPath || requiredChecks.length === 0) return new Set();
+  try {
+    const declared = resolveDeclaredCheckCommands(checkoutPath).map((command) => command.name);
+    return new Set(declared.filter((name) => !requiredChecks.includes(name)));
+  } catch {
+    return new Set();
+  }
+}
+
 function evaluateStructuredEvidence(
   workItem: Pick<WorkItemRecord, "title" | "description" | "acceptanceCriteria">,
   output: Record<string, unknown>,
@@ -168,6 +189,11 @@ function evaluateStructuredEvidence(
    * own check and was refused `evidence_failed: test` for the runner still being red on L3's defect, with L3 behind it.
    */
   baselineFailedSubjects?: ReadonlySet<string>,
+  /**
+   * Declared checks this leaf was **not** required to pass (`unrequiredDeclaredChecks`). A red record about one is
+   * the sibling's state; the aggregate belongs to the plan's verification leaf (suite 19 `s19l42`, F-256).
+   */
+  unrequiredChecks?: ReadonlySet<string>,
 ): { present: boolean; failed: string[] } {
   if (!Array.isArray(output.evidence)) return { present: false, failed: [] };
   const failed: string[] = [];
@@ -217,7 +243,8 @@ function evaluateStructuredEvidence(
       // probe the write boundary refused, so the file never existed. The closure read that as a failed check, refused
       // the leaf `evidence_failed`, and named `retry` as the only way out: a fresh job whose seat then chased the pin
       // through `node_modules`, refused four times, while the project reported the landed client as stale.
-      !isFailureAboutAnUnpromisedPath(workItem, record)
+      !isFailureAboutAnUnpromisedPath(workItem, record) &&
+      !(record.subjectType === "behavior" && unrequiredChecks?.has(String(record.subject ?? "")) === true)
     ) {
       // A record of a check that **failed** is a failure unless this item was an observation. The distinction is
       // the whole point of a diagnosis: measured 2026-11-09 on suite 19 run `s19r16`, where the read-only Phase A
@@ -273,6 +300,24 @@ export interface EvidenceGateInput {
   checkoutPath?: string;
   allowedPaths?: string[];
   baselineChangedPaths?: string[];
+  /**
+   * Re-decide against what the checkout holds **now**, not the job's recorded `filesChanged`.
+   *
+   * The operator's re-decision (`projects closure`) runs after they may have reverted extraneous paths a job wrote.
+   * Measured 2026-12-14 on suite 20's `s20r42`: the client job landed `test/render.test.js` (tests 3/3) and also
+   * wrote `package.json` (newline) and `test_inspect.mjs`; the extras were reverted, but the recorded claim list kept
+   * the leaf blocked and retry was repetition-guarded (BOARD F-266). The initial job completion keeps the recorded
+   * list; a re-decision reads the current status.
+   */
+  rederiveFromCheckout?: boolean;
+  /**
+   * Paths the checkout already reported changed or untracked **when this job was released**.
+   *
+   * Recorded in the job input at dispatch (`checkout-status.ts`). The closure's `git status` reading subtracts them,
+   * so a fixture that predates the job is not attributed to it — measured 2026-12-10 on suite 13's `s13r20`, where
+   * `tests/test_slow.py` blocked a leaf that wrote only `src/textstats/words.py` (BOARD F-254).
+   */
+  preExistingPaths?: string[];
 }
 
 /**
@@ -344,7 +389,10 @@ export function evaluateCriterionEvidenceGate(
      * short-circuit keeps it.
      */
     if (gate.evidenceOnly === true || gate.container === true) return { block: false };
-    const platform = platformArtifactObservations(criteria, gate.checkoutPath);
+    const platform = [
+    ...platformArtifactObservations(criteria, gate.checkoutPath),
+    ...platformContentObservations(criteria, gate.checkoutPath),
+  ];
     const reportQuotes = reportQuoteObservations(criteria, completionRecordFromJournal(gate.journalStore, workItem.id));
     const coverage = evaluateEvidenceCoverage(
       workItem,
@@ -353,6 +401,7 @@ export function evaluateCriterionEvidenceGate(
       false,
       false,
       gate.baseline?.failedSubjects,
+      unrequiredDeclaredChecks(gate.requiredChecks ?? inferRequiredChecksFromWorkItem(workItem), gate.checkoutPath),
     );
     const checkResults = output.checkResults && typeof output.checkResults === "object"
       ? output.checkResults as Record<string, unknown>
@@ -396,7 +445,10 @@ export function evaluateCriterionEvidenceGate(
   // The platform's own observations come last and are the weakest claim in the list: a criterion about a path
   // the platform is already holding is answered by reading it, instead of by asking a job whose tools are the
   // checkout's own checks to inspect a file that is merely required to be there (BOARD F-145).
-  const platform = platformArtifactObservations(criteria, gate.checkoutPath);
+  const platform = [
+    ...platformArtifactObservations(criteria, gate.checkoutPath),
+    ...platformContentObservations(criteria, gate.checkoutPath),
+  ];
   // A criterion about the leaf's **own report** is answered by reading the report against the record the job left, and
   // nothing else: the same reading `manualCriteriaAwaitingDecision` uses to decide it needs no question. Measured on
   // suite 19's scenario L, runs `s19r24`-`s19r28` — one report-quote criterion per leaf became one required question,
@@ -411,6 +463,7 @@ export function evaluateCriterionEvidenceGate(
     gate.evidenceOnly === true,
     gate.container === true,
     gate.baseline?.failedSubjects,
+    unrequiredDeclaredChecks(gate.requiredChecks ?? inferRequiredChecksFromWorkItem(workItem), gate.checkoutPath),
   );
 
   if (coverage.missing.length > 0) {
@@ -472,6 +525,25 @@ export function evaluateCriterionEvidenceGate(
   return { block: false };
 }
 
+
+/**
+ * Whether a changed path is covered by one declared allowed path. A bare declared filename (no directory)
+ * also covers the file with that basename inside a package directory the worker chose for it — suite 25
+ * `s25r46` beat 5 measured `cli_test.go` placed at `cmd/cli/cli_test.go` (F-295).
+ */
+function pathWithinAllowed(path: string, allowed: string, root: string): boolean {
+  const absolute = isAbsolute(path) ? resolve(path) : resolve(root, path);
+  const rel = relative(root, absolute);
+  const target = relative(root, resolve(root, allowed));
+  if (rel === target || rel.startsWith(`${target}${sep}`)) return true;
+  const normalized = allowed.replace(/^\.\//, "");
+  if (!normalized.includes("/") && !normalized.includes("\\") && rel !== "" && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)) {
+    const basename = rel.split(sep).pop();
+    if (basename === normalized) return true;
+  }
+  return false;
+}
+
 export function shouldBlockDishonestSuccess(
   workItem: WorkItemRecord,
   result?: JobResultRecord,
@@ -480,17 +552,27 @@ export function shouldBlockDishonestSuccess(
   evidenceGate: EvidenceGateInput = {},
 ): ({ block: true } & ClosureBlock) | { block: false } {
   const requiredChecks = evidenceGate.requiredChecks ?? inferRequiredChecksFromWorkItem(workItem);
+  const unrequiredChecks = unrequiredDeclaredChecks(requiredChecks, evidenceGate.checkoutPath);
   const output = jobOutput(result);
-  const filesChanged = Array.isArray(output.filesChanged)
+  let filesChanged = Array.isArray(output.filesChanged)
     ? output.filesChanged.filter((path): path is string => typeof path === "string")
     : [];
+  if (evidenceGate.rederiveFromCheckout && evidenceGate.checkoutPath && filesChanged.length > 0) {
+    const current = readCheckoutChangedPaths(evidenceGate.checkoutPath);
+    if (current) {
+      const root = resolve(evidenceGate.checkoutPath);
+      const stillChanged = new Set(current.map((path) => resolve(root, path)));
+      filesChanged = filesChanged.filter((path) =>
+        stillChanged.has(isAbsolute(path) ? resolve(path) : resolve(root, path)),
+      );
+    }
+  }
   if (evidenceGate.allowedPaths && evidenceGate.allowedPaths.length > 0) {
-    const outOfScopeClaims = filesChanged.filter((path) => !evidenceGate.allowedPaths!.some((allowed) => {
+    const outOfScopeClaims = filesChanged.filter((path) => {
+      if (isIncidentalCheckoutPath(path, evidenceGate.checkoutPath)) return false;
       const root = evidenceGate.checkoutPath ? resolve(evidenceGate.checkoutPath) : process.cwd();
-      const rel = relative(root, isAbsolute(path) ? resolve(path) : resolve(root, path));
-      const target = relative(root, resolve(root, allowed));
-      return rel === target || rel.startsWith(`${target}${sep}`);
-    }));
+      return !evidenceGate.allowedPaths!.some((allowed) => pathWithinAllowed(path, allowed, root));
+    });
     if (outOfScopeClaims.length > 0) {
       return {
         block: true,
@@ -530,20 +612,13 @@ export function shouldBlockDishonestSuccess(
     evidenceGate.allowedPaths.length > 0
   ) {
     try {
-      const alreadyChanged = new Set(evidenceGate.baselineChangedPaths ?? []);
-      const status = spawnSync("git", ["-C", evidenceGate.checkoutPath, "status", "--porcelain", "-z", "--untracked-files=all"], {
-        encoding: "buffer", stdio: ["ignore", "pipe", "ignore"], timeout: 10_000,
-      });
-      if (status.status !== 0 || status.error) throw status.error ?? new Error("git status failed");
-      const records = status.stdout.toString("utf8").split("\0").filter(Boolean);
-      const changedPaths: string[] = [];
-      for (let index = 0; index < records.length; index += 1) {
-        const record = records[index]!;
-        const path = record.slice(3);
-        changedPaths.push(path);
-        if (/[RC]/.test(record.slice(0, 2)) && records[index + 1]) changedPaths.push(records[++index]!.slice(3));
-      }
-      const outsideBaseline = changedPaths.filter((path) => !alreadyChanged.has(path));
+      const alreadyChanged = new Set([
+        ...(evidenceGate.baselineChangedPaths ?? []),
+        ...(evidenceGate.preExistingPaths ?? []),
+      ]);
+      const changedPaths = readCheckoutChangedPaths(evidenceGate.checkoutPath);
+      if (!changedPaths) throw new Error("git status failed");
+      const outsideBaseline = changedPaths.filter((path) => !alreadyChanged.has(path) && !isIncidentalCheckoutPath(path, evidenceGate.checkoutPath));
       const expanded = outsideBaseline.flatMap((path) => {
         const absolute = resolve(evidenceGate.checkoutPath!, path);
         if (!existsSync(absolute)) return [];
@@ -557,11 +632,10 @@ export function shouldBlockDishonestSuccess(
           return listing.stdout.toString("utf8").split("\0").filter(Boolean);
         } catch { return []; }
       });
-      const outOfScope = expanded.filter((path) => !evidenceGate.allowedPaths!.some((allowed) => {
-        const rel = relative(resolve(evidenceGate.checkoutPath!), resolve(evidenceGate.checkoutPath!, path));
-        const target = relative(resolve(evidenceGate.checkoutPath!), resolve(evidenceGate.checkoutPath!, allowed));
-        return rel === target || rel.startsWith(`${target}${sep}`);
-      }));
+      const root = resolve(evidenceGate.checkoutPath);
+      const outOfScope = expanded.filter(
+        (path) => !evidenceGate.allowedPaths!.some((allowed) => pathWithinAllowed(path, allowed, root)),
+      );
       if (outOfScope.length > 0) {
         return {
           block: true,
@@ -605,6 +679,7 @@ export function shouldBlockDishonestSuccess(
     evidenceGate.evidenceOnly === true,
     evidenceGate.container === true,
     evidenceGate.baseline?.failedSubjects,
+    unrequiredChecks,
   );
   if (evidence.failed.length > 0) {
     return {
@@ -618,7 +693,14 @@ export function shouldBlockDishonestSuccess(
   const quality = evaluateQualityGate({
     summary: typeof output.summary === "string" ? output.summary : undefined,
     iterationLimitReached: output.iterationLimitReached === true,
-    requiredChecks: output.checkResults as Record<string, unknown> | undefined,
+    // Only the checks this leaf owes: a declared check outside the required set is the sibling's state (F-256).
+    requiredChecks: output.checkResults
+      ? Object.fromEntries(
+          Object.entries(output.checkResults as Record<string, unknown>).filter(
+            ([name]) => !unrequiredChecks.has(name),
+          ),
+        )
+      : undefined,
     baseline: evidenceGate.baseline,
     evidence: Array.isArray(output.evidence)
       ? (output.evidence as Array<{
@@ -634,10 +716,19 @@ export function shouldBlockDishonestSuccess(
     workItem: { title: workItem.title, description: workItem.description ?? undefined, acceptanceCriteria: workItem.acceptanceCriteria },
     evidenceOnly: evidenceGate.evidenceOnly === true,
     container: evidenceGate.container === true,
+    unrequiredCheckSubjects: unrequiredChecks,
   });
   if (!quality.ok) return qualityBlock(quality.reasons);
 
-  if (jobFinishedWithoutChecks(result) && requiredChecks.length === 0 && !hasVerifiedDeliverable(output)) {
+  // A read-only audit whose declared checks all passed is not "without checks" just because the worker kept
+  // reading until the iteration limit. Measured 2026-12-15 on suite 25's fresh s25r43 svc-audit-001: job 2566a69d
+  // recorded test/build/lint passed and evidence, but requiredChecks was empty, so closure refused it
+  // closure_without_checks with no way to accept the check record.
+  const recordedChecks = output.checkResults && typeof output.checkResults === "object" && !Array.isArray(output.checkResults)
+    ? Object.values(output.checkResults as Record<string, unknown>)
+    : [];
+  const hasPassingChecks = recordedChecks.length > 0 && recordedChecks.every((value) => value === true);
+  if (jobFinishedWithoutChecks(result) && requiredChecks.length === 0 && !hasVerifiedDeliverable(output) && !hasPassingChecks) {
     return {
       block: true,
       code: "closure_without_checks",

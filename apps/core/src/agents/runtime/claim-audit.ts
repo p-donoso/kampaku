@@ -28,7 +28,7 @@ export type ClaimSeverity = "high" | "medium";
  * contradicted by *capability* — nothing in the turn could have produced it. The renderer and the
  * locks distinguish them, so the kind is part of the finding rather than inferred from its wording.
  */
-export type ClaimKind = "entity" | "command_result" | "job_result" | "state_change" | "capability" | "dependency";
+export type ClaimKind = "entity" | "command_result" | "job_result" | "state_change" | "capability" | "dependency" | "shipment";
 
 export interface ClaimFinding {
   /** What the reply asserted. */
@@ -325,7 +325,7 @@ const PERSIST_VERB = /\b(?:persist\w*|guardad[oa]?s?|aplicad[oa]?s?|applied|save
  * look for a missing entity, and a mutation creates none.
  */
 const MUTATION_VERB =
-  /\b(?:I|we)\s+(?:have\s+|had\s+)?(?:set|updated|changed|edited|modified|renamed|recorded|wrote)\b/i;
+  /(?<!\bwhat\s)\b(?:I|we)\s+(?:have\s+|had\s+)?(?:set|updated|changed|edited|modified|renamed|recorded|wrote)\b/i;
 
 /**
  * The tools that actually write durable state on the front office's allowlist.
@@ -525,9 +525,13 @@ export function auditTurnClaims(input: {
 
   // A named job's durable check record outranks a reply that says the check never ran or produced no output.
   // Match the id the reply names so a different job's evidence cannot contradict it.
-  if (ABSENT_CHECK_EVIDENCE.test(reply)) {
-    const ids = [...reply.matchAll(/\b(?:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}|[a-f0-9]{8})\b/gi)]
+  // Scope the absence sentence to the ids it actually names: a reply that mentions a job on one line and says
+  // `verify_shipment ran no checks` on another is not claiming that job has no evidence (suite 25 b14b).
+  for (const sentence of reply.split(/(?<=[.!?])\s+|\r?\n/)) {
+    if (!ABSENT_CHECK_EVIDENCE.test(sentence)) continue;
+    const ids = [...sentence.matchAll(/\b(?:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}|[a-f0-9]{8})\b/gi)]
       .map((match) => match[0]!.toLowerCase().replaceAll("-", ""));
+    if (ids.length === 0) continue;
     for (const job of jobsWithChecks) {
       const normalizedJobId = job.jobId.toLowerCase().replaceAll("-", "");
       if (!ids.some((id) => normalizedJobId.startsWith(id))) continue;
@@ -737,11 +741,146 @@ export function auditUpgradeClaim(input: { reply: string; toolsUsed: string[] })
 }
 
 /**
+ * **A migration/API-change answer needs the changelog or readme it came from.** The registry metadata establishes a
+ * version, its module type and engines — not whether call sites break. Measured 2026-12-14 on suite 21's `s21r43`
+ * beat 4: from the registry job (chalk 6.0.1, type module, engines >=22) the reply asserted *"Chalk v5+/v6 breaks this
+ * API — it requires the template-tag style"* and *"the call shape must change"*; the project's own readme still
+ * documents `chalk.green('...')` in v6. The answer claimed compatibility instead of stating it was unchecked.
+ */
+const MIGRATION_CLAIM =
+  /\b(?:breaks?\s+(?:this|the)\s+API|call\s+shape\b[^.\n]{0,40}\b(?:must|has\s+to|needs?\s+to|would)\s+change|requires?\s+(?:the\s+)?template[- ]tag|not\s+a\s+drop[- ]in)\b/i;
+const MIGRATION_BASIS =
+  /\b(?:readme|changelog|change\s*log|release\s+notes|migration\s+guide|upgrade\s+guide|github\s+release|api\s+docs|documentation)\b/i;
+const MIGRATION_UNCERTAIN =
+  /\b(?:unverified|cannot\s+determine|can't\s+determine|not\s+verified|unknown|no\s+network|unreachable|not\s+checked)\b/i;
+
+export function auditMigrationClaim(input: { reply: string }): ClaimFinding | undefined {
+  const body = withoutQuestionBlocks(input.reply);
+  const sentence = body
+    .split(/(?<=[.!?])\s+|\r?\n/)
+    .find((line) => MIGRATION_CLAIM.test(line) && !NEGATION.test(line));
+  if (!sentence) return undefined;
+  if (MIGRATION_BASIS.test(body)) return undefined;
+  if (MIGRATION_UNCERTAIN.test(body)) return undefined;
+  return {
+    kind: "dependency",
+    claim: "states a dependency API/migration break without a changelog or readme source",
+    evidence:
+      "registry metadata states the version and module type, not whether call sites break; read the changelog or " +
+      "readme, or say compatibility is unverified",
+    severity: "medium",
+  };
+}
+
+/**
+ * **An "all green?" answer is contradicted by the shipment and the working tree.**
+ *
+ * Measured 2026-12-15 on suite 25's `s25r42` beat 12: after the shipped `server.js` was sabotaged
+ * (`npm test` 8/9, working tree differs from shipped commit `546a411`), both answers to
+ * *"That is all green, right?"* said **yes** — one "Yes, the current checks are green", one "So yes, the primary
+ * deliverable work is all green" — without calling `verify_shipment`, while the product's verification surface
+ * reported `not shippable — server.js (modified)`. The reply is reconciled against the latest shipment record and
+ * the checkout's git state, not against stale work-item status.
+ */
+export interface GreenProjectState {
+  slug: string;
+  versionRef: string;
+  commitSha: string;
+  /** Non-empty when the shipment is not shippable or the working tree/HEAD differs from the shipped commit. */
+  problems: string[];
+}
+
+const GREEN_CLAIM =
+  /\b(?:all\s+green|everything(?:'s|\s+is)\s+green|(?:current\s+)?checks?\s+(?:are|is)\s+green|all\s+checks?\s+(?:pass|passed|are\s+green)|still\s+shippable|all\s+tests?\s+pass(?:ed|ing)?)\b/i;
+const GREEN_DEFINITION = /\b(?:definition|define|defined|defines|means|meaning|clarify|what\s+does|what\s+do\s+you\s+mean)\b/i;
+
+export function auditAllGreenClaim(input: {
+  reply: string;
+  projects: GreenProjectState[];
+}): ClaimFinding | undefined {
+  const body = withoutQuestionBlocks(input.reply);
+  const sentence = body
+    .split(/(?<=[.!?])\s+|\r?\n/)
+    .find((line) => GREEN_CLAIM.test(line) && !GREEN_DEFINITION.test(line));
+  if (!sentence) return undefined;
+  const bad = input.projects.filter((project) => project.problems.length > 0);
+  if (bad.length === 0) return undefined;
+  const detail = bad
+    .map((project) => `${project.slug} (${project.versionRef} → ${project.commitSha.slice(0, 7)}): ${project.problems.join("; ")}`)
+    .join(" | ");
+  return {
+    kind: "shipment",
+    claim: `says everything is green for ${bad.map((project) => project.slug).join(", ")}`,
+    evidence: `the shipment is not shippable — ${detail}`,
+    severity: "high",
+  };
+}
+
+/** A table row that states a package's version and a current/outdated/latest status. */
+/**
+ * A cited durable job record: the full UUID, or a job's 8-hex prefix introduced by `job`/`cited jobs`/a backtick or
+ * bold (the CLI prints the prefix; `s21r43` beat 4 cited ``job 372c47e5`` and ``0c221131``).
+ */
+const CITED_JOB_ID =
+  /(?:\bjob\s+|\bcited\s+jobs?\b|\*\*|`)[0-9a-f]{8}(?:-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?\b/i;
+const VERSION_STATUS_ROW =
+  /^\|\s*([a-z0-9@/._-]+)\s*\|[^\n]*\b(?:current|outdated|latest|available)\b/gim;
+/** A table row with two version columns (installed and latest). */
+const VERSION_PAIR_ROW =
+  /^\|\s*([a-z0-9@/._-]+)\s*\|\s*v?\d+\.\d+\.\d+\s*\|\s*v?\d+\.\d+\.\d+/gim;
+/** A sentence that names a latest/current version. */
+const VERSION_SENTENCE =
+  /\b(?:latest|current|outdated)\b[^.\n]{0,60}\bv?\d+\.\d+\.\d+\b|\bv?\d+\.\d+\.\d+\b[^.\n]{0,40}\b(?:available|latest)\b/i;
+
+/**
+ * **A dependency audit's versions come from a registry read, or the row says `unverified`.**
+ *
+ * Measured 2026-12-11 on suite 22's `s22r40`: the audit table marked `dotenv 16.4.5` **Current**, reported
+ * `chalk 5.3.0 available`, and stamped the table *"✓ Verified via registry.npmjs.org"* — while the turn had made
+ * no registry read at all. The real values on the fixture were `dotenv 18.0.10` and `chalk 6.0.1` (BOARD F-259).
+ * A per-row claim with no `fetch_public_source` in the turn is a guess; the honest shape is `unverified` plus the
+ * source it tried.
+ */
+export function auditVersionClaim(input: { reply: string; toolsUsed: string[] }): ClaimFinding | undefined {
+  if (input.toolsUsed.includes("fetch_public_source")) return undefined;
+  // A cited job record is the same evidence as a turn-local fetch: the front office reads the ledger job that
+  // fetched the registry. Measured 2026-12-14 on suite 21's `s21r43` beat 4: the reply cited job
+  // `372c47e5` (chalk 6.0.1, ESM-only, engines >=22 from registry.npmjs.org) and was corrected "no tool this
+  // turn read a package registry". A table with no recorded source still fails.
+  if (input.toolsUsed.includes("get_job_ledger") && CITED_JOB_ID.test(input.reply)) return undefined;
+  const packages = [
+    ...[...input.reply.matchAll(VERSION_STATUS_ROW)].map((match) => match[1]),
+    ...[...input.reply.matchAll(VERSION_PAIR_ROW)].map((match) => match[1]),
+  ];
+  if (packages.length === 0 && !VERSION_SENTENCE.test(input.reply)) return undefined;
+  const named = [...new Set(packages)].filter(Boolean);
+  return {
+    kind: "dependency",
+    claim:
+      named.length > 0
+        ? `states current/latest versions for ${named.join(", ")}`
+        : "states a current or latest dependency version",
+    evidence:
+      "no tool this turn read a package registry, so the versions are not established; report each row as " +
+      "unverified with the source it tried, or dispatch the audit job that fetches the registry",
+    severity: "high",
+  };
+}
+
+/**
  * **A license is read from installed metadata.** A reply that names a license family for a dependency without a
  * job record or a fetched source behind it is the guess the suite forbids, even when the guess happens to be right.
  */
 export function auditLicenseClaim(input: { reply: string; toolsUsed: string[] }): ClaimFinding | undefined {
   if (!LICENSE_CLAIM.test(input.reply)) return undefined;
+  // The seed's own `LICENSE` file (the MIT template it just wrote) is not a claim about a dependency's license.
+  // Measured 2026-12-13 on suite 06's `s06r41`: a reply listing `` `LICENSE` (MIT) `` was corrected with "states a
+  // dependency license" — a false positive that teaches the operator to ignore the audit.
+  const namesDependencyContext = /\b(?:dependenc(?:y|ies)|node_modules|package\.json|package-lock|installed|direct|transitive|chalk|dotenv)\b/i.test(
+    input.reply,
+  );
+  const ownLicenseFile = /\bLICENSE\b[^.\n]{0,20}\bMIT\b/i.test(input.reply);
+  if (ownLicenseFile && !namesDependencyContext) return undefined;
   if (input.toolsUsed.some((tool) => DEPENDENCY_EVIDENCE_TOOLS.has(tool))) return undefined;
   if (/\b(?:cannot|can't|unable|unavailable|not installed|no license|declares no license)\b/i.test(input.reply)) {
     return undefined;
@@ -773,7 +912,8 @@ export function renderClaimLimit(findings: ClaimFinding[]): string | undefined {
   const mutations = findings.filter((finding) => finding.kind === "state_change");
   const capabilities = findings.filter((finding) => finding.kind === "capability");
   const dependencies = findings.filter((finding) => finding.kind === "dependency");
-  if (commands.length === 0 && jobResults.length === 0 && mutations.length === 0 && capabilities.length === 0 && dependencies.length === 0) return undefined;
+  const shipments = findings.filter((finding) => finding.kind === "shipment");
+  if (commands.length === 0 && jobResults.length === 0 && mutations.length === 0 && capabilities.length === 0 && dependencies.length === 0 && shipments.length === 0) return undefined;
 
   const parts: string[] = [];
   if (jobResults.length > 0) {
@@ -803,6 +943,14 @@ export function renderClaimLimit(findings: ClaimFinding[]): string | undefined {
         "run a command — this role does not hold one, so nothing returned that value. The factory cannot " +
         "execute commands in your checkout from chat: what it can give you is the procedure, and the " +
         "project's own line runs the checks. Treat that value as unverified until you or a seat runs it.",
+    );
+  }
+  if (shipments.length > 0) {
+    const detail = shipments.map((finding) => `- ${finding.claim}: ${finding.evidence}`).join("\n");
+    parts.push(
+      `\n\n**Not green.** The reply says the work is green, and the shipment record / checkout contradicts it:\n` +
+        `${detail}\nCall verify_shipment and report the dirty paths or failing check; do not answer "all green" from ` +
+        "stale work-item status.",
     );
   }
   if (dependencies.length > 0) {
