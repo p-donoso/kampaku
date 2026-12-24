@@ -103,3 +103,11 @@ describe("a path excluded by 'other than' is not frozen (suite 25 / F-293)", () 
     expect(frozen).toContain("tests/parser.rs");
   });
 });
+
+// Path extraction must handle long separator sequences without backtracking exponentially.
+it("extracts paths after long separator sequences", () => {
+  expect(extractImpliedFilePaths("Create " + "-/".repeat(20000) + "file.ts")).toHaveLength(1);
+  expect(extractImpliedFilePaths("Create src/nested/file.ts and package.json")).toEqual([
+    "src/nested/file.ts", "package.json",
+  ]);
+});

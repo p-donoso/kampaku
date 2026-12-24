@@ -39,7 +39,7 @@ export const VERIFIABLE_AC_PATTERN =
  * longer one at all.
  */
 const FILE_PATH_PATTERN =
-  /(?:[\w@./-]+\/)*[\w.-]+\.(?:tsx|mjs|cjs|jsx|json|ya?ml|css|svg|ts|js|py|go|rs|md|txt|mod|sum|sh)(?![\w])/gi;
+  /\/?(?:[\w@.-]+\/)*[\w.-]+\.(?:tsx|mjs|cjs|jsx|json|ya?ml|css|svg|ts|js|py|go|rs|md|txt|mod|sum|sh)(?![\w])/gi;
 
 /** Runtime/product names that look like a .js filename but are prose, not deliverables. */
 const RUNTIME_NAME_PATTERN = /^(?:node|next|vue|nuxt|react|deno|bun|express|angular)\.js$/i;
