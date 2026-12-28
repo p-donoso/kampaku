@@ -439,6 +439,33 @@ export function ProjectSummaryPanel({
               <dd className="text-zinc-200">{formatDate(project.updatedAt)}</dd>
             </div>
           </dl>
+          {project.projectContext && (
+            <details className="mt-4 text-xs text-zinc-400">
+              <summary className="cursor-pointer text-zinc-300">Project context</summary>
+              <p className="mt-2">Discovery: {project.projectContext.refreshedAt}</p>
+              <dl className="mt-2 space-y-2">
+                {Object.entries(project.projectContext.fields).map(([name, fact]) => (
+                  <div key={name}>
+                    <dt className="text-zinc-300">{name} [{fact.state}]</dt>
+                    <dd>{fact.value === null ? "Unknown" : Array.isArray(fact.value) ? fact.value.join(", ") : String(fact.value)}</dd>
+                    {fact.sources.length > 0 && <dd className="break-all text-zinc-500">{fact.sources.join(", ")} · {fact.observedAt}</dd>}
+                  </div>
+                ))}
+                {project.projectContext.repositories.map(repo => (
+                  <div key={repo.id}>
+                    <dt className="break-all text-zinc-300">{repo.url}</dt>
+                    {(["role", "branch", "defaultBranch", "localPath", "access", "revision", "documentation", "languages", "toolchains", "checks"] as const).map(key => {
+                      const fact = repo[key];
+                      return <dd key={key} className="break-all">
+                        {key} [{fact.state}] {fact.value === null ? "Unknown" : JSON.stringify(fact.value)}
+                        {fact.sources.length > 0 && <span className="block text-zinc-500">{fact.sources.join(", ")} · {fact.observedAt}</span>}
+                      </dd>;
+                    })}
+                  </div>
+                ))}
+              </dl>
+            </details>
+          )}
           {project.coherenceStrategy && (
             <p className="mt-3 line-clamp-3 border-t border-zinc-800 pt-3 text-xs leading-relaxed text-zinc-500">
               {project.coherenceStrategy}

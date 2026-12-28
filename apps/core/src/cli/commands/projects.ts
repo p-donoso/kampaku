@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { parseContextDeclarations } from "../../application/project-context.js";
 import type { Command } from "commander";
 import type { ProjectOverview } from "../../persistence/pm-store.js";
 import type { WorkItemRecord } from "../../persistence/pm-store.js";
@@ -93,6 +95,17 @@ export function printProjectOverview(overview: ProjectOverview & {
     console.log(cyan("Repositories"));
     for (const repo of project.repositories) {
       console.log(`  ${repo.url}${repo.role ? dim(` (${repo.role})`) : ""}`);
+    }
+  }
+  if (project.projectContext) {
+    console.log("");
+    console.log(cyan("Project context"));
+    for (const [name, fact] of Object.entries(project.projectContext.fields)) {
+      console.log(`  ${name} [${fact.state}]: ${fact.value === null ? "Unknown" : JSON.stringify(fact.value)}`);
+      if (fact.sources.length) console.log(dim(`    ${fact.sources.join(", ")} · ${fact.observedAt ?? "unobserved"}`));
+    }
+    for (const repo of project.projectContext.repositories) {
+      console.log(`  ${repo.url}: ${JSON.stringify(repo)}`);
     }
   }
   // The toolchain the checkout declares, read from the project rather than re-derived here (BOARD F-136).
@@ -233,6 +246,35 @@ export function registerProjectsCommand(program: Command) {
         }
         throw error;
       }
+    });
+
+  projects
+    .command("context")
+    .description("Read project context and its provenance")
+    .argument("<slug-or-id>")
+    .action(async (id: string) => {
+      const client = createCoreClient(createAppContext().config);
+      console.log(JSON.stringify(await client.getProjectContext(id), null, 2));
+    });
+
+  projects
+    .command("refresh-context")
+    .description("Rediscover project context from linked repositories")
+    .argument("<slug-or-id>")
+    .action(async (id: string) => {
+      const client = createCoreClient(createAppContext().config);
+      console.log(JSON.stringify(await client.refreshProjectContext(id), null, 2));
+    });
+
+  projects
+    .command("set-context")
+    .description("Update declared project context from a JSON file")
+    .argument("<slug-or-id>")
+    .requiredOption("--file <path>", "JSON file containing context declarations")
+    .action(async (id: string, options: { file: string }) => {
+      const declarations = parseContextDeclarations(JSON.parse(readFileSync(options.file, "utf8")));
+      const client = createCoreClient(createAppContext().config);
+      console.log(JSON.stringify(await client.updateProjectContext(id, declarations), null, 2));
     });
 
   projects

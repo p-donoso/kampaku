@@ -5,7 +5,7 @@
 - **Tracking issue:** [#7](https://github.com/p-donoso/kampaku/issues/7)
 - **Related documents:** [statute](../product/software-factory.md),
   [agnosticism invariants](../concepts/agnosticism-invariants.md), [eval 20](../eval/20-multi-repo-and-services.md)
-- **Last reviewed:** 2026-09-23
+- **Last reviewed:** 2026-12-28
 
 ## Purpose
 
@@ -20,13 +20,13 @@ and current risks without treating an unknown value as fact.
 
 ### In scope
 
-- [ ] Canonical project identity, repository links, technical shape, and delivery context.
-- [ ] Provenance, freshness, and explicit unknown states.
+- [x] Canonical project identity, repository links, technical shape, and delivery context.
+- [x] Provenance, freshness, and explicit unknown states.
 
 ### Out of scope
 
-- [ ] Private agent memory or a copy of the repository.
-- [ ] A fixed project taxonomy or assumed toolchain.
+- [x] Private agent memory or a copy of the repository.
+- [x] A fixed project taxonomy or assumed toolchain.
 
 The project entity should give the front office, leads, workers, inspectors, and the operator a
 shared starting point. It should expose context, not pretend that undiscovered values are facts.
@@ -96,38 +96,37 @@ in the repository and its `docs/`; shared operational conclusions are projected 
 
 ## What exists now
 
-The documentation defines the target context, repository relationship, provenance states, and
-agent-facing boundary. The canonical schema, durable discovery, and cross-surface exposure remain
-open work.
+The project stores a versioned context snapshot with provenance and freshness. See the
+[architecture](../architecture/project-context.md) for discovery limits, the API, and decision projections.
 
 ## Design rules
 
-- [ ] Prefer discovered facts over defaults.
-- [ ] Keep repository `docs/` distinct from shared operational knowledge.
-- [ ] Keep project context bounded and project-scoped.
-- [ ] Preserve repository, architecture, and language agnosticism.
+- [x] Prefer discovered facts over defaults.
+- [x] Keep repository `docs/` distinct from shared operational knowledge.
+- [x] Keep project context bounded and project-scoped.
+- [x] Preserve repository, architecture, and language agnosticism.
 
 ## Work checklist
 
-- [ ] Define the canonical project-context schema.
-- [ ] Link every project to one or more verified repositories.
-- [ ] Store project type, architecture, languages, and discovered toolchains.
-- [ ] Store native build, test, lint, package, and run commands with provenance.
-- [ ] Store scope, constraints, ownership, risks, blockers, and decisions.
-- [ ] Expose freshness and verification state for every discovered value.
-- [ ] Project only relevant context to each agent role.
-- [ ] Keep repository documentation and shared knowledge distinct.
-- [ ] Test greenfield, brownfield, polyglot, and multi-repository projects.
-- [ ] Refuse a project whose declared deliverable is not software, in product language.
+- [x] Define the canonical project-context schema.
+- [x] Link every project to one or more verified repositories.
+- [x] Store project type, architecture, languages, and discovered toolchains.
+- [x] Store native build, test, lint, package, and run commands with provenance.
+- [x] Store scope, constraints, ownership, risks, blockers, and decisions.
+- [x] Expose freshness and verification state for every discovered value.
+- [x] Project only relevant context to each agent role.
+- [x] Keep repository documentation and shared knowledge distinct.
+- [x] Test greenfield, brownfield, polyglot, and multi-repository projects.
+- [x] Refuse a project whose declared deliverable is not software, in product language.
 
 ## Definition of done
 
 Every box ticked closes this deliverable. Nothing here needs a judgement call.
 
-- [ ] A project exposes repositories, toolchain, project type, and architecture shape, each with provenance and freshness
-- [ ] A value that was not verified reads `Unknown`, never as a fact
-- [ ] A planning, execution, or shipment decision can name the verified project fact it used
-- [ ] Tested on greenfield, brownfield, polyglot, and multi-repository projects
+- [x] A project exposes repositories, toolchain, project type, and architecture shape, each with provenance and freshness
+- [x] A value that was not verified reads `Unknown`, never as a fact
+- [x] A planning, execution, or shipment decision can name the verified project fact it used
+- [x] Tested on greenfield, brownfield, polyglot, and multi-repository projects
 ## Gate
 
 **Every planning, execution, and shipment decision can name the verified project fact it used, or
@@ -147,21 +146,22 @@ deliverable is not software is refused at intake and never becomes a project, so
 field for it and must not grow one.
 
 Discovery is what makes the three invariants real. Because language, project type, and architecture
-are stored as **discovered** with provenance rather than declared from a taxonomy, a polyglot
+are recorded with provenance from discovery or explicit operator declarations, a polyglot
 monorepo, a legacy service, and a single embedded package are all expressible without the factory
 carrying a default ([invariants](../concepts/agnosticism-invariants.md)). Repository links stay
 plural and external: a project references repositories, and is never one.
 
 ## Risks and open decisions
 
-- [ ] Stale discovery may be mistaken for current truth; every value needs freshness.
-- [ ] Context may become a second memory store; keep detail in the repository or shared knowledge.
-- [ ] Multi-repository projects need explicit primary and supporting roles.
-- [ ] Defer coordinated changes across multiple modules or libraries in one repository until a later,
-  explicitly prioritized capability phase. Package-scoped checks remain covered by
-  [quality and testing](03-quality-and-testing.md); this item concerns cross-module planning,
-  approval, execution, and verification.
+- Expired or changed observations are marked stale and refreshed before planning or dispatch.
+- Context remains bounded and separate from repository documentation and shared knowledge.
+- Repository links retain distinct roles and identities. Execution requires a verified readable checkout.
+- Coordinated changes across modules in one repository remain deferred to a later capability phase.
+  Package-scoped checks remain covered by [quality and testing](03-quality-and-testing.md).
 
 ## Delivery record
 
-Not started. Filled when the definition of done is fully ticked.
+Implemented in the project context snapshot, public API, CLI, project summary, planning, dispatch and shipment.
+The [context tests](../../apps/core/tests/application/project-context.test.ts) and
+[decision locks](../../apps/core/tests/eval/eval-project-context.test.ts) cover the required project shapes,
+provenance, stale evidence and relocation. Non-software intake remains governed by the software scope gate.

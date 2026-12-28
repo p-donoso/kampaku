@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -73,7 +74,7 @@ describe("a pending gate keeps the line stopped", () => {
     slug: string,
   ): { projectId: string; leafId: string } {
     const { store, pmStore, agentStore } = deps;
-    const project = createProject(store, { slug, name: slug, status: "active" });
+    const project = createProject(store, { slug, name: slug, status: "active", repositories: [{ url: pathToFileURL(dataDir).href, role: "primary" }] });
     const kampaku = agentStore.getKampakuAgent();
     const leafId = uuidv4();
     const now = new Date().toISOString();

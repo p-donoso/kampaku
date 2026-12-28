@@ -18,6 +18,7 @@ import type { RepositoryRole } from "../config.js";
 import type { PlanGranularity } from "../delegator/plan-granularity.js";
 import { parsePlanGranularity } from "../delegator/plan-granularity.js";
 import type { PlannedProject } from "../delegator/types.js";
+import { currentProjectContext, type ProjectContext, type projectContextForAudience } from "../application/project-context.js";
 
 export interface RepositoryReference {
   url: string;
@@ -69,6 +70,7 @@ export interface ProjectRecord {
    * surfaces that need a command read this instead of walking the checkout again (BOARD F-136).
    */
   toolchain?: ProjectToolchain;
+  projectContext?: ProjectContext;
   createdAt: string;
   updatedAt: string;
 }
@@ -319,7 +321,7 @@ export class Store extends BaseStore {
     this.recordEvent("plan.revoked", input.projectSlug, input);
   }
 
-  recordPlanPreview(input: { projectSlug: string; approvalReference: string; planFingerprint: string; planContentHash: string; plan: PlannedProject; plannerUsed: "llm" | "stub"; intent?: string }): { expiresAt: string } {
+  recordPlanPreview(input: { projectSlug: string; approvalReference: string; planFingerprint: string; planContentHash: string; plan: PlannedProject; plannerUsed: "llm" | "stub"; intent?: string; projectFactsFingerprint?: string; projectFacts?: ReturnType<typeof projectContextForAudience> }): { expiresAt: string } {
     // The preview's lifetime is stamped when it is recorded, not derived when it is read: a value computed
     // at read time would make every preview immortal again the moment someone changed the window.
     const expiresAt = new Date(Date.now() + PLAN_PREVIEW_WINDOW_MS).toISOString();
@@ -335,7 +337,7 @@ export class Store extends BaseStore {
    * therefore treated as expired rather than as immortal (the safe direction: the caller is told to preview
    * again, which costs one planning call, while the other direction would apply a stale plan).
    */
-  getPlanPreview(approvalReference: string): { projectSlug: string; planFingerprint: string; planContentHash: string; plan: PlannedProject; plannerUsed: "llm" | "stub"; expiresAt?: string; intent?: string } | undefined {
+  getPlanPreview(approvalReference: string): { projectSlug: string; planFingerprint: string; planContentHash: string; plan: PlannedProject; plannerUsed: "llm" | "stub"; expiresAt?: string; intent?: string; projectFactsFingerprint?: string; projectFacts?: ReturnType<typeof projectContextForAudience> } | undefined {
     const preview = this.readPlanPreview(approvalReference);
     if (!preview) return undefined;
     if (!preview.expiresAt) return undefined;
@@ -356,11 +358,11 @@ export class Store extends BaseStore {
   }
 
   /** The stored payload, expiry and all, without deciding whether it is live. */
-  readPlanPreview(approvalReference: string): { projectSlug: string; planFingerprint: string; planContentHash: string; plan: PlannedProject; plannerUsed: "llm" | "stub"; expiresAt?: string; intent?: string } | undefined {
+  readPlanPreview(approvalReference: string): { projectSlug: string; planFingerprint: string; planContentHash: string; plan: PlannedProject; plannerUsed: "llm" | "stub"; expiresAt?: string; intent?: string; projectFactsFingerprint?: string; projectFacts?: ReturnType<typeof projectContextForAudience> } | undefined {
     const row = this.db.select().from(events).where(eq(events.eventType, "plan.previewed")).all().find((entry) => entry.correlationId === approvalReference);
     if (!row) return undefined;
     try {
-      const payload = JSON.parse(row.payloadJson) as { projectSlug: string; planFingerprint: string; planContentHash: string; plan: PlannedProject; plannerUsed: "llm" | "stub"; expiresAt?: string; intent?: string };
+      const payload = JSON.parse(row.payloadJson) as { projectSlug: string; planFingerprint: string; planContentHash: string; plan: PlannedProject; plannerUsed: "llm" | "stub"; expiresAt?: string; intent?: string; projectFactsFingerprint?: string; projectFacts?: ReturnType<typeof projectContextForAudience> };
       return payload;
     } catch { return undefined; }
   }
@@ -383,6 +385,7 @@ export class Store extends BaseStore {
       wikiSyncPhasePagesJson: JSON.stringify(project.wikiSyncPhasePages ?? {}),
       repositoriesJson: JSON.stringify(project.repositories),
       toolchainJson: project.toolchain ? JSON.stringify(project.toolchain) : null,
+      projectContextJson: project.projectContext ? JSON.stringify(project.projectContext) : null,
       createdAt: project.createdAt,
       updatedAt: project.updatedAt,
     }).run();
@@ -392,7 +395,7 @@ export class Store extends BaseStore {
 
   updateProject(
     idOrSlug: string,
-    patch: Partial<Pick<ProjectRecord, "name" | "description" | "status" | "repositories" | "wikiSyncRequired" | "wikiSyncPageSlug" | "wikiSyncPhasePages" | "toolchain">>,
+    patch: Partial<Pick<ProjectRecord, "name" | "description" | "status" | "repositories" | "wikiSyncRequired" | "wikiSyncPageSlug" | "wikiSyncPhasePages" | "toolchain" | "projectContext">>,
   ): ProjectRecord {
     const project = this.getProjectByIdOrSlug(idOrSlug);
     if (!project) {
@@ -413,6 +416,7 @@ export class Store extends BaseStore {
         : patch.repositories !== undefined
           ? undefined
           : project.toolchain,
+      projectContext: patch.projectContext ?? project.projectContext,
       updatedAt: new Date().toISOString(),
     };
 
@@ -427,6 +431,7 @@ export class Store extends BaseStore {
         wikiSyncPageSlug: updated.wikiSyncPageSlug ?? null,
         wikiSyncPhasePagesJson: JSON.stringify(updated.wikiSyncPhasePages ?? {}),
         toolchainJson: updated.toolchain ? JSON.stringify(updated.toolchain) : null,
+        projectContextJson: updated.projectContext ? JSON.stringify(updated.projectContext) : null,
         updatedAt: updated.updatedAt,
       })
       .where(eq(projects.id, project.id))
@@ -527,7 +532,7 @@ export class Store extends BaseStore {
   }
 
   private mapProject(row: typeof projects.$inferSelect): ProjectRecord {
-    return {
+    const project: ProjectRecord = {
       id: row.id,
       slug: row.slug ?? row.id.slice(0, 8),
       name: row.name,
@@ -541,9 +546,12 @@ export class Store extends BaseStore {
       wikiSyncPhasePages: row.wikiSyncPhasePagesJson ? JSON.parse(row.wikiSyncPhasePagesJson) as Record<string, string> : {},
       repositories: JSON.parse(row.repositoriesJson) as RepositoryReference[],
       toolchain: row.toolchainJson ? JSON.parse(row.toolchainJson) as ProjectToolchain : undefined,
+      projectContext: row.projectContextJson ? JSON.parse(row.projectContextJson) as ProjectContext : undefined,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt ?? row.createdAt,
     };
+    if (project.projectContext) project.projectContext = currentProjectContext(project);
+    return project;
   }
 
   getFirstProject(): ProjectRecord | undefined {

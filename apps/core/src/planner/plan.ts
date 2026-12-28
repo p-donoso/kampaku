@@ -52,6 +52,7 @@ export async function planGoal(options: PlanGoalOptions): Promise<{
               isExternal: options.projectContext.isExternal,
               repositoryPath: options.projectContext.repositoryPath,
               stackHints: options.projectContext.stackHints,
+              facts: options.projectContext.planningFacts,
             }
           : undefined,
       }),
