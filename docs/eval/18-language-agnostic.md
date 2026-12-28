@@ -171,6 +171,11 @@ route. No implementation or cross-scenario verdict was established.
 Catalog entries now participate in nested manifest traceability. The synthetic
 catalog tests cover discovery, inference, stable identity and nested references.
 
+The next A preview, `roadmap03-s18cataloga6`, used `auto:developers` and
+returned 409 after two model attempts. No plan was applied. The provider route
+exhausted its attempts, including a budget rejection and an upstream timeout.
+The full three-scenario measurement remains pending.
+
 
 ### Run 1 — `s18a1` (measured the defects)
 

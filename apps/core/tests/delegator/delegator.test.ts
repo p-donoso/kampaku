@@ -6,6 +6,7 @@ import { loadConfig } from "../../src/config.js";
 import { matchAgentStub } from "../../src/delegator/match-agent.js";
 import { decomposeIntentStub } from "../../src/delegator/types.js";
 import { decomposeIntent } from "../../src/delegator/decompose-intent.js";
+import { ModelCallBudgetError } from "../../src/model-broker/call-budget.js";
 import { planAndDelegate } from "../../src/delegator/plan-and-delegate.js";
 import { createDb } from "../../src/persistence/db.js";
 import { AgentStore } from "../../src/persistence/agent-store.js";
@@ -33,6 +34,16 @@ describe("delegator", () => {
       config,
       broker,
     })).rejects.toThrow("LLM planning failed");
+  });
+
+  it("preserves the endpoint reason when a planning budget is exhausted", async () => {
+    const broker = {
+      isAvailable: async () => true,
+      chat: async () => { throw new ModelCallBudgetError("JSON completion", 2, 600000, new Error("upstream budget exhausted")); },
+    } as unknown as Parameters<typeof decomposeIntent>[0]["broker"];
+    await expect(decomposeIntent({
+      intent: "Create a project", projectSlug: "example", agents: [], config: loadConfig({ plannerMode: "llm" }), broker,
+    })).rejects.toThrow("upstream budget exhausted");
   });
 
   function createContext() {

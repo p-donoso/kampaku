@@ -143,6 +143,12 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 ### Roadmap 03 bounded API probe — 2026-12-28
 
+`roadmap03-s24catalog8` repeated the API cuts on fresh data. Missing, failed and
+unreferenced evidence remained blocked on closure. Python and Rust checks exited
+0 with matching evidence fields. The probe used operator-controlled worker
+results. The `auto:developers` chat read returned no assistant message despite
+the CLI exiting 0. No chat or full-suite verdict was established.
+
 Fresh data in `.kampaku/runs/roadmap03-s24catalog5` recorded the API cuts in
 `probe24.json`. Missing checks, failed checks and unrelated evidence blocked
 closure. Uncovered requirements and reasonless deferral returned 409; a

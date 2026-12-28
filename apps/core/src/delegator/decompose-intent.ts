@@ -1,6 +1,7 @@
 import type { AppConfig } from "../config.js";
 import type { AgentRecord } from "../agents/types.js";
 import type { ModelBroker } from "../model-broker/client.js";
+import { ModelCallBudgetError } from "../model-broker/call-budget.js";
 import { expandUntilBudget } from "./expand-phase-leaves.js";
 import {
   granularityPromptBlock,
@@ -270,7 +271,8 @@ export async function decomposeIntent(options: DecomposeIntentOptions): Promise<
   } catch (error) {
     // A budget stop is reported as itself. "LLM planning failed" would send the operator to the endpoint.
     if (error instanceof TurnBudgetExceededError) throw error;
-    const reason = error instanceof Error ? `${error.name}: ${error.message.slice(0, 180)}` : "Unknown model error";
+    const limit = error instanceof ModelCallBudgetError ? 600 : 180;
+    const reason = error instanceof Error ? `${error.name}: ${error.message.slice(0, limit)}` : "Unknown model error";
     throw new Error(`LLM planning failed; no generic fallback plan was created. ${reason}`, { cause: error });
   }
 }
