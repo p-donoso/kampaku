@@ -8,7 +8,7 @@ vi.mock("@kampaku/toolchains", async (importOriginal) => {
     checks: [{ name: "test", command: "example-runner", args: ["verify"] }] });
   return catalog;
 });
-import { discoverProjectToolchain, findToolchainCommand } from "../src/tools/project-toolchain.js";
+import { discoverProjectToolchain, findToolchainCommand, TOOLCHAIN_MARKERS } from "../src/tools/project-toolchain.js";
 import { inferRequiredCheckScripts } from "../src/tools/worker-verification.js";
 
 const root = mkdtempSync(join(tmpdir(), "kampaku-catalog-"));
@@ -16,6 +16,7 @@ afterEach(() => { rmSync(root, { recursive: true, force: true }); });
 
 it("discovers and verifies a catalog entry without a new profile branch", async () => {
   writeFileSync(join(root, "example.manifest"), "");
+  mkdirSync(join(root, "tests"));
   mkdirSync(join(root, "moved"));
   writeFileSync(join(root, "moved", "example.manifest"), "");
   const { packageCheckIdentity } = await import("../src/tools/package-check-identity.js");
@@ -23,6 +24,8 @@ it("discovers and verifies a catalog entry without a new profile branch", async 
   expect(packageCheckIdentity(join(root, "moved"))).toBe(packageCheckIdentity(root));
   const toolchain = await discoverProjectToolchain(root);
   expect(toolchain.profiles.map(profile => profile.id)).toContain("example");
+  expect(toolchain.profiles.map(profile => profile.id)).not.toContain("python");
+  expect(TOOLCHAIN_MARKERS).toContain("example.manifest");
   expect(findToolchainCommand(toolchain, "test")).toMatchObject({
     command: "example-runner", args: ["verify"], evidence: ["example.manifest"],
   });

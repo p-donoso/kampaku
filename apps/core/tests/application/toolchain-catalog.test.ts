@@ -23,6 +23,14 @@ it("uses one catalog entry for context, declared commands and criterion inferenc
   const { buildProjectContext } = await import("../../src/application/project-context.js");
   const { resolveDeclaredCheckCommands } = await import("../../src/application/pm/declared-checks.js");
   const { inferRequiredCheckScripts } = await import("../../src/application/pm/work-item-checks.js");
+  const nestedRoot = join(root, "nested-root");
+  mkdirSync(join(nestedRoot, "nested"), { recursive: true });
+  writeFileSync(join(nestedRoot, "nested", "example.manifest"), "");
+  const { traceabilityOf } = await import("../../src/delegator/check-validation.js");
+  expect(traceabilityOf("`example-runner verify` in `nested/example.manifest` exits 0", "test", nestedRoot))
+    .toEqual({ evidence: "test declared by nested/example.manifest" });
+  expect(traceabilityOf("`npm test` in `nested/example.manifest` exits 0", "test", nestedRoot)).toBeUndefined();
+  expect(traceabilityOf("`example-runner verifying` in `nested/example.manifest` exits 0", "test", nestedRoot)).toBeUndefined();
   const context = buildProjectContext({ id: "p", slug: "p", name: "P", status: "active",
     repositories: [{ url: pathToFileURL(root).href, role: "primary" }], createdAt: "", updatedAt: "" });
   expect(context.repositories[0].toolchains.value).toContain("Example");

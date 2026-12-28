@@ -1,3 +1,4 @@
+import { staticToolchains } from "@kampaku/toolchains";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -92,7 +93,21 @@ function markersSentence(): string {
 }
 
 /** Manifests and entry points a criterion can name the directory of, e.g. `engine/Cargo.toml`. */
-const NAMED_MANIFEST = /(?:^|[\s(`"'])([\w.-]+(?:\/[\w.-]+)*)\/(Cargo\.toml|package\.json|pyproject\.toml|setup\.py|go\.mod|Makefile|justfile)/g;
+const NAMED_MANIFEST = /(?:^|[\s(`"'])([\w.-]+(?:\/[\w.-]+)*)\/([\w.-]+)/g;
+const MANIFEST_NAMES = new Set([
+  "package.json", "pyproject.toml", "setup.py", "setup.cfg", "requirements.txt", "pytest.ini", "tox.ini",
+  "build.gradle", "build.gradle.kts", "Gemfile", "composer.json", "CMakeLists.txt", "build.zig", "Makefile", "justfile",
+  ...staticToolchains.flatMap(profile => profile.manifests),
+]);
+
+function namedManifests(text: string): Array<{ directory: string; path: string }> {
+  return [...text.matchAll(NAMED_MANIFEST)].flatMap(match => {
+    const directory = match[1];
+    const manifest = match[2].replace(/\.+$/, "");
+    if (!MANIFEST_NAMES.has(manifest) || directory.split("/").some(part => part === "." || part === "..")) return [];
+    return [{ directory, path: directory + "/" + manifest }];
+  });
+}
 
 /** Documentation that states a command the project actually runs. */
 const DOCUMENTATION_FILES = [
@@ -194,12 +209,19 @@ export function documentedCommandCheckName(command: string, root: string): strin
  * This is what keeps a polyglot plan honest instead of refused: the root of such a repository declares nothing
  * by design, and the criterion that names `engine/Cargo.toml` is traceable to a file that does.
  */
-function declaredForNamedManifests(criterion: string, root: string): Set<string> {
-  const names = new Set<string>();
-  for (const match of criterion.matchAll(NAMED_MANIFEST)) {
-    const directory = join(root, match[1]);
+function declaredForNamedManifests(criterion: string, root: string): Map<string, Array<{ path: string; command: string }>> {
+  const names = new Map<string, Array<{ path: string; command: string }>>();
+  for (const manifest of namedManifests(criterion)) {
+    const directory = join(root, manifest.directory);
     if (!isDirectory(directory)) continue;
-    for (const declaration of resolveDeclaredCheckCommands(directory)) names.add(declaration.name);
+    for (const declaration of resolveDeclaredCheckCommands(directory, root)) {
+      const filename = manifest.path.slice(manifest.directory.length + 1);
+      if (declaration.evidence !== filename && !declaration.evidence.startsWith(filename + " ") &&
+          !declaration.evidence.startsWith(filename + ",")) continue;
+      const entries = names.get(declaration.name) ?? [];
+      entries.push({ path: manifest.path, command: declaration.command });
+      names.set(declaration.name, entries);
+    }
   }
   return names;
 }
@@ -253,6 +275,11 @@ function commandMentions(criterion: string): string[] {
   return found;
 }
 
+function containsCommand(text: string, command: string): boolean {
+  const escaped = command.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?:^|[\\s\x60"'(])${escaped}(?=$|[\\s\x60"'),.;:])`).test(text);
+}
+
 export function traceabilityOf(
   criterion: string,
   check: string,
@@ -270,9 +297,17 @@ export function traceabilityOf(
     return { evidence: `${match.command} (from ${match.evidence})` };
   }
 
-  if (declaredForNamedManifests(criterion, root).has(check)) {
-    const named = [...criterion.matchAll(NAMED_MANIFEST)].map((match) => `${match[1]}/${match[2]}`);
-    return { evidence: `${check} declared by ${named.find((path) => isDirectory(join(root, path.split("/")[0]))) ?? named[0]}` };
+  const named = declaredForNamedManifests(criterion, root).get(check);
+  if (named?.length) {
+    const baseName = check.split("::").at(-1);
+    const quoted = [...criterion.matchAll(/`([^`\n]+)`/g)].map(part => part[1].trim());
+    const claims = [...quoted, ...commandMentions(criterion)]
+      .filter(span => documentedCommandCheckName(span, root) === baseName ||
+        named.some(entry => span.split(/\s+/)[0] === entry.command.split(/\s+/)[0]));
+    const match = named.find(entry => !claims.length || containsCommand(criterion, entry.command) ||
+      claims.some(span => sameDeclaredCommand(entry.command, span)));
+    if (match) return { evidence: `${check} declared by ${match.path}` };
+    return undefined;
   }
 
   // A criterion that **quotes a command** is a claim about that command, so the checkout has to declare that

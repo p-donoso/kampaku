@@ -172,95 +172,12 @@ The full automated test matrix, typecheck, lint, contracts, documentation, build
 evaluation locks passed on 2026-12-28. The latest core matrix reported 1,563 passed and 2 skipped.
 The automated evaluation locks reported 457 passed and 1 skipped.
 
-**Live evaluation remains pending.** On `4c56155`, bounded isolated attempts at
-[18](../eval/18-language-agnostic.md) and [19](../eval/19-brownfield-and-legacy.md)
-did not produce a complete verifiable result with local models, including Colibri.
-The guided Colibri legacy run changed both files and passed the original runner,
-but altered zero-value handling and left its first item blocked. A model-free [discovery probe](../eval/18-language-agnostic.md)
-verified declared commands on the scenario checkouts. The
-[24 API probe](../eval/24-execution-assurance.md) passed cuts 1–8, including
-actual Python and Rust checks, using an operator-controlled worker. CLI, web and HTTP agreed, and retry history was retained.
-The chat read timed out and full fixture coverage remains unverified. No fresh full-suite verdict is
-claimed. F-003 retains its historical disposition and requires fresh suite
-evidence for this deliverable. Issue #5 remains open.
+Static toolchains share a catalog for Core discovery, Worker execution, criterion
+inference and package identity. Nested manifest references use the same catalog.
+Synthetic catalog entries are covered by Core and Worker tests.
 
-On 2026-12-28, bounded attempts with FreeLLMAPI `auto:developers` confirmed
-the tool-call smoke but did not complete the live 18 or 19 planning runs.
-Suite 24's API cuts passed with an operator-controlled worker; its chat read
-timed out. The 18 discovery probe also identified missing `setup.cfg` Python
-provenance. The manifest table now records it. Core and worker now require
-explicit pytest evidence before offering pytest, and Poetry alone no longer
-implies additional checks. Regression tests cover both findings.
-
-The live suite and F-003 checkboxes remain open pending fresh complete results.
-
-The updated automated matrix passed on 2026-12-28. Core reported 1,567 passed
-and 2 skipped; evaluation locks reported 457 passed and 1 skipped.
-
-A subsequent [streaming probe](../eval/18-language-agnostic.md) returned a
-valid scenario A preview with `make check` through `auto:developers`.
-The plan was not applied and three proposed agent slugs were refused.
-This does not close the live evidence gate.
-
-The [19 streaming preview](../eval/19-brownfield-and-legacy.md) reached
-validation and was refused for missing separate before-change evidence.
-The [18 B and C previews](../eval/18-language-agnostic.md) also remain
-unresolved. The fresh suite gate is still open.
-
-The plan-repair prompt now retains the defect reproduction directive after
-the 19 validation failure. An automated regression covers the prompt.
-
-A subsequent [24 streaming chat read](../eval/24-execution-assurance.md)
-reported cut 1's blocked status and missing evidence using the project and
-job ledger tools. This adds one chat read to the API probe, without a full
-suite verdict.
-
-The `s19streamfix3` preview still failed on recognition of read-only
-reproduction evidence. The validator now covers the observed wording with
-automated regression tests. A fresh successful live plan remains unverified.
-
-The subsequent `s19streamfix4` preview passed validation with two leaves.
-Its one-file fix restriction may omit one of the fixture's two defects.
-No implementation was applied. The full live gate remains open.
-
-The isolated 19 reproduction job succeeded, but closure refused its
-unchanged-files criterion. The platform now verifies that explicit claim
-against the named local Git revision. The recorded criterion was checked
-locally; the complete legacy fix remains unverified.
-
-Re-deciding the recorded reproduction against the updated platform closed it
-without manual acceptance. The isolated implementation was dispatched.
-The full automated matrix passed with 1,569 core tests and 2 skipped.
-
-The implementation job failed with no diff after the developers-profile
-provider attempts were exhausted. The after-change check remains unproven.
-
-Static toolchains now share a catalog for Core discovery, Worker execution and
-criterion inference. A synthetic entry is covered by tests in both applications.
-The automated matrix passed on 2026-12-28, with 1,570 Core tests passed and 2
-skipped. Evaluation locks passed with 458 tests and 1 skipped. The live gates
-remain open.
-
-Fresh isolated 24 API probe on 2026-12-28 rejected missing, failed and unrelated
-evidence, uncovered requirements, unexplained deferral and an active-job
-requeue. Python and Rust checks exited 0 with matching evidence fields.
-The probe did not cover all chat and web surfaces or establish a full verdict.
-
-A fresh 19 preview through `auto:developers` was refused after repair for a
-reproduction leaf that also claimed a future file. The planner now explicitly
-keeps repair paths in the later leaf. A live recheck remains necessary.
-
-Freshness is covered by `project-context.test.ts`. Package moves are covered
-by both `stable-package-checks.test.ts` suites. Discovery is bounded by the
-Core scan limits and the Worker depth and directory limits. Catalog manifests
-also participate in package identity.
-
-The fresh 18 A preview exposed a false future-file dependency on a read-only
-verification leaf. Validation now uses the dispatch write policy and recognizes
-explicit inspection of existing paths. A regression failed before the fix and
-passes afterwards. The B and C previews were refused by the model router.
-
-The 18 A recheck and B/C previews could not complete through
-`auto:developers`. The 19 recheck also received no assistant message after
-provider timeouts. A bounded retry of the previously approved implementation
-failed without a diff. These attempts do not close the live gate or F-003.
+Python discovery requires explicit test-runner evidence. Read-only inspections
+are excluded from future-file producers, using the dispatch write policy.
+Reproduction planning keeps before-change observations separate from repair
+paths. See [18](../eval/18-language-agnostic.md), [19](../eval/19-brownfield-and-legacy.md)
+and [24](../eval/24-execution-assurance.md) for measured evidence and verdicts.

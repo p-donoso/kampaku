@@ -111,6 +111,7 @@ registry blacklist entry, not a product row. The mutation on B is real and visib
 
 | Test | Locks | Status |
 |------|-------|--------|
+| `apps/core/tests/model-broker/invalid-response.test.ts`, `apps/worker/tests/openai-compatible-chat.test.ts` | Missing assistant messages fail clearly and retry only within the configured budget | Regression verified red before fix |
 | `apps/core/tests/eval/eval-provider-fidelity.test.ts` | Tool-derived inventory (`list_projects`), wrong-slug miss with slugs listed, post-mutation continuity, the tool-capability probe and its stated gap, model drift, the environment's precedence, and a claimed write in a turn of reads | **18 cases, green.** 6 verified red without the fix (`Cannot find module … list-projects.js` for the module absent; then `expected [ 'get_project', …(19) ] to deeply equal …`, `expected 'Project "nope" not found.' to match /The projects that do exist/`, and three `resolveModelProviderSettingsWithPrecedence` failures with the old precedence restored) |
 | `apps/core/tests/application/model-provider-settings.test.ts` | The precedence, inverted: the environment wins, and the save path names the pin | Green; its old assertion **required** the defect (BOARD F-026) and was inverted rather than deleted |
 | `apps/core/tests/eval/eval-orchestrator-contract.test.ts` | Every front-office tool the prompt names is reachable, and `list_projects` is in the allowlist | Green (13 cases) |
