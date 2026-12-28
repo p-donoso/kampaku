@@ -51,7 +51,7 @@ describe("a project records the toolchain its checkout declares", () => {
   it("discovers the checkout's own checks and persists them on the project", () => {
     const { store, pmStore, agentStore } = setup();
     const node = checkout("node", {
-      "package.json": JSON.stringify({ name: "demo", scripts: { test: "node --test", lint: "eslint ." } }),
+      "package.json": JSON.stringify({ name: "demo", packageManager: "npm@10", scripts: { test: "node --test", lint: "eslint ." } }),
     });
 
     const project = createProject(store, {
@@ -74,7 +74,7 @@ describe("a project records the toolchain its checkout declares", () => {
 
   it("recomputes the toolchain when the linked repository changes", () => {
     const { store, agentStore } = setup();
-    const first = checkout("first", { "package.json": JSON.stringify({ scripts: { test: "node --test" } }) });
+    const first = checkout("first", { "package.json": JSON.stringify({ packageManager: "npm@10", scripts: { test: "node --test" } }) });
     const second = checkout("second", {
       Makefile: "check:\n\tpython3 -m unittest\n",
       "pyproject.toml": "[project]\nname = \"demo\"\n",

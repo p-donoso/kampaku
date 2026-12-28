@@ -57,7 +57,7 @@ function makeFixture(): Fixture {
     root,
     "package.json",
     JSON.stringify(
-      { name: "tiny-cli", version: "1.0.0", scripts: { test: "node --test" } },
+      { name: "tiny-cli", version: "1.0.0", packageManager: "npm@10", scripts: { test: "node --test" } },
       null,
       2,
     ),
