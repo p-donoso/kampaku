@@ -77,3 +77,9 @@ package's declaration before execution. An unscoped check retains the
 repository-wide behavior. Unknown checks require an operator decision.
 Generated development setup pages list the directory and evidence. Refreshing
 a generated page preserves any subsequent operator edits.
+Planning and verification use the repository named by each leaf. An unknown
+repository is never replaced with the primary checkout. Development setup
+uses the same local repository for its path and its commands.
+
+The [repository selection tests](../../apps/core/tests/pm/scoped-repository-verification.test.ts)
+cover different checks in linked repositories, missing checks and wiki provenance.
