@@ -2,11 +2,11 @@
 
 ## Roadmap 03 — 2026-12-28
 
-Platform `4c56155` has the implementation and automated locks. Suite 24's isolated
-API probe passed cuts 1–8 with operator-controlled worker results. CLI, web and HTTP
-agreed, and retry history remained intact. The chat read timed out. Colibri attempts
-for 18 and 19 did not establish complete suite verdicts. See the bounded remeasurement sections in the owning suites.
-Issue #5 remains open until fresh suite evidence supports closure of F-003.
+The latest isolated 24 API probe covered cuts 1–8 with operator-controlled worker
+results. Its `auto:developers` chat read returned no assistant message. Fresh 18
+and 19 previews returned 409 after model attempts. No full verdict was established.
+See the bounded remeasurement sections in the owning suites. Issue #5 remains
+open until fresh suite evidence supports closure of F-003.
 
 ## Historical assessment — 2026-12-11
 
