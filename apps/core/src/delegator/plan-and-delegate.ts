@@ -22,7 +22,7 @@ import { assertTurnBudget, type TurnDeadline } from "../agents/runtime/turn-budg
 import { expandUntilBudget } from "./expand-phase-leaves.js";
 import { inferProjectLeadSlug, matchAgentsBatch } from "./match-agent.js";
 import { assessPlanRoster, type PlanRosterFinding } from "./roster-validation.js";
-import { assessPlanChecks, declarationsOf, linkedFileCheckout, type PlanCheckFinding } from "./check-validation.js";
+import { assessPlanChecks, assessProjectPlanChecks, declarationsOf, linkedFileCheckout, type PlanCheckFinding } from "./check-validation.js";
 import { resolvePlanGranularity, type PlanGranularity } from "./plan-granularity.js";
 import {
   dropInvalidLeaves,
@@ -402,13 +402,17 @@ export async function planAndDelegate(
   // A model's vague acceptance statement can be made actionable with the checkout's own gate.
   // Keep the original criterion and never invent a command when the checkout declares none.
   const attachDeclaredEvidence = (candidate: PlannedProject): PlannedProject => {
-    if (!declaredCheck || approvedPreview || plannerUsed !== "llm") return candidate;
+    if ((!declaredCheck && !existingProject?.projectContext) || approvedPreview || plannerUsed !== "llm") return candidate;
     const leaves = new Set(plannedLeaves(candidate.work_items));
     return { ...candidate, work_items: candidate.work_items.map(item => {
       if (!leaves.has(item)) return item;
       const criteria = item.acceptance_criteria ?? [];
       const paths = impliedDeliverablePaths({ title: item.title, description: item.description });
-      const chosen = savedChecks ? preferredProjectChecks(savedChecks, paths)[0] : firstCheck;
+      const repository = existingProject && resolveRepositoryReference(existingProject, item.repository);
+      const itemChecks = existingProject?.projectContext
+        ? repository ? persistedProjectChecks(existingProject, repository.url) : []
+        : savedChecks;
+      const chosen = itemChecks ? preferredProjectChecks(itemChecks, paths)[0] : firstCheck;
       if (!chosen) return item;
       const checkName = chosen.directory ? chosen.name : chosen.command;
       const evidence = chosen.directory
@@ -506,11 +510,14 @@ export async function planAndDelegate(
   // `python3 -m unittest discover -s tests -v` on a repository with no `tests/` directory.
   const linkedRepositoryUrl = ctx.store.getProjectBySlug(prospectiveSlug)?.repositories[0]?.url;
   const linkedCheckout = linkedFileCheckout(linkedRepositoryUrl);
-  let checks = assessPlanChecks(preparedPlan.work_items, {
+  const assessChecks = (items: PlannedWorkItem[]) => existingProject?.projectContext
+    ? assessProjectPlanChecks(items, existingProject)
+    : assessPlanChecks(items, {
     checkoutPath: linkedCheckout,
     repositoryLabel: linkedRepositoryUrl,
     persistedChecks: savedChecks,
   });
+  let checks = assessChecks(preparedPlan.work_items);
   // **A plan that names a check the checkout does not declare gets one repair pass before preview.** Measured
   // 2026-12-22 on suite 25 `s25r56` beat 3: the lead previewed and approved two plans whose criteria still
   // carried `go test -v -run Integration` beside a checkout declaring only make check/go build; apply refused
@@ -557,11 +564,7 @@ export async function planAndDelegate(
           agentStore: ctx.agentStore,
         });
         const candidateWithRoster = { ...candidate, work_items: candidateRoster.workItems };
-        const candidateChecks = assessPlanChecks(candidateWithRoster.work_items, {
-          checkoutPath: linkedCheckout,
-          repositoryLabel: linkedRepositoryUrl,
-          persistedChecks: savedChecks,
-        });
+        const candidateChecks = assessChecks(candidateWithRoster.work_items);
         if (candidateChecks.findings.length < checks.findings.length) {
           preparedPlan = candidateWithRoster;
           roster = candidateRoster;
@@ -706,7 +709,7 @@ export async function planAndDelegate(
     // stays the operator's to answer.
     if (checks.declaresNothing) {
       problems.push(
-        `This checkout declares no check at all: nothing in ${linkedRepositoryUrl ?? linkedCheckout ?? "the repository"} ` +
+        `This checkout declares no check at all: nothing in ${checks.repositoriesWithoutChecks?.join(", ") ?? linkedRepositoryUrl ?? linkedCheckout ?? "the repository"} ` +
           `declares one, and a plan cannot establish the check it is then judged by. Ask the emperor which command ` +
           `proves this change, record the answer, and apply again. Nothing was persisted.`,
       );

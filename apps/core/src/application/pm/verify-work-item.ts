@@ -1,4 +1,5 @@
 import { persistedProjectChecks } from "./project-checks.js";
+import { resolveRepositoryReference } from "./plan-repositories.js";
 import { currentProjectContext } from "../project-context.js";
 /**
  * @module application/pm/verify-work-item
@@ -508,11 +509,11 @@ export interface VerifyWorkItemContext {
 }
 
 /** The repository a project's work lives in, as a path, when a `file://` link states one. */
-export function projectRepositoryPath(project: ProjectRecord | undefined): string | undefined {
-  const primary = project?.repositories?.[0];
-  if (!primary || !primary.url.startsWith("file://")) return undefined;
+export function projectRepositoryPath(project: ProjectRecord | undefined, reference?: string): string | undefined {
+  const repository = project && resolveRepositoryReference(project, reference);
+  if (!repository || !repository.url.startsWith("file://")) return undefined;
   try {
-    return fileURLToPath(primary.url);
+    return fileURLToPath(repository.url);
   } catch {
     return undefined;
   }
@@ -543,11 +544,12 @@ export function verifyWorkItem(
     );
   }
 
-  const repositoryPath = projectRepositoryPath(context.project);
+  const repository = context.project && resolveRepositoryReference(context.project, item.repository);
+  const repositoryPath = projectRepositoryPath(context.project, item.repository);
   const statusBefore = item.status;
   const now = input.now ?? (() => new Date().toISOString());
   const savedChecks = context.project?.projectContext
-    ? persistedProjectChecks({ ...context.project, projectContext: currentProjectContext(context.project) })
+    ? repository ? persistedProjectChecks({ ...context.project, projectContext: currentProjectContext(context.project) }, repository.url) : []
     : undefined;
   const plan = planVerification(item, repositoryPath, savedChecks);
   if (!repositoryPath || !existsSync(repositoryPath) || !statSync(repositoryPath).isDirectory()) {

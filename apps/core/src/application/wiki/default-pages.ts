@@ -28,22 +28,22 @@ import type { WikiStore } from "../../persistence/wiki-store.js";
  * about running a project true.
  */
 
-function localPathOf(repositories: Array<{ url?: string }> | undefined): string | undefined {
+function localRepositoryOf(repositories: Array<{ url?: string }> | undefined): { path: string; url: string } | undefined {
   for (const repository of repositories ?? []) {
     const url = repository.url?.trim();
     if (!url) continue;
     if (url.startsWith("file://")) {
-      try { return fileURLToPath(url); } catch { continue; }
+      try { return { path: fileURLToPath(url), url }; } catch { continue; }
     }
   }
   return undefined;
 }
 
 function devSetupMarkdown(repositories: Array<{ url?: string; role?: string }> | undefined, project?: ProjectRecord): string {
-  const localPath = localPathOf(repositories);
+  const local = localRepositoryOf(repositories);
   const lines: string[] = ["# Development setup", ""];
 
-  if (!localPath) {
+  if (!local) {
     lines.push(
       "This project has no local checkout linked yet, so its build and test commands are **not known**.",
       "Nothing is listed here rather than a guess: link the repository this project lives in and this page can",
@@ -53,8 +53,9 @@ function devSetupMarkdown(repositories: Array<{ url?: string; role?: string }> |
     return lines.join("\n");
   }
 
+  const localPath = local.path;
   const commands = project?.projectContext
-    ? persistedProjectChecks({ ...project, projectContext: currentProjectContext(project) })
+    ? persistedProjectChecks({ ...project, projectContext: currentProjectContext(project) }, local.url)
     : resolveDeclaredCheckCommands(localPath);
   if (commands.length === 0) {
     lines.push(

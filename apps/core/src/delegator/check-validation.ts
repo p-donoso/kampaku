@@ -3,6 +3,9 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inferRequiredCheckScripts } from "../application/pm/work-item-checks.js";
 import { resolveDeclaredCheckCommands, type DeclaredCheckCommand } from "../application/pm/declared-checks.js";
+import { persistedProjectChecks } from "../application/pm/project-checks.js";
+import { resolveRepositoryReference } from "../application/pm/plan-repositories.js";
+import type { ProjectRecord } from "../persistence/store.js";
 import { isContainerPlannedItem, type PlannedWorkItem } from "./types.js";
 
 /**
@@ -62,6 +65,7 @@ export interface PlanCheckAssessment {
   summary?: string;
   /** True when the checkout states no check anywhere — the case that must become a question, not a default. */
   declaresNothing: boolean;
+  repositoriesWithoutChecks?: string[];
 }
 
 /**
@@ -368,7 +372,7 @@ function plannedManifestCheck(items: PlannedWorkItem[], check: string, criterion
  */
 export function assessPlanChecks(
   items: PlannedWorkItem[],
-  options: { checkoutPath?: string; repositoryLabel?: string; persistedChecks?: DeclaredCheckCommand[] },
+  options: { checkoutPath?: string; repositoryLabel?: string; persistedChecks?: DeclaredCheckCommand[]; allItems?: PlannedWorkItem[] },
 ): PlanCheckAssessment {
   const checkoutPath = options.checkoutPath;
   if (!checkoutPath || !existsSync(checkoutPath)) {
@@ -382,11 +386,11 @@ export function assessPlanChecks(
   const findings: PlanCheckFinding[] = [];
 
   for (const item of items) {
-    if (isContainerPlannedItem(item, items)) continue;
+    if (isContainerPlannedItem(item, options.allItems ?? items)) continue;
     for (const criterion of item.acceptance_criteria ?? []) {
       for (const check of inferRequiredCheckScripts(criterion)) {
         if (traceabilityOf(criterion, check, checkoutPath, options.persistedChecks)) continue;
-        if (!declaresNothing && plannedManifestCheck(items, check, criterion)) continue;
+        if (!declaresNothing && plannedManifestCheck(options.allItems ?? items, check, criterion)) continue;
         const detail = declaresNothing
           ? `This repository states no check at all: nothing in ${label} declares one — no ${markersSentence()}. ` +
             `The leaf "${item.title}" requires a \`${check}\` check through the criterion "${criterion}", and no ` +
@@ -418,6 +422,34 @@ export function assessPlanChecks(
       ].join(", ")}.`;
 
   return { findings, summary, declaresNothing };
+}
+
+/** Validate each leaf against the persisted checks of its own linked repository. */
+export function assessProjectPlanChecks(items: PlannedWorkItem[], project: ProjectRecord): PlanCheckAssessment {
+  const groups = new Map<string, { repository: NonNullable<ReturnType<typeof resolveRepositoryReference>>; items: PlannedWorkItem[] }>();
+  for (const item of items) {
+    const repository = resolveRepositoryReference(project, item.repository);
+    if (!repository) continue;
+    const group = groups.get(repository.url) ?? { repository, items: [] };
+    group.items.push(item);
+    groups.set(repository.url, group);
+  }
+  const assessments = [...groups.values()].map(({ repository, items: group }) => ({ repository, group, assessment: assessPlanChecks(group, {
+    checkoutPath: linkedFileCheckout(repository.url),
+    repositoryLabel: repository.url,
+    persistedChecks: persistedProjectChecks(project, repository.url),
+    allItems: items,
+  }) }));
+  const findings = assessments.flatMap(({ assessment }) => assessment.findings);
+  const summaries = assessments.flatMap(({ assessment }) => assessment.summary ? [assessment.summary] : []);
+  const repositoriesWithoutChecks = assessments.filter(({ assessment, group }) =>
+    assessment.declaresNothing && group.some(item => !isContainerPlannedItem(item, items))).map(({ repository }) => repository.url);
+  return {
+    findings,
+    declaresNothing: repositoriesWithoutChecks.length > 0,
+    ...(repositoriesWithoutChecks.length ? { repositoriesWithoutChecks } : {}),
+    ...(summaries.length ? { summary: summaries.join("\n") } : {}),
+  };
 }
 
 /** The declared checks of a checkout, for callers that need to report them next to a verdict. */
