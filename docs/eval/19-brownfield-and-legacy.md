@@ -940,3 +940,7 @@ attempts. No plan was applied. Core now retries responses without an assistant
 message inside the configured budget, and the worker handles the same case
 within its initial attempts. Automated tests cover both paths. A successful
 live repair remains unverified.
+
+With a 2,048-token output cap, `roadmap03-s19catalog6` also returned 409.
+The endpoint supplied no assistant message after two attempts. The planning
+error now retains the endpoint reason for bounded budget failures.
