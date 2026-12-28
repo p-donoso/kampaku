@@ -1,3 +1,4 @@
+import { catalogChecksIn } from "@kampaku/toolchains";
 import { scopedCheckNames } from "./project-checks.js";
 /**
  * Check names a criterion can require, and the commands from any toolchain that require them.
@@ -90,6 +91,9 @@ export function inferRequiredCheckScripts(text: string): string[] {
   const unscopedText = text.replace(/[\w.-]+(?:\/[\w.-]+)*::(?:test:e2e|test|lint|build|typecheck)/g, "");
   for (const { pattern, script } of SCRIPT_PATTERNS) {
     if (pattern.test(unscopedText) && !scoped.some(name => name.split("::")[1] === script)) found.add(script);
+  }
+  for (const script of catalogChecksIn(unscopedText)) {
+    if (!scoped.some(name => name.split("::")[1] === script)) found.add(script);
   }
   return [...found];
 }

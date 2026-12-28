@@ -1,0 +1,51 @@
+[
+  {
+    "id": "rust",
+    "language": "Rust",
+    "manifests": ["Cargo.toml"],
+    "checks": [
+      { "name": "test", "command": "cargo", "args": ["test"] },
+      { "name": "build", "command": "cargo", "args": ["build"] },
+      { "name": "typecheck", "command": "cargo", "args": ["check"] }
+    ]
+  },
+  {
+    "id": "go",
+    "language": "Go",
+    "manifests": ["go.mod"],
+    "checks": [
+      { "name": "test", "command": "go", "args": ["test", "./..."] },
+      { "name": "build", "command": "go", "args": ["build", "./..."] },
+      { "name": "lint", "command": "go", "args": ["vet", "./..."] }
+    ]
+  },
+  {
+    "id": "maven",
+    "language": "Java",
+    "manifests": ["pom.xml"],
+    "checks": [
+      { "name": "test", "command": "mvn", "args": ["-q", "verify"] },
+      { "name": "build", "command": "mvn", "args": ["-q", "-DskipTests", "package"] }
+    ]
+  },
+  {
+    "id": "elixir",
+    "language": "Elixir",
+    "manifests": ["mix.exs"],
+    "checks": [
+      { "name": "test", "command": "mix", "args": ["test"] },
+      { "name": "build", "command": "mix", "args": ["compile"] },
+      { "name": "install", "command": "mix", "args": ["deps.get"] }
+    ]
+  },
+  {
+    "id": "dart",
+    "language": "Dart",
+    "manifests": ["pubspec.yaml"],
+    "checks": [
+      { "name": "test", "command": "dart", "args": ["test"] },
+      { "name": "build", "command": "dart", "args": ["analyze"] },
+      { "name": "install", "command": "dart", "args": ["pub", "get"] }
+    ]
+  }
+]

@@ -234,3 +234,9 @@ The full automated matrix passed with 1,569 core tests and 2 skipped.
 
 The implementation job failed with no diff after the developers-profile
 provider attempts were exhausted. The after-change check remains unproven.
+
+Static toolchains now share a catalog for Core discovery, Worker execution and
+criterion inference. A synthetic entry is covered by tests in both applications.
+The automated matrix passed on 2026-12-28, with 1,570 Core tests passed and 2
+skipped. Evaluation locks passed with 458 tests and 1 skipped. The live gates
+remain open.

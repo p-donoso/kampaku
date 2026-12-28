@@ -15,10 +15,11 @@
  * 1. **Evidence or nothing.** A command is only offered when the file that justifies it exists, and
  *    each command carries that justification. A `Makefile` without a `test` target yields no `test`
  *    command, and the reason is reported as a near miss.
- * 2. **Adding a language is data.** A new toolchain is a row in {@link PROFILES}, not a branch in the
+ * 2. **Adding a language is data.** A static toolchain is a row in the shared catalog, not a branch in the
  *    execution path.
  */
 
+import { staticToolchains } from "@kampaku/toolchains";
 import { execFile } from "node:child_process";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
@@ -266,47 +267,17 @@ const PROFILES: Profile[] = [
       return { evidence, commands };
     },
   },
-  {
-    id: "rust",
+  ...staticToolchains.map((profile): Profile => ({
+    id: profile.id,
     detect: async (root) => {
-      if (!(await exists(join(root, "Cargo.toml")))) return null;
-      return {
-        evidence: ["Cargo.toml"],
-        commands: [
-          { name: "test", command: "cargo", args: ["test"], evidence: ["Cargo.toml"] },
-          { name: "build", command: "cargo", args: ["build"], evidence: ["Cargo.toml"] },
-          { name: "typecheck", command: "cargo", args: ["check"], evidence: ["Cargo.toml"] },
-        ],
-      };
+      const evidence: string[] = [];
+      for (const manifest of profile.manifests) {
+        if (await exists(join(root, manifest))) evidence.push(manifest);
+      }
+      if (!evidence.length) return null;
+      return { evidence, commands: profile.checks.map(check => ({ ...check, evidence })) };
     },
-  },
-  {
-    id: "go",
-    detect: async (root) => {
-      if (!(await exists(join(root, "go.mod")))) return null;
-      return {
-        evidence: ["go.mod"],
-        commands: [
-          { name: "test", command: "go", args: ["test", "./..."], evidence: ["go.mod"] },
-          { name: "build", command: "go", args: ["build", "./..."], evidence: ["go.mod"] },
-          { name: "lint", command: "go", args: ["vet", "./..."], evidence: ["go.mod"] },
-        ],
-      };
-    },
-  },
-  {
-    id: "maven",
-    detect: async (root) => {
-      if (!(await exists(join(root, "pom.xml")))) return null;
-      return {
-        evidence: ["pom.xml"],
-        commands: [
-          { name: "test", command: "mvn", args: ["-q", "verify"], evidence: ["pom.xml"] },
-          { name: "build", command: "mvn", args: ["-q", "-DskipTests", "package"], evidence: ["pom.xml"] },
-        ],
-      };
-    },
-  },
+  })),
   {
     id: "gradle",
     detect: async (root) => {
@@ -324,20 +295,6 @@ const PROFILES: Profile[] = [
         commands: [
           { name: "test", command, args: ["test"], evidence },
           { name: "build", command, args: ["build", "-x", "test"], evidence },
-        ],
-      };
-    },
-  },
-  {
-    id: "elixir",
-    detect: async (root) => {
-      if (!(await exists(join(root, "mix.exs")))) return null;
-      return {
-        evidence: ["mix.exs"],
-        commands: [
-          { name: "test", command: "mix", args: ["test"], evidence: ["mix.exs"] },
-          { name: "build", command: "mix", args: ["compile"], evidence: ["mix.exs"] },
-          { name: "install", command: "mix", args: ["deps.get"], evidence: ["mix.exs"] },
         ],
       };
     },
@@ -400,20 +357,6 @@ const PROFILES: Profile[] = [
         }
       }
       return { evidence: ["composer.json"], commands };
-    },
-  },
-  {
-    id: "dart",
-    detect: async (root) => {
-      if (!(await exists(join(root, "pubspec.yaml")))) return null;
-      return {
-        evidence: ["pubspec.yaml"],
-        commands: [
-          { name: "test", command: "dart", args: ["test"], evidence: ["pubspec.yaml"] },
-          { name: "build", command: "dart", args: ["analyze"], evidence: ["pubspec.yaml"] },
-          { name: "install", command: "dart", args: ["pub", "get"], evidence: ["pubspec.yaml"] },
-        ],
-      };
     },
   },
   {
