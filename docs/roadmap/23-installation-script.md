@@ -81,3 +81,7 @@ It must report the supported platform and prerequisites accurately.
 ## Risks and open decisions
 
 - [ ] Decide which release artifacts and operating systems the installer supports.
+
+## Delivery record
+
+Pending delivery.
