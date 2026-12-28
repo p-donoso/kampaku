@@ -1,7 +1,8 @@
 import { and, eq, desc, inArray } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import { v4 as uuidv4 } from "uuid";
-import type { Db } from "./db.js";
+import { sqliteFor, type Db } from "./db.js";
+import { bindProjectFolder } from "./project-folder.js";
 import { BaseStore } from "./base-store.js";
 import {
   bootstrapState,
@@ -364,6 +365,10 @@ export class Store extends BaseStore {
     } catch { return undefined; }
   }
 
+  persistProjectInFolder(projectId: string, folder: string) {
+    return bindProjectFolder(sqliteFor(this.db), projectId, folder);
+  }
+
   createProject(project: ProjectRecord): ProjectRecord {
     this.db.insert(projects).values({
       id: project.id,
@@ -443,8 +448,10 @@ export class Store extends BaseStore {
       throw new ProjectStoreError("The default project cannot be deleted.", "FORBIDDEN");
     }
 
-    this.deleteGoalsByProject(project.id);
-    this.db.delete(projects).where(eq(projects.id, project.id)).run();
+    this.db.transaction(() => {
+      this.deleteGoalsByProject(project.id);
+      this.db.delete(projects).where(eq(projects.id, project.id)).run();
+    });
     this.recordEvent("project.deleted", project.id, { projectId: project.id, slug: project.slug });
   }
 

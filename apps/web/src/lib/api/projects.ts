@@ -188,3 +188,38 @@ export function submitIntent(input: {
     body: JSON.stringify(input),
   });
 }
+
+export interface ProjectFolderStatus {
+  folder: string | null;
+  dirty: boolean;
+  error: string | null;
+  snapshotId: string | null;
+}
+
+export function getProjectFolderStatus(project: string): Promise<ProjectFolderStatus> {
+  return fetchJson(`/api/v1/projects/${encodeURIComponent(project)}/folder-persistence`);
+}
+
+export function bindProjectFolder(project: string, folder: string): Promise<ProjectFolderStatus> {
+  return fetchJson(`/api/v1/projects/${encodeURIComponent(project)}/folder-persistence`, {
+    method: "POST",
+    body: JSON.stringify({ folder }),
+  });
+}
+
+export function importProjectFolder(folder: string): Promise<{ project: ProjectRecord }> {
+  return fetchJson("/api/v1/projects/import-folder", {
+    method: "POST",
+    body: JSON.stringify({ folder }),
+  });
+}
+
+export function unbindProjectFolder(project: string): Promise<ProjectFolderStatus> {
+  return fetchJson(`/api/v1/projects/${encodeURIComponent(project)}/folder-persistence/unbind`, {
+    method: "POST",
+  });
+}
+
+export function retryProjectFolder(project: string): Promise<ProjectFolderStatus> {
+  return fetchJson(`/api/v1/projects/${encodeURIComponent(project)}/folder-persistence/retry`, { method: "POST" });
+}

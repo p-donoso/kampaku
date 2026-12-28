@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
-import { isAbsolute } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { v4 as uuidv4 } from "uuid";
 import type { AppConfig } from "../config.js";
@@ -13,11 +13,13 @@ import {
   syncPlatformTeamSkills,
 } from "./bootstrap/kampaku-platform-team.js";
 import {
+  assertPathWritable,
   bootstrapFilesystemSettings,
   getFilesystemSettings,
   isPathWithinFolder,
 } from "./settings/filesystem.js";
 import { AgentStore } from "../persistence/agent-store.js";
+import { isPortableUuid } from "../persistence/project-portability.js";
 import type { Db } from "../persistence/db.js";
 import {
   SkillStore,
@@ -334,6 +336,24 @@ export function createProject(
     );
   }
 
+  // Publish new projects to the first linked checkout the operator has granted for writing.
+  // Remote repositories and ungranted paths remain available for later explicit binding.
+  const filesystem = getFilesystemSettings(store);
+  const folder = repositories.flatMap((repository) => {
+    if (!repository.url.startsWith("file://")) return [];
+    try {
+      const path = fileURLToPath(repository.url);
+      assertPathWritable(path, filesystem);
+      return [path];
+    } catch { return []; }
+  })[0];
+  if (folder && input.id && !isPortableUuid(input.id)) {
+    throw new ProjectStoreError("Portable projects require a UUID identity.", "VALIDATION");
+  }
+  if (folder && existsSync(join(folder, ".kampaku", "manifest.json"))) {
+    throw new ProjectStoreError("This folder already contains project state. Import it instead.", "CONFLICT");
+  }
+
   const project: ProjectRecord = {
     id: input.id ?? uuidv4(),
     slug,
@@ -354,14 +374,12 @@ export function createProject(
   // files a stranger needs. Reported back rather than assumed, so the reply can say what was written.
   const repoBootstrap = seedNewCheckout(repositories, project.name, input.stack);
 
-  // Linking goes through `updateProject` so the agent-store write path is the same one every other
-  // surface uses, rather than a second implementation of "attach a lead".
-  if (leadSlug && agentStore) {
-    const linked = updateProject(store, agentStore, created.slug, { project_lead_slug: leadSlug });
-    return repoBootstrap ? { ...linked, repoBootstrap } : linked;
-  }
-
-  return repoBootstrap ? { ...created, repoBootstrap } : created;
+  // Linking goes through `updateProject` so all entry points use the same lead validation.
+  const linked = leadSlug && agentStore
+    ? updateProject(store, agentStore, created.slug, { project_lead_slug: leadSlug })
+    : created;
+  if (folder) store.persistProjectInFolder(created.id, folder);
+  return repoBootstrap ? { ...linked, repoBootstrap } : linked;
 }
 
 /**

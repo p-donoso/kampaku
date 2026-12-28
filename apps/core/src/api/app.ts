@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { registerProjectFolderRoutes } from "./project-folder-routes.js";
 import type { AppConfig } from "../config.js";
 import { createGoal, getGoalAudit, listGoals } from "../application/goals.js";
 import { getHealth } from "../application/health.js";
@@ -97,6 +98,8 @@ export function createApp(
    * rather than 201 if it is ever reached without one.
    */
   app.use("*", createBodyFieldGuard(() => app.routes));
+
+  registerProjectFolderRoutes(app, store, db);
 
   app.get("/api/v1/health", (c) => c.json(getHealth()));
   app.get("/health", (c) => c.json(getHealth()));

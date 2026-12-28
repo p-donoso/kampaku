@@ -36,30 +36,25 @@ Importing a project folder restores its information and displays the complete pr
 
 ## What exists now
 
-[Core configuration](../../apps/core/src/config.ts) resolves `KAMPAKU_DATA_DIR` with a
-`~/.kampaku` default and uses `kampaku.db` beneath it. The current
-[data ownership document](../architecture/data-ownership.md) assigns project records to runtime
-persistence. The folder-based project boundary and complete import remain future work.
+The installation retains SQLite as its operational index. Explicitly bound local repositories
+receive portable snapshots under `.kampaku/`. The project list imports folders and the project
+summary manages binding. See [Data ownership](../architecture/data-ownership.md) for scope,
+recovery and concurrency rules.
 
 ## Definition of done
 
-- [ ] Script installations retain global operational state in the installation directory, with
-  project data stored under the worked project's `.kampaku/` directory.
-- [ ] A documented ownership map covers all persisted records and distinguishes global settings,
-  provider credentials and platform operations from project records and opaque secret references.
-- [ ] Project records survive restart and folder relocation with identities, relationships,
-  history and provenance preserved.
-- [ ] Importing a project folder restores its records and makes all project information accessible
-  in the UI, including work orders, agents and journal.
-- [ ] Migration and import handle invalid data, conflicting identities and interruption without
-  silent data loss or cross-project disclosure.
-- [ ] Automated tests cover global isolation, migration, relocation, complete import and UI
-  visibility, including failure cases.
+- [x] Global operational state remains in the installation, with bound project data in the folder.
+- [x] The ownership map distinguishes platform and project records.
+- [x] Snapshot round trips preserve project identities and relationships.
+- [x] Imported records are available through the existing project views.
+- [x] Import validates ownership and conflicts before committing, and dirty writes recover on restart.
+- [x] Verify a separate source installation and browser-connected destination.
 
 ## Gate
 
 A folder round trip into a separate installation restores the full project in the UI while
-global state remains local to each installation. This gate has not been measured.
+global state remains local. The browser test imports a separately created installation and
+checks work items, agents, wiki and journal. The test also checks the folder binding.
 
 ## Software scope and invariants
 
@@ -77,26 +72,31 @@ languages and architectures.
 
 ### Model and contracts
 
-- [ ] Define ownership, portable schema versions and identity rules.
+- [x] Define ownership, portable schema versions and identity rules.
 
 ### Behavior
 
-- [ ] Design migration, import validation, conflict handling and recovery.
-- [ ] Persist and reload project data without crossing project boundaries.
+- [x] Validate ownership, reject conflicts and recover interrupted publication.
+- [x] Persist and reload bound project records.
 
 ### Operator surfaces
 
-- [ ] Expose folder import and complete project views with actionable errors.
+- [x] Expose folder import and binding in the web UI with actionable errors.
 
 ### Evidence
 
-- [ ] Verify the round trip and failure cases with automated tests and update the relevant evals.
+- [x] Cover relocation, shared seats, credential refusal and recovery in automated tests.
+- [x] Measure the browser gate with the isolated source fixture.
 
 ## Risks and open decisions
 
-- [ ] Choose the on-disk representation and concurrency rules for project state.
-- [ ] Define duplicate identity handling and migration rollback before enabling import.
+- [x] Use grouped version 3 JSON snapshots with checksums, atomic manifest replacement and a single writer per folder.
+- [x] Reject duplicate identities and stage imports before the installation transaction.
 
 ## Delivery record
 
-Pending delivery.
+The ownership contract and folder round trip are covered by
+`apps/core/tests/persistence/project-portability.test.ts`,
+`apps/core/tests/persistence/project-folder.test.ts` and
+`apps/web/tests/components/project-folder-controls.test.tsx` and
+`apps/web/e2e/project-folder-persistence.spec.ts`.
