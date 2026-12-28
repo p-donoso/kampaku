@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -51,9 +52,27 @@ describe("dispatch does not race two jobs for one work item", () => {
     return { store, pmStore, agentStore, questionStore, blockageStore, skillStore, journalStore, config };
   }
 
+  it("refuses dispatch without a verified linked checkout", async () => {
+    const deps = setup();
+    const project = createProject(deps.store, { name: "Unlinked", status: "active" });
+    const id = uuidv4();
+    const now = new Date().toISOString();
+    deps.pmStore.createWorkItem({
+      id, projectId: project.id, title: "Write the service", description: "Create service.go.",
+      status: "todo", priority: 0, sortOrder: 0, assigneeAgentId: deps.agentStore.getKampakuAgent().id,
+      acceptanceCriteria: [], dependsOn: [], createdAt: now, updatedAt: now,
+    });
+    await expect(executeWorkItem({
+      store: deps.store, pmStore: deps.pmStore, agentStore: deps.agentStore, skillStore: deps.skillStore,
+      config: deps.config, questionStore: deps.questionStore, blockageStore: deps.blockageStore,
+      journalStore: deps.journalStore,
+    }, id)).rejects.toThrow("Repository access is unknown or unavailable");
+    expect(deps.store.listJobs()).toHaveLength(0);
+  });
+
   it("queues one job and refuses the concurrent second dispatch with CONFLICT", async () => {
     const deps = setup();
-    const project = createProject(deps.store, { slug: "race-demo", name: "Race Demo", status: "active" });
+    const project = createProject(deps.store, { slug: "race-demo", name: "Race Demo", status: "active", repositories: [{ url: pathToFileURL(dataDir).href, role: "primary" }] });
     const leafId = uuidv4();
     const now = new Date().toISOString();
     deps.pmStore.createWorkItem({

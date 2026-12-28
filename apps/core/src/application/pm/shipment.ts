@@ -34,6 +34,7 @@ import { fileURLToPath } from "node:url";
 import type { ProjectRecord } from "../../persistence/store.js";
 import type { WorkItemRecord } from "../../persistence/pm-store.js";
 import { discoverProjectToolchain } from "../projects.js";
+import { projectContextForAudience, type ContextFact } from "../project-context.js";
 
 export type ShipmentStatus = "shippable" | "not_shippable";
 export type ShipmentCapabilityStatus = "shipped" | "partial" | "missing" | "deferred";
@@ -50,6 +51,8 @@ export interface ShipmentCommandResult {
 }
 
 export interface ShipmentReport {
+  projectContext?: ReturnType<typeof projectContextForAudience>;
+  projectVerification?: ContextFact<ShipmentCommandResult[]>;
   /** Direction 1: what the operator asked for, as the platform recorded it. */
   order: {
     recorded: boolean;
@@ -557,6 +560,11 @@ export function createShipment(
 
   const shippable = commandsPassed && evidencePassed;
   const report: ShipmentReport = {
+    projectContext: projectContextForAudience(project, "shipment", project.repositories[0]?.url),
+    projectVerification: checksRun.length ? {
+      value: checksRun, state: "verified", sources: checksRun.map(check => check.source),
+      observedAt: new Date().toISOString(), verifiedAt: new Date().toISOString(),
+    } : { value: null, state: "unknown", sources: [], observedAt: null, verifiedAt: null },
     order: {
       recorded: orderRecorded,
       detail: orderRecorded

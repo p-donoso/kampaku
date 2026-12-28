@@ -2,7 +2,7 @@
 
 Kampaku source repositories contain platform code and design material only. Runtime persistence owns:
 
-- projects, their external repository references and roles, and project metadata;
+- projects, their external repository references and roles, project metadata, and [project context](project-context.md);
 - work items, jobs, execution events, and append-only attempt history;
 - agent and worker registrations;
 - acceptance criteria and the evidence records that cover them;

@@ -424,6 +424,7 @@ export function runIncrementalMigrations(sqlite: Database.Database): void {
   addColumnIfMissing(sqlite, "projects", "wiki_sync_page_slug", "TEXT");
   addColumnIfMissing(sqlite, "projects", "wiki_sync_phase_pages_json", "TEXT");
   addColumnIfMissing(sqlite, "projects", "toolchain_json", "TEXT");
+  addColumnIfMissing(sqlite, "projects", "project_context_json", "TEXT");
   addColumnIfMissing(sqlite, "conversations", "active_turn_json", "TEXT");
 
   // `shipped` or `planned` on a knowledge page. The column exists so "this feature is not built" is a

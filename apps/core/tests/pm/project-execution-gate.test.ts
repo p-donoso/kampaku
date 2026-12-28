@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -54,7 +55,7 @@ describe("project execution gate", () => {
 
   it("gates on the first blocked task in plan order", () => {
     const { store, pmStore, agentStore } = createStores();
-    const project = createProject(store, { slug: "gate", name: "Gate", status: "planning" });
+    const project = createProject(store, { slug: "gate", name: "Gate", status: "planning", repositories: [{ url: pathToFileURL(dataDir).href, role: "primary" }] });
     const kampaku = agentStore.getKampakuAgent();
     const now = new Date().toISOString();
     const blockedId = uuidv4();
@@ -102,9 +103,9 @@ describe("project execution gate", () => {
 
   it("names every project held by a factory-scoped pending question", () => {
     const { store, pmStore, agentStore, questionStore } = createStores();
-    const first = createProject(store, { slug: "textstats", name: "Textstats", status: "planning" });
-    const second = createProject(store, { slug: "payments", name: "Payments", status: "active" });
-    const completed = createProject(store, { slug: "archive", name: "Archive", status: "completed" });
+    const first = createProject(store, { slug: "textstats", name: "Textstats", status: "planning", repositories: [{ url: pathToFileURL(dataDir).href, role: "primary" }] });
+    const second = createProject(store, { slug: "payments", name: "Payments", status: "active", repositories: [{ url: pathToFileURL(dataDir).href, role: "primary" }] });
+    const completed = createProject(store, { slug: "archive", name: "Archive", status: "completed", repositories: [{ url: pathToFileURL(dataDir).href, role: "primary" }] });
     const kampaku = agentStore.getKampakuAgent();
     const { question } = questionStore.askEmperor({
       askedByAgentId: kampaku.id,
@@ -133,7 +134,7 @@ describe("project execution gate", () => {
 
   it("does not advance while gated even if auto-execute is enabled", async () => {
     const { store, pmStore, agentStore, questionStore, blockageStore, skillStore, conversationStore, memoryStore, config } = createStores();
-    const project = createProject(store, { slug: "wait", name: "Wait", status: "planning" });
+    const project = createProject(store, { slug: "wait", name: "Wait", status: "planning", repositories: [{ url: pathToFileURL(dataDir).href, role: "primary" }] });
     const kampaku = agentStore.getKampakuAgent();
     const now = new Date().toISOString();
 
@@ -161,7 +162,7 @@ describe("project execution gate", () => {
 
   it("resumes after a blocked task is reset to todo", async () => {
     const { store, pmStore, agentStore, questionStore, blockageStore, skillStore, conversationStore, memoryStore, config } = createStores();
-    const project = createProject(store, { slug: "resume", name: "Resume", status: "planning" });
+    const project = createProject(store, { slug: "resume", name: "Resume", status: "planning", repositories: [{ url: pathToFileURL(dataDir).href, role: "primary" }] });
     const kampaku = agentStore.getKampakuAgent();
     const now = new Date().toISOString();
     const taskId = uuidv4();
@@ -188,7 +189,7 @@ describe("project execution gate", () => {
 
   it("play retries the head blocked task when gated on blocked_task", async () => {
     const { store, pmStore, agentStore, questionStore, blockageStore, skillStore, conversationStore, memoryStore, config } = createStores();
-    const project = createProject(store, { slug: "play-gated", name: "Play Gated", status: "planning" });
+    const project = createProject(store, { slug: "play-gated", name: "Play Gated", status: "planning", repositories: [{ url: pathToFileURL(dataDir).href, role: "primary" }] });
     const kampaku = agentStore.getKampakuAgent();
     const now = new Date().toISOString();
     const blockedId = uuidv4();
@@ -230,7 +231,7 @@ describe("project execution gate", () => {
 
   it("retryWorkItem resets a blocked leaf and queues a fresh execution", async () => {
     const { store, pmStore, agentStore, skillStore, config } = createStores();
-    const project = createProject(store, { slug: "retry", name: "Retry", status: "planning" });
+    const project = createProject(store, { slug: "retry", name: "Retry", status: "planning", repositories: [{ url: pathToFileURL(dataDir).href, role: "primary" }] });
     const kampaku = agentStore.getKampakuAgent();
     const now = new Date().toISOString();
     const taskId = uuidv4();
@@ -277,7 +278,7 @@ describe("project execution gate", () => {
 
   it("retryWorkItem rejects non-blocked tasks", async () => {
     const { store, pmStore, agentStore, skillStore, config } = createStores();
-    const project = createProject(store, { slug: "retry-invalid", name: "Retry Invalid", status: "planning" });
+    const project = createProject(store, { slug: "retry-invalid", name: "Retry Invalid", status: "planning", repositories: [{ url: pathToFileURL(dataDir).href, role: "primary" }] });
     const kampaku = agentStore.getKampakuAgent();
     const now = new Date().toISOString();
     const taskId = uuidv4();
@@ -303,7 +304,7 @@ describe("project execution gate", () => {
 
   it("retryWorkItem refuses a requeue while another attempt is in flight", async () => {
     const { store, pmStore, agentStore, skillStore, config } = createStores();
-    const project = createProject(store, { slug: "retry-active", name: "Retry Active", status: "planning" });
+    const project = createProject(store, { slug: "retry-active", name: "Retry Active", status: "planning", repositories: [{ url: pathToFileURL(dataDir).href, role: "primary" }] });
     const kampaku = agentStore.getKampakuAgent();
     const now = new Date().toISOString();
     const taskId = uuidv4();
@@ -341,7 +342,7 @@ describe("project execution gate", () => {
 
   it("a retry the execution gate refuses leaves the leaf blocked, not todo", async () => {
     const { store, pmStore, agentStore, skillStore, blockageStore, questionStore, config } = createStores();
-    const project = createProject(store, { slug: "retry-gated", name: "Retry Gated", status: "planning" });
+    const project = createProject(store, { slug: "retry-gated", name: "Retry Gated", status: "planning", repositories: [{ url: pathToFileURL(dataDir).href, role: "primary" }] });
     const lead = agentStore.createSubAgent({
       slug: "retry-gated-lead",
       name: "Lead",
