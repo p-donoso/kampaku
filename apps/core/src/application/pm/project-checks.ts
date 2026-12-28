@@ -9,12 +9,26 @@ export function persistedProjectChecks(project: ProjectRecord | undefined, repos
     ? repositories?.find(entry => entry.url === repositoryUrl)
     : repositories?.[0];
   if (repository?.checks.state !== "discovered" && repository?.checks.state !== "verified") return [];
-  return (repository.checks.value ?? []).map(check => ({
+  const checks = repository.checks.value ?? [];
+  const directories = new Map<string, Set<string>>();
+  for (const check of checks) {
+    if (!check.packageIdentity) continue;
+    const paths = directories.get(check.packageIdentity) ?? new Set<string>();
+    paths.add(check.directory);
+    directories.set(check.packageIdentity, paths);
+  }
+  return checks.map(check => ({
     name: check.directory === "." ? check.name : `${check.directory}::${check.name}`,
     command: check.command,
     evidence: check.directory === "." ? check.evidence : `${check.directory}/${check.evidence}`,
     ...(check.directory !== "." ? { directory: check.directory } : {}),
+    ...(check.packageIdentity && directories.get(check.packageIdentity)?.size === 1
+      ? { stableName: `${check.packageIdentity}::${check.name}` } : {}),
   }));
+}
+
+export function matchesProjectCheck(check: DeclaredCheckCommand, name: string): boolean {
+  return check.name === name || check.stableName === name;
 }
 
 /** Scoped check names are explicit repository-relative package paths. */

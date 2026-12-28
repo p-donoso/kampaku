@@ -1,5 +1,5 @@
 import { ensureProjectContext } from "../project-context.js";
-import { persistedProjectChecks, preferredProjectChecks } from "./project-checks.js";
+import { matchesProjectCheck, persistedProjectChecks, preferredProjectChecks } from "./project-checks.js";
 import { resolveRepositoryReference } from "./plan-repositories.js";
 import { existsSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -145,6 +145,7 @@ export function linkedCheckoutPath(store: Store, projectId: string): string | un
  * see why this command and not another — the platform's own "evidence or nothing" rule.
  */
 function checkCriterion(check: DeclaredCheckCommand): string {
+  if (check.stableName) return `The \`${check.stableName}\` package check exits 0 (\`${check.command}\`, declared by ${check.evidence}).`;
   if (check.directory) return `The \`${check.name}\` check exits 0 (\`${check.command}\` in \`${check.directory}\`, declared by ${check.evidence}).`;
   return `${check.command} exits 0 (declared by ${check.evidence}).`;
 }
@@ -248,7 +249,7 @@ export function applyDeterministicLeafSplit(
   const preferred = preferredProjectChecks(declaredChecks, scopePaths);
   const checkNames = requiredNames.length > 0 ? requiredNames : preferred.map(check => check.name);
   const criterionForCheck = (name: string): string | undefined => {
-    const declared = declaredChecks.find((check) => check.name === name);
+    const declared = declaredChecks.find((check) => matchesProjectCheck(check, name));
     if (declared) return checkCriterion(declared);
     // The checkout declares no command for this name; the leaf's own words are what the runner's vocabulary
     // already recognises, so they are kept verbatim rather than replaced by a sentence nothing can decide.

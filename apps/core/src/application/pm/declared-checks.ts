@@ -40,6 +40,8 @@ export interface DeclaredCheckCommand {
   evidence: string;
   /** Repository-relative package directory, when the check is scoped. */
   directory?: string;
+  /** Stable package scope for a uniquely identified package. */
+  stableName?: string;
 }
 
 /** Preference order for the criteria a split writes: the repository's gate first, then its linters and builds. */
