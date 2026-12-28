@@ -6,14 +6,41 @@ import { createInterface } from "node:readline";
 import type { Command } from "commander";
 import { createAppContext, createCoreClient, detectWorkspaceRoot, loadWorkspaceEnv } from "../context.js";
 import {
-  resolveFreellmapiKeyForDev,
-  waitForFreellmapi,
-} from "../freellmapi-dev.js";
+  resolveEndpointKeyForDev,
+  waitForEndpoint,
+} from "../dev-endpoint.js";
 import { sleep, stopListenersOnPort } from "../port.js";
+
+/**
+ * What a started stack with no default project has to say for itself.
+ *
+ * Starting the stack is not opening a work order, and the product already refuses a turn honestly in that
+ * state — `ensureChatPreflight` answers `No project found. Run `kampaku bootstrap` first.` Measured on a
+ * fresh data dir (BOARD F-110, run `s01r8`): `/api/v1/projects` answered `{"projects":[]}`,
+ * `bootstrap_state` held no `default_project`, the stack came up healthy — Core, worker, web, `/api/v1/health`
+ * ok, `workersOnline: 1` — and **no chat turn could be driven** until `kampaku bootstrap` was run by hand.
+ *
+ * The answer is to say the same thing at the moment the operator would otherwise think the factory is ready,
+ * and to say it without creating anything: suite 01's oracle reads a fresh instance's contents, so a start
+ * path that quietly wrote a project would change what that suite measures. What `serve` does create it keeps
+ * creating (the platform team and the projects folder); the project itself stays the operator's step.
+ */
+export function missingProjectNotice(hasDefaultProject: boolean, coreUrl: string): string | undefined {
+  if (hasDefaultProject) return undefined;
+  return [
+    `No default project on ${coreUrl}, so no chat turn can be accepted yet.`,
+    "Run: kampaku bootstrap",
+    "(Creates the default Kampaku project, the front-office agent and the allowed projects folder.)",
+  ].join("\n");
+}
 
 interface DevOptions {
   noWorker?: boolean;
-  noFreellmapi?: boolean;
+  /**
+   * `false` when the operator passed `--no-model-endpoint`. Named for what it does: it controls starting
+   * a **local** endpoint service, which is a convenience, not the endpoint contract.
+   */
+  modelEndpoint?: boolean;
   noWeb?: boolean;
   webPort?: string;
   planner?: "stub" | "llm";
@@ -24,16 +51,29 @@ export function registerDevCommand(program: Command) {
   program
     .command("dev")
     .alias("up")
-    .description("Start the full Kampaku stack (FreeLLMApi, Core, Worker, Web UI)")
+    .description("Start the full Kampaku stack (the model endpoint, Core, Worker, Web UI)")
     .option("--no-worker", "Start without Worker")
-    .option("--no-freellmapi", "Do not start FreeLLMApi")
+    .option("--no-model-endpoint", "Do not start a local model endpoint service")
     .option("--no-web", "Do not start apps/web")
-    .option("--web-port <port>", "Web UI port (default: KAMPAKU_WEB_PORT or 3002)")
+    .option("--web-port <port>", "Web UI port (default: KAMPAKU_WEB_PORT, 28002 in the declared port block)")
     .option("--planner <mode>", "Planner mode: stub or llm")
     .option("--agent <mode>", "Kampaku chat agent mode: stub or llm")
     .action(async (options: DevOptions) => {
       await runDevStack(options);
     });
+}
+
+function modeLabel(value: string | undefined, fallback: string): string {
+  switch (value) {
+    case undefined: return fallback;
+    case "stub": return "stub";
+    case "llm": return "llm";
+    case "endpoint": return "endpoint";
+    case "echo": return "echo";
+    case "model": return "model";
+    case "openai-compatible": return "openai-compatible";
+    default: return "unknown";
+  }
 }
 
 export async function runDevStack(options: DevOptions = {}): Promise<void> {
@@ -90,20 +130,20 @@ export async function runDevStack(options: DevOptions = {}): Promise<void> {
   console.log(`  workspace:  ${workspace}`);
   console.log(`  core url:   ${config.coreUrl}`);
   console.log(`  web ui:     ${options.noWeb ? "(disabled)" : `http://localhost:${webPort}`}`);
-  console.log(`  planner:    ${env.KAMPAKU_PLANNER ?? "stub"}`);
-  console.log(`  agent:      ${env.KAMPAKU_AGENT ?? "stub"}`);
-  console.log(`  executor:   ${env.KAMPAKU_EXECUTOR ?? "freellmapi"}`);
+  console.log(`  planner:    ${modeLabel(env.KAMPAKU_PLANNER, "stub")}`);
+  console.log(`  agent:      ${modeLabel(env.KAMPAKU_AGENT, "stub")}`);
+  console.log(`  executor:   ${modeLabel(env.KAMPAKU_EXECUTOR, "endpoint")}`);
   console.log("  Press Ctrl+C to stop");
   console.log("");
 
-  if (!options.noFreellmapi && shouldStartFreeLLMApi(env)) {
-    maybeStartFreeLLMApi(workspace, env, children);
-    const baseUrl = env.FREELLMAPI_BASE_URL ?? "http://localhost:3001/v1";
-    const ready = await waitForFreellmapi(baseUrl);
+  if (options.modelEndpoint !== false && shouldStartEndpointService(env)) {
+    maybeStartEndpointService(workspace, env, children);
+    const baseUrl = env.KAMPAKU_MODEL_BASE_URL ?? "http://localhost:3001/v1";
+    const ready = await waitForEndpoint(baseUrl);
     if (!ready) {
-      console.warn("FreeLLMApi did not become ready in time; LLM modes may fail.");
+      console.warn("the model endpoint did not become ready in time; LLM modes may fail.");
     } else {
-      await resolveFreellmapiKeyForDev(workspace, env);
+      await resolveEndpointKeyForDev(workspace, env);
     }
   }
 
@@ -126,7 +166,35 @@ export async function runDevStack(options: DevOptions = {}): Promise<void> {
     children.push(spawnWebProcess(webDir, webPort, env, config.dataDir));
   }
 
+  await reportMissingDefaultProject(createCoreClient(config), config.coreUrl);
+
   await new Promise(() => {});
+}
+
+/**
+ * Prints the missing-project notice when the stack that just came up has no default project.
+ *
+ * Printed **after** the services are up, not instead of starting them: a stack with no project still
+ * serves the UI, `/api/v1/health` and every read surface, and an operator may be starting it to create
+ * the project through one of those. It never throws and never exits — a failed probe is a fact about the
+ * notice, not a reason to take down a running stack.
+ */
+async function reportMissingDefaultProject(
+  client: ReturnType<typeof createCoreClient>,
+  coreUrl: string,
+): Promise<void> {
+  let hasDefaultProject: boolean;
+  try {
+    hasDefaultProject = (await client.getDefaultProject()) !== undefined;
+  } catch {
+    return;
+  }
+
+  const notice = missingProjectNotice(hasDefaultProject, coreUrl);
+  if (!notice) return;
+
+  console.log("");
+  console.warn(notice);
 }
 
 function detectLanDevOrigins(): string[] {
@@ -249,7 +317,7 @@ function pipeWithPrefix(label: string, stream: NodeJS.ReadableStream | null) {
 
 function stopBackgroundServices(dataDir: string) {
   const runDir = join(dataDir, "run");
-  for (const name of ["web", "worker", "core", "freellmapi"]) {
+  for (const name of ["web", "worker", "core", "endpoint"]) {
     const pidFile = join(runDir, `${name}.pid`);
     if (!existsSync(pidFile)) continue;
 
@@ -273,15 +341,16 @@ function stopBackgroundServices(dataDir: string) {
   }
 }
 
-function shouldStartFreeLLMApi(env: NodeJS.ProcessEnv): boolean {
-  if (env.KAMPAKU_START_FREELLMAPI === "false") return false;
+function shouldStartEndpointService(env: NodeJS.ProcessEnv): boolean {
+  if (env.KAMPAKU_START_MODEL_ENDPOINT === "false") return false;
 
   const planner = env.KAMPAKU_PLANNER ?? "llm";
   const agent = env.KAMPAKU_AGENT ?? "stub";
-  const startMode = env.KAMPAKU_START_FREELLMAPI ?? "auto";
+  const startMode = env.KAMPAKU_START_MODEL_ENDPOINT ?? "auto";
   if (planner === "stub" && agent === "stub" && startMode === "auto") {
     console.log(
-      "FreeLLMApi skipped (KAMPAKU_PLANNER=stub and KAMPAKU_AGENT=stub). Set KAMPAKU_START_FREELLMAPI=true to include it.",
+      "Local model endpoint skipped (KAMPAKU_PLANNER=stub and KAMPAKU_AGENT=stub). Set " +
+      "KAMPAKU_START_MODEL_ENDPOINT=true to include it.",
     );
     return false;
   }
@@ -289,20 +358,20 @@ function shouldStartFreeLLMApi(env: NodeJS.ProcessEnv): boolean {
   return true;
 }
 
-function maybeStartFreeLLMApi(
+function maybeStartEndpointService(
   workspace: string,
   env: NodeJS.ProcessEnv,
   children: ChildProcess[],
 ) {
-  if (!shouldStartFreeLLMApi(env)) return;
+  if (!shouldStartEndpointService(env)) return;
 
-  const child = spawn("docker", ["compose", "up", "-d", "freellmapi"], {
+  const child = spawn("docker", ["compose", "up", "-d", "endpoint"], {
     cwd: workspace,
     env,
     stdio: ["ignore", "pipe", "pipe"],
   });
 
-  pipeWithPrefix("freellmapi", child.stdout);
-  pipeWithPrefix("freellmapi", child.stderr);
+  pipeWithPrefix("endpoint", child.stdout);
+  pipeWithPrefix("endpoint", child.stderr);
   children.push(child);
 }

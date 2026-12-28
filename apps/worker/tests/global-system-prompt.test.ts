@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runFreeLlmAgent } from "../src/tools/freellm-agent.js";
+import { runModelAgent } from "../src/executor/model-agent.js";
 import type { WorkerConfig } from "../src/config.js";
 
 describe("global system prompt", () => {
@@ -10,16 +10,16 @@ describe("global system prompt", () => {
       workerId: "worker-id",
       workerName: "worker",
       workspaceRoot: "/workspace",
-      executorMode: "freellmapi",
-      freellmapiBaseUrl: "http://test/v1",
-      freellmapiApiKey: "key",
+      executorMode: "endpoint",
+      modelBaseUrl: "http://test/v1",
+      modelApiKey: "key",
       agentModel: "auto",
       pollIntervalMs: 2_000,
-      freellmapiInitialTimeoutMs: 120_000,
-      freellmapiInitialRetries: 1,
+      modelInitialTimeoutMs: 120_000,
+      modelInitialRetries: 1,
     };
 
-    await runFreeLlmAgent(
+    await runModelAgent(
       { globalSystemPrompt: "FIRST IMPERIAL INSTRUCTION", prompt: "Inspect the project", repositoryRole: "core" },
       "/tmp/kampaku-global-prompt-test",
       config,

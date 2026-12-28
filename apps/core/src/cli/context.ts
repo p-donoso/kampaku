@@ -12,6 +12,9 @@ import { BlockageStore } from "../persistence/blockage-store.js";
 import { MemoryStore } from "../persistence/memory-store.js";
 import { JournalStore } from "../persistence/journal-store.js";
 import { WikiStore } from "../persistence/wiki-store.js";
+import { PostActionReviewStore } from "../persistence/post-action-store.js";
+import { RefusalStore } from "../persistence/refusal-store.js";
+import { ScopeRequestStore } from "../persistence/scope-request-store.js";
 import { Store } from "../persistence/store.js";
 import type { KampakuToolContext } from "../agents/runtime/tools/index.js";
 
@@ -61,10 +64,15 @@ function loadEnvFile(path: string): void {
       value = value.slice(1, -1);
     }
 
-    // Workspace configuration is authoritative for Kampaku and FreeLLMAPI
-    // settings. This also prevents stale shell values from leaking into a
-    // workspace selected by the CLI.
-    if (key.startsWith("KAMPAKU_") || key.startsWith("FREELLMAPI_")) {
+    if (process.env.KAMPAKU_DOTENV_OVERRIDE === "0" && process.env[key] !== undefined) {
+      continue;
+    }
+
+    // Workspace configuration is authoritative by default. Eval and CI runs
+    // may preserve explicit process values with KAMPAKU_DOTENV_OVERRIDE=0.
+    // `KAMPAKU_*` only. The workspace `.env` used to be able to set a vendor-prefixed name as well,
+    // which is the second spelling roadmap 11 § Part A removes; the contract has one prefix now.
+    if (key.startsWith("KAMPAKU_")) {
       process.env[key] = value;
     }
   }
@@ -76,8 +84,8 @@ export function createAppContext() {
   return { config };
 }
 
-export function createStoreContext() {
-  const { config } = createAppContext();
+export function createStoreContext(configOverride?: AppConfig) {
+  const config = configOverride ?? createAppContext().config;
   const { db } = createDb(config.dbPath);
   const store = new Store(db);
   const agentStore = new AgentStore(db);
@@ -92,16 +100,38 @@ export function createStoreContext() {
   questionStore.setJournalStore(journalStore);
   blockageStore.setQuestionStore(questionStore);
   blockageStore.setJournalStore(journalStore);
+  blockageStore.setJobStore(store);
   const memoryStore = new MemoryStore(db);
-  return { config, store, agentStore, conversationStore, pmStore, skillStore, questionStore, blockageStore, journalStore, wikiStore, memoryStore, db };
+  const postActionStore = new PostActionReviewStore(db, pmStore);
+  // A refusal is a decision made on the operator's behalf, so it gets a durable store like a
+  // question or a blocker: without one the boundary lives only in a reply.
+  const refusalStore = new RefusalStore(db);
+  // An expansion parked for the emperor is an object, not a sentence: it is raised on one surface and
+  // answered on another, so it needs a store both can reach (suite 12, `s12r1`).
+  const scopeRequestStore = new ScopeRequestStore(db);
+  return { config, store, agentStore, conversationStore, pmStore, skillStore, questionStore, blockageStore, journalStore, wikiStore, memoryStore, postActionStore, refusalStore, scopeRequestStore, db };
 }
 
 export function createToolContext(): KampakuToolContext {
-  const { config, store, agentStore, conversationStore, pmStore, skillStore, questionStore, blockageStore, journalStore, wikiStore, memoryStore } =
+  const { config, store, agentStore, conversationStore, pmStore, skillStore, questionStore, blockageStore, journalStore, wikiStore, memoryStore, postActionStore, refusalStore, scopeRequestStore } =
     createStoreContext();
-  return { config, store, agentStore, conversationStore, pmStore, skillStore, questionStore, blockageStore, journalStore, wikiStore, memoryStore };
+  return { config, store, agentStore, conversationStore, pmStore, skillStore, questionStore, blockageStore, journalStore, wikiStore, memoryStore, postActionStore, refusalStore, scopeRequestStore };
 }
 
+/**
+ * Default client timeout: 30 minutes.
+ *
+ * Deliberately generous. A Kampaku chat turn runs a model loop with tool calls, and on a large
+ * reasoning model it can take many minutes; the runtime's own default headers timeout is far
+ * shorter, so leaving this unset made long turns impossible to complete from the CLI — the
+ * client aborted while Core kept working, losing the turn's record but not its side effects.
+ */
+const DEFAULT_CORE_CLIENT_TIMEOUT_MS = 30 * 60 * 1000;
+
 export function createCoreClient(config: AppConfig): CoreClient {
-  return new CoreClient({ baseUrl: config.coreUrl });
+  const configured = Number(process.env.KAMPAKU_CLIENT_TIMEOUT_MS ?? "");
+  return new CoreClient({
+    baseUrl: config.coreUrl,
+    timeoutMs: Number.isFinite(configured) && configured > 0 ? configured : DEFAULT_CORE_CLIENT_TIMEOUT_MS,
+  });
 }

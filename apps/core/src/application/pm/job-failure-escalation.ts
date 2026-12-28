@@ -6,14 +6,25 @@ import type { PmStore, WorkItemRecord } from "../../persistence/pm-store.js";
 import type { Store, JobResultRecord } from "../../persistence/store.js";
 import { recordWorkerFailureLearning } from "./job-memory.js";
 
-export const FREELLMAPI_INITIAL_TIMEOUT_CODE = "FREELLMAPI_INITIAL_TIMEOUT";
+export const KAMPAKU_MODEL_INITIAL_TIMEOUT_CODE = "KAMPAKU_MODEL_INITIAL_TIMEOUT";
 export const WORKER_INCOMPLETE_MUTATIONS_CODE = "WORKER_INCOMPLETE_MUTATIONS";
 export const WORKER_NO_DELIVERABLES_CODE = "WORKER_NO_DELIVERABLES";
 
 export const WORKER_CHECKS_INCOMPLETE_CODE = "WORKER_CHECKS_INCOMPLETE";
 
+/**
+ * The provider itself was unavailable (429/5xx), not the checkout or the plan.
+ *
+ * The worker names it (`apps/worker/src/executor/model-agent.ts`). Measured 2026-12-11 on suite 15's `s15r40`: the
+ * job carried only `{"message":"429 3 keys are paused by provider free limits..."}`, Core had no code to explain the
+ * block, and `projects blocked` reported the leaf and its container holding each other blocked with no rule
+ * (BOARD F-262).
+ */
+export const MODEL_PROVIDER_UNAVAILABLE_CODE = "MODEL_PROVIDER_UNAVAILABLE";
+
 const ESCALATABLE_JOB_ERROR_CODES = new Set<string>([
-  FREELLMAPI_INITIAL_TIMEOUT_CODE,
+  KAMPAKU_MODEL_INITIAL_TIMEOUT_CODE,
+  MODEL_PROVIDER_UNAVAILABLE_CODE,
   WORKER_INCOMPLETE_MUTATIONS_CODE,
   WORKER_NO_DELIVERABLES_CODE,
   WORKER_CHECKS_INCOMPLETE_CODE,
@@ -68,12 +79,19 @@ function buildBlockerDescription(result: JobResultRecord): string {
       ? error.message
       : "The coding worker finished without running all required verification checks.";
   }
-  if (errorCode(result) === FREELLMAPI_INITIAL_TIMEOUT_CODE) {
+  if (errorCode(result) === MODEL_PROVIDER_UNAVAILABLE_CODE) {
+    const detail = typeof error.message === "string" ? error.message : "the model provider did not answer.";
+    return (
+      `the model provider is unavailable: ${detail} ` +
+      "This is a transient failure, not a defect in the plan or the checkout. Retry this leaf when the endpoint is back."
+    );
+  }
+  if (errorCode(result) === KAMPAKU_MODEL_INITIAL_TIMEOUT_CODE) {
     const attempts = typeof error.attempts === "number" ? error.attempts : 3;
     const timeoutMs = typeof error.timeoutMs === "number" ? error.timeoutMs : 120_000;
     const timeoutSec = Math.round(timeoutMs / 1000);
     return (
-      `FreeLLMApi did not respond within ${timeoutSec}s after ${attempts} attempts. ` +
+      `the model endpoint did not respond within ${timeoutSec}s after ${attempts} attempts. ` +
       "The coding worker cannot continue until the model API is reachable and responds."
     );
   }
@@ -83,8 +101,11 @@ function buildBlockerDescription(result: JobResultRecord): string {
 }
 
 function blockerMatchesJobFailure(description: string, code: string): boolean {
-  if (code === FREELLMAPI_INITIAL_TIMEOUT_CODE) {
-    return description.startsWith("FreeLLMApi did not respond");
+  if (code === MODEL_PROVIDER_UNAVAILABLE_CODE) {
+    return description.startsWith("the model provider is unavailable");
+  }
+  if (code === KAMPAKU_MODEL_INITIAL_TIMEOUT_CODE) {
+    return description.startsWith("the model endpoint did not respond");
   }
   if (code === WORKER_INCOMPLETE_MUTATIONS_CODE) {
     return description.includes("file write/replace attempts failed") || description.includes("could not apply required file changes");

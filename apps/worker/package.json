@@ -3,6 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "bin": {
     "kampaku-worker": "./dist/cli.js"
   },
@@ -11,21 +13,24 @@
     "dev": "tsx watch src/cli.ts run",
     "start": "node dist/cli.js run",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:coverage": "vitest run --coverage"
   },
   "engines": {
     "node": ">=22"
   },
   "dependencies": {
     "commander": "^13.1.0",
-    "openai": "^4.103.0",
+    "openai": "^7.57.0",
+    "playwright": "^1.63.0",
     "uuid": "^11.1.0",
-    "zod": "^3.24.4"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.15.3",
+    "@vitest/coverage-v8": "^4.1.12",
     "tsx": "^4.19.4",
     "typescript": "^5.8.3",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   }
 }

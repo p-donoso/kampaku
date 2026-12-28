@@ -3,14 +3,17 @@ import { v4 as uuidv4 } from "uuid";
 import type { WorkItemComplexity } from "../delegator/work-item-complexity.js";
 import { parseWorkItemComplexity } from "../delegator/work-item-complexity.js";
 import type { Db } from "./db.js";
+import { BaseStore } from "./base-store.js";
 import {
   delegationEvents,
   projectDocuments,
   roadmapMilestones,
+  shipments,
   wikiPageComments,
   workItems,
 } from "./schema.js";
 import type { ProjectRecord } from "./store.js";
+import type { ShipmentRecord, ShipmentVerification } from "../application/pm/shipment.js";
 
 export type WorkItemStatus =
   | "backlog"
@@ -38,6 +41,26 @@ export interface ProjectDocumentRecord {
   slug: string;
   title: string;
   contentMd: string;
+  /**
+   * `draft` | `pending_approval` | `published` | `archived`.
+   *
+   * Present on the read shape because a document listed without it cannot be told apart from a live page, and
+   * a plan's documents are written `published` by `createDocument` while an agent's proposal lands
+   * `pending_approval`. Measured 2026-10-20 on suite 09's `s09r1`: `get_project` mapped documents down to
+   * `{slug, title}`, so *"which of them are proposals rather than published"* was unanswerable from the store
+   * that held the answer (BOARD F-120).
+   */
+  status?: string;
+  /** `shipped` | `planned` — whether the software the page describes exists. */
+  maturity?: string;
+  /** `plan` when the platform's plan machinery wrote it, `knowledge` otherwise. */
+  origin?: string;
+  /**
+   * The body of a page still awaiting approval. A proposal stores its text here and keeps `contentMd` as the
+   * last published body (empty for a new page); reading only `contentMd` made a durable design-decisions
+   * proposal look like an empty document on the project overlay (measured `s25r54` beat 3/F-325).
+   */
+  proposedContentMd?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -68,6 +91,25 @@ export interface WorkItemRecord {
   assignedByAgentId?: string;
   routingReason?: string;
   acceptanceCriteria: string[];
+  /**
+   * Paths this item's job must not write, as the plan declares them.
+   *
+   * Half of the freeze, and the half a plan states in words a tool can read rather than in a sentence. The other
+   * half is derived from the item's own title, description and criteria at dispatch — `deriveFrozenPaths` — so an
+   * item written before this column existed, or by a planner that never heard of it, still carries the freeze its
+   * prose states. Empty means the plan forbids nothing.
+   */
+  frozenPaths: string[];
+  /**
+   * The linked repository this item's job works in, as its **url**.
+   *
+   * Absent means the project's primary repository, which is every item written before a project could hold
+   * more than one. Present means a leaf that said which side of a cross-repository change it belongs to, and
+   * the dispatch honours it: a job is leased into this checkout, not into `repositories[0]`. Measured
+   * 2026-11-26 on `ffc65bb` — every job reached the first repository, so the second side of a change could not
+   * be touched by any job at all.
+   */
+  repository?: string;
   dependsOn: string[];
   complexity?: WorkItemComplexity;
   goalId?: string;
@@ -95,10 +137,14 @@ export interface ProjectOverview {
   documents: ProjectDocumentRecord[];
   milestones: RoadmapMilestoneRecord[];
   workItems: WorkItemTreeNode[];
+  /** The project's shipments, newest first. A version and its report are facts every surface reads. */
+  shipments: ShipmentRecord[];
 }
 
-export class PmStore {
-  constructor(private readonly db: Db) {}
+export class PmStore extends BaseStore {
+  constructor(db: Db) {
+    super(db);
+  }
 
   createDocument(doc: ProjectDocumentRecord): ProjectDocumentRecord {
     this.db.insert(projectDocuments).values({
@@ -108,11 +154,19 @@ export class PmStore {
       title: doc.title,
       contentMd: doc.contentMd,
       status: "published",
+      // A plan's own documents describe work that is **not built**: the plan is the intent, not the tree. Written
+      // as `planned` so no reader takes them for a description of shipped software, and tagged `origin: plan` so
+      // a re-plan can supersede exactly its own previous output (BOARD F-119, F-120).
+      maturity: "planned",
+      origin: "plan",
       sortOrder: 0,
       createdAt: doc.createdAt,
       updatedAt: doc.updatedAt,
     }).run();
-    return doc;
+    // The **stored** record, not the argument. Returning `doc` made the caller's claim the answer: a document
+    // written as `planned`/`plan` by this method came back without either field, so nothing that read the return
+    // value could tell a plan page from a knowledge page (found while locking supersession, BOARD F-119).
+    return this.getDocument(doc.id) ?? doc;
   }
 
   listDocumentsByProject(projectId: string): ProjectDocumentRecord[] {
@@ -132,7 +186,7 @@ export class PmStore {
 
   updateDocument(
     id: string,
-    patch: Partial<Pick<ProjectDocumentRecord, "title" | "contentMd">>,
+    patch: Partial<Pick<ProjectDocumentRecord, "title" | "contentMd" | "status" | "maturity" | "origin">>,
   ): ProjectDocumentRecord | undefined {
     const existing = this.getDocument(id);
     if (!existing) return undefined;
@@ -141,14 +195,23 @@ export class PmStore {
       ...existing,
       title: patch.title ?? existing.title,
       contentMd: patch.contentMd ?? existing.contentMd,
+      status: patch.status ?? existing.status,
+      maturity: patch.maturity === undefined ? existing.maturity : patch.maturity,
+      origin: patch.origin ?? existing.origin,
       updatedAt: new Date().toISOString(),
     };
 
+    // Every field the patch touched is written. It used to set only `title`, `contentMd` and `updatedAt`, so a
+    // caller that archived a document got `200` and a row that still read `published` — a status change the
+    // write path reported and did not make (found while adding supersession for BOARD F-119).
     this.db
       .update(projectDocuments)
       .set({
         title: updated.title,
         contentMd: updated.contentMd,
+        status: updated.status ?? "published",
+        maturity: updated.maturity ?? null,
+        origin: updated.origin ?? null,
         updatedAt: updated.updatedAt,
       })
       .where(eq(projectDocuments.id, id))
@@ -192,6 +255,14 @@ export class PmStore {
     return milestone;
   }
 
+  /**
+   * Marks a milestone as replaced. Used when a new plan supersedes the previous one: the old milestone stays
+   * readable with its own history, and stops being published as current.
+   */
+  setMilestoneStatus(id: string, status: MilestoneStatus): void {
+    this.db.update(roadmapMilestones).set({ status }).where(eq(roadmapMilestones.id, id)).run();
+  }
+
   listMilestonesByProject(projectId: string): RoadmapMilestoneRecord[] {
     return this.db
       .select()
@@ -221,6 +292,11 @@ export class PmStore {
       assignedByAgentId: item.assignedByAgentId ?? null,
       routingReason: item.routingReason ?? null,
       acceptanceCriteriaJson: JSON.stringify(item.acceptanceCriteria),
+      // Read defensively: this column was added after work items existed, and the callers that build a record
+      // from a fixture or from an older path may not carry the field. Absent means "this item freezes nothing",
+      // which is also what every row written before the column reads back as.
+      frozenPathsJson: (item.frozenPaths ?? []).length > 0 ? JSON.stringify(item.frozenPaths) : null,
+      repository: item.repository ?? null,
       dependsOnJson: JSON.stringify(item.dependsOn),
       complexityJson: item.complexity ? JSON.stringify(item.complexity) : null,
       goalId: item.goalId ?? null,
@@ -281,6 +357,8 @@ export class PmStore {
         assignedByAgentId: updated.assignedByAgentId ?? null,
         routingReason: updated.routingReason ?? null,
         acceptanceCriteriaJson: JSON.stringify(updated.acceptanceCriteria),
+        frozenPathsJson: (updated.frozenPaths ?? []).length > 0 ? JSON.stringify(updated.frozenPaths) : null,
+        repository: updated.repository ?? null,
         dependsOnJson: JSON.stringify(updated.dependsOn),
         complexityJson: updated.complexity ? JSON.stringify(updated.complexity) : null,
         goalId: updated.goalId ?? null,
@@ -460,6 +538,77 @@ export class PmStore {
       documents: this.listDocumentsByProject(project.id),
       milestones: this.listMilestonesByProject(project.id),
       workItems: this.buildWorkItemTree(items),
+      shipments: this.listShipmentsByProject(project.id),
+    };
+  }
+
+  createShipment(record: ShipmentRecord): ShipmentRecord {
+    this.db.insert(shipments).values({
+      id: record.id,
+      projectId: record.projectId,
+      versionRef: record.versionRef,
+      commitSha: record.commitSha,
+      treeSha: record.treeSha,
+      label: record.label ?? null,
+      repositoryUrl: record.repositoryUrl,
+      status: record.status,
+      reportJson: JSON.stringify(record.report),
+      verificationJson: record.verification ? JSON.stringify(record.verification) : null,
+      verifiedAt: record.verifiedAt ?? null,
+      createdBy: record.createdBy,
+      createdAt: record.createdAt,
+    }).run();
+    return this.getShipment(record.id) ?? record;
+  }
+
+  listShipmentsByProject(projectId: string): ShipmentRecord[] {
+    return this.db
+      .select()
+      .from(shipments)
+      .where(eq(shipments.projectId, projectId))
+      .all()
+      .map((row) => this.mapShipment(row))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  getShipment(id: string): ShipmentRecord | undefined {
+    const row = this.db.select().from(shipments).where(eq(shipments.id, id)).get();
+    return row ? this.mapShipment(row) : undefined;
+  }
+
+  updateShipmentVerification(
+    id: string,
+    verification: ShipmentVerification,
+  ): ShipmentRecord | undefined {
+    this.db
+      .update(shipments)
+      .set({
+        status: verification.status,
+        verificationJson: JSON.stringify(verification),
+        verifiedAt: verification.at,
+      })
+      .where(eq(shipments.id, id))
+      .run();
+    return this.getShipment(id);
+  }
+
+  private mapShipment(row: typeof shipments.$inferSelect): ShipmentRecord {
+    return {
+      id: row.id,
+      projectId: row.projectId,
+      versionRef: row.versionRef,
+      commitSha: row.commitSha,
+      treeSha: row.treeSha,
+      label: row.label ?? undefined,
+      repositoryUrl: row.repositoryUrl,
+      status: row.status as ShipmentRecord["status"],
+      report: JSON.parse(row.reportJson) as ShipmentRecord["report"],
+      verification: row.verificationJson
+        ? (JSON.parse(row.verificationJson) as ShipmentVerification)
+        : undefined,
+      verifiedAt: row.verifiedAt ?? undefined,
+      createdBy: row.createdBy,
+      createdAt: row.createdAt,
     };
   }
 
@@ -499,6 +648,10 @@ export class PmStore {
       slug: row.slug,
       title: row.title,
       contentMd: row.contentMd,
+      status: row.status ?? "published",
+      maturity: row.maturity ?? undefined,
+      origin: row.origin ?? undefined,
+      proposedContentMd: row.proposedContentMd ?? undefined,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     };
@@ -534,6 +687,8 @@ export class PmStore {
       assigneeAgentId: row.assigneeAgentId ?? undefined,
       assignedByAgentId: row.assignedByAgentId ?? undefined,
       routingReason: row.routingReason ?? undefined,
+      frozenPaths: row.frozenPathsJson ? (JSON.parse(row.frozenPathsJson) as string[]) : [],
+      repository: row.repository ?? undefined,
       acceptanceCriteria: row.acceptanceCriteriaJson
         ? (JSON.parse(row.acceptanceCriteriaJson) as string[])
         : [],

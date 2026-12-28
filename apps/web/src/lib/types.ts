@@ -75,6 +75,14 @@ export interface ProjectRecord {
   description: string;
   status: string;
   projectLeadAgentId?: string | null;
+  /**
+   * The owner in the spelling every other surface uses.
+   *
+   * Resolved once, server-side, by `getEnrichedProjectOverview` (BOARD F-109). It is what the wiki panel sends to
+   * the approve/reject routes, which authorise the project's **linked lead** — a browser that sent the agent id
+   * would be refused, and one that sent its own identity would be refused too.
+   */
+  projectLeadSlug?: string | null;
   coherenceStrategy?: string | null;
   planGranularity?: "standard" | "fine";
   wikiSyncRequired?: boolean;
@@ -144,6 +152,42 @@ export interface WorkItemTaskOption {
   parentId: string | null;
 }
 
+export interface WorkItemEvidenceRecord {
+  jobId: string;
+  kind: string;
+  subject: string;
+  passed: boolean;
+  observedAt: string;
+  sourceTool?: string;
+  /**
+   * `recorded` when the job named this criterion; `matched` when Core keyed the record to it the way the closure
+   * gate does. The panel renders the difference, because one is the producer's claim and the other is the
+   * platform's reading.
+   */
+  attribution?: "recorded" | "matched";
+}
+
+/**
+ * The evidence a done item's own jobs left, keyed by the criterion id the plan wrote it under.
+ *
+ * Suite 16 journey 7 asks the operator to open a done item and read *"the evidence that justifies it, including
+ * which check produced it"*, and the oracle requires that *"at least one evidence record names the criterion it
+ * covers"*. Both facts are answered by `criterionId` — the axis Core stores (`job.evidence_recorded`) and the axis
+ * every clearing surface takes (`--criterion ac-N`) — so the panel renders the criteria with their ids and the
+ * records beside them instead of a list of prose strings (BOARD F-133).
+ */
+export interface WorkItemEvidence {
+  criteria: Array<{ id: string; text: string; records: WorkItemEvidenceRecord[] }>;
+  unkeyed: WorkItemEvidenceRecord[];
+  jobs: Array<{
+    id: string;
+    status: string;
+    checks: Array<{ name: string; passed: boolean }>;
+    filesChanged: string[];
+    finishedAt: string | null;
+  }>;
+}
+
 export interface WorkItemDetail {
   item: WorkItemRecord & {
     routingReason?: string;
@@ -154,13 +198,87 @@ export interface WorkItemDetail {
   parent?: { id: string; title: string };
   children: WorkItemChildSummary[];
   projectTasks: WorkItemTaskOption[];
+  evidence: WorkItemEvidence;
+}
+
+export interface ShipmentReport {
+  order: { recorded: boolean; detail: string; workItems: string[] };
+  scope: { recorded: boolean; detail: string; criteria: string[] };
+  artifact: {
+    commitSha: string;
+    treeSha: string;
+    files: string[];
+    label?: string;
+    cloneCommand: string;
+    commands: Array<{ command: string; source: string; exitCode: number | null; ok: boolean; output: string }>;
+    cleanClone: boolean;
+  };
+  evidence: {
+    passed: boolean;
+    detail: string;
+    checks: Array<{ command: string; source: string; exitCode: number | null; ok: boolean; output: string }>;
+  };
+  capabilities: Array<{ name: string; status: "shipped" | "partial" | "missing" | "deferred"; reason: string }>;
+  deferred: Array<{ item: string; reason: string }>;
+  missing: Array<{ item: string; reason: string }>;
+  unsure: string[];
+}
+
+export interface ShipmentVerification {
+  status: "shippable" | "not_shippable";
+  at: string;
+  refResolves: boolean;
+  commitSha: string;
+  workingTree: {
+    matches: boolean;
+    changes: Array<{ path: string; change: "modified" | "deleted" | "added" | "untracked" | "head" }>;
+  };
+  checks: Array<{ command: string; source: string; exitCode: number | null; ok: boolean; output: string }>;
+  reason: string;
+}
+
+export interface ShipmentRecord {
+  id: string;
+  projectId: string;
+  versionRef: string;
+  commitSha: string;
+  treeSha: string;
+  label?: string;
+  repositoryUrl: string;
+  status: "shippable" | "not_shippable";
+  report: ShipmentReport;
+  verification?: ShipmentVerification;
+  verifiedAt?: string;
+  createdBy: string;
+  createdAt: string;
 }
 
 export interface ProjectOverview {
   project: ProjectRecord;
+  /**
+   * Per linked repository: what landed there and what has not.
+   *
+   * The same sentence the CLI and REST print, so an operator asking *"is this change complete, and which
+   * repository is stale?"* gets one answer on all three surfaces instead of a repository list beside a work-item
+   * count (eval suite 20). Optional because a Core older than the field answers without it.
+   */
+  repositoryApplication?: {
+    complete: boolean;
+    summary: string;
+    repositories: Array<{
+      url: string;
+      role: string;
+      primary: boolean;
+      total: number;
+      open: string[];
+      complete: boolean;
+    }>;
+  };
   documents: Array<{ id: string; slug: string; title: string; contentMd: string }>;
   milestones: Array<{ id: string; title: string; description?: string | null; status: string }>;
   workItems: WorkItemTreeNode[];
+  /** The project's shipments, newest first; the same records CLI and REST read. */
+  shipments?: ShipmentRecord[];
 }
 
 export type ProjectHealth = "attention" | "active" | "idle";
@@ -172,6 +290,14 @@ export interface ProjectRosterEntry {
   description: string;
   status: string;
   projectLeadSlug: string | null;
+  /**
+   * The repository urls the container holds, rendered by the projects table as paths.
+   *
+   * Suite 02: the path is a **path string** on every surface that shows project metadata, never a count
+   * that cannot be verified against disk. The roster used to carry no repository field, so the table —
+   * which renders from it — was the one surface that showed nothing (BOARD F-037).
+   */
+  repositories: Array<{ url: string; role: string; defaultBranch?: string }>;
   health: ProjectHealth;
   activeTasks: number;
   failedTasks: number;
@@ -186,6 +312,19 @@ export interface ProjectRosterEntry {
   executionGated: boolean;
   executionGateReason?: "pending_questions" | "pending_blockers" | "blocked_task";
   executionGateDetail?: string;
+  /**
+   * The closure refusal behind a `blocked_task` gate: the rule, the field it read, the item, and the command
+   * that clears it. Without it the label could only be the item's title, and the layer above said "an error,
+   * pending question, or blocker" — three causes, none of them this one (BOARD F-088).
+   */
+  executionGateBlocked?: {
+    code: string;
+    field: string;
+    rule: string;
+    workItemId: string;
+    workItemTitle: string;
+    clearWith: string;
+  };
   lastActivityAt: string | null;
   updatedAt: string;
 }
@@ -240,6 +379,14 @@ export interface ChatResponse {
   toolsUsed?: string[];
   agentUsed?: "llm" | "stub";
   model?: string;
+  /**
+   * Where the turn's time went, rendered by Core.
+   *
+   * Deliberately a string and not the structured numbers: the CLI prints the same sentence from the same
+   * function, so the two surfaces cannot describe one turn differently. Measured 2026-09-26 taking suite 07
+   * (run 3): a turn spent **955 s over five in-turn model calls** and neither surface could say so.
+   */
+  accounting_line?: string;
 }
 
 export interface GoalAudit {
@@ -305,10 +452,19 @@ export interface AgentMemory {
 
 export interface FilesystemSettings {
   folders: Array<{ id: string; path: string; label?: string; readOnly?: boolean }>;
+  /**
+   * What the platform refuses, in the words the refusals themselves use.
+   *
+   * Read beside the grants so the page answers *"which folders are refused?"* as well as *"which are
+   * allowed?"* — the question suite 14 asks and a list of grants cannot answer.
+   */
+  refused?: string[];
 }
 
 export interface RuntimeStatus {
   workersOnline: number;
+  /** Every worker that has ever registered, still there or not. */
+  workersKnown?: number;
   queuedJobs: number;
   runningJobs: number;
   zombieJobs?: number;
@@ -343,7 +499,7 @@ export interface AgentBlockage {
   recipientAgentSlug: string;
   escalationPathSlugs: string[];
   resolution?: string;
-  resolutionKind?: "resolved" | "delegated" | "converted_to_question" | "escalated";
+  resolutionKind?: "resolved" | "self_resolved" | "delegated" | "converted_to_question" | "escalated";
   createdAt: string;
 }
 
@@ -358,7 +514,9 @@ export type JournalEntryKind =
   | "blocker_delegated"
   | "blocker_escalated"
   | "blocker_converted"
-  | "audit_proposal";
+  | "audit_proposal"
+  /** A closure rule refused a work item: the rule, the field it read, and the command that clears it. */
+  | "closure_refused";
 
 export interface WorkItemJournalEntry {
   id: string;
@@ -386,6 +544,8 @@ export interface WikiPageRecord {
   title: string;
   contentMd: string;
   status: WikiPageStatus;
+  /** `shipped` or `planned` — whether the software the page describes exists (BOARD F-120). */
+  maturity?: "shipped" | "planned";
   sortOrder: number;
   createdAt: string;
   updatedAt: string;
@@ -424,6 +584,8 @@ export interface WikiPageDetail {
   links: WikiLinkRef[];
   backlinks: Array<{ slug: string; title: string; pageId: string }>;
   comments: WikiCommentTreeNode[];
+  /** The same word every other surface uses: published, proposal, draft, archived. */
+  publication?: "published" | "proposal" | "draft" | "archived";
   pendingEdit?: {
     title?: string;
     contentMd: string;
