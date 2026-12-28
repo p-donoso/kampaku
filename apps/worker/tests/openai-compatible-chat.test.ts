@@ -47,6 +47,16 @@ describe("createInitialChatCompletion", () => {
     expect(create).toHaveBeenCalledTimes(1);
   });
 
+  it("reports an in-band upstream status without exposing its message", async () => {
+    const create = vi.fn().mockResolvedValue({ error: { status: 502, message: "private upstream detail" } });
+    const request = createInitialChatCompletion(
+      { chat: { completions: { create } } }, { model: "auto", messages: [] },
+      { timeoutMs: 5_000, maxAttempts: 1 },
+    );
+    await expect(request).rejects.toThrow(/error response.*502/i);
+    await expect(request).rejects.not.toThrow(/private upstream detail/);
+  });
+
   it("returns on the first successful response", async () => {
     const create = vi.fn().mockResolvedValue({ choices: [{ message: { role: "assistant" } }] });
 

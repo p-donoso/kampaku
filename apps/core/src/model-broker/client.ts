@@ -24,6 +24,12 @@ import {
 /** An HTTP success can still omit the assistant message. Keep that failure inside the call budget. */
 function requireAssistantMessage<T extends { choices?: Array<{ message?: unknown }> }>(response: T): T {
   if (!Array.isArray(response?.choices) || !response.choices[0]?.message) {
+    const error = (response as T & { error?: { status?: unknown; code?: unknown } })?.error;
+    if (error) {
+      const status = error.status ?? error.code;
+      const suffix = typeof status === "number" && status >= 400 && status < 600 ? ` (HTTP ${status})` : "";
+      throw new Error(`Model endpoint returned an error response${suffix}.`);
+    }
     throw new Error("Model endpoint returned no assistant message.");
   }
   return response;

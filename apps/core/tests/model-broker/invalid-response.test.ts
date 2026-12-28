@@ -32,3 +32,10 @@ it("reports a missing assistant message when retries are disabled", async () => 
   await expect(broker.chat(messages)).rejects.toThrow(/no assistant message/i);
   expect(create).toHaveBeenCalledTimes(1);
 });
+
+it("distinguishes an in-band upstream error from an empty completion", async () => {
+  create.mockResolvedValue({ error: { status: 502, message: "private upstream detail" } });
+  const broker = createModelBroker({ baseUrl: "http://localhost:9999/v1", model: "test", initialRetries: 0 });
+  await expect(broker.chat(messages)).rejects.toThrow(/error response.*502/i);
+  await expect(broker.chat(messages)).rejects.not.toThrow(/private upstream detail/);
+});

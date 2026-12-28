@@ -28,8 +28,10 @@ export class InitialResponseTimeoutError extends Error {
 }
 
 class MissingAssistantMessageError extends Error {
-  constructor() {
-    super("Model endpoint returned no assistant message.");
+  constructor(error?: { status?: unknown; code?: unknown }) {
+    const status = error?.status ?? error?.code;
+    const suffix = typeof status === "number" && status >= 400 && status < 600 ? ` (HTTP ${status})` : "";
+    super(error ? `Model endpoint returned an error response${suffix}.` : "Model endpoint returned no assistant message.");
     this.name = "MissingAssistantMessageError";
   }
 }
@@ -120,8 +122,8 @@ export async function createInitialChatCompletion(
           client.chat.completions.create(request),
           timeout.promise,
         ]);
-        const completion = response as { choices?: Array<{ message?: unknown }> } | null;
-        if (!completion?.choices?.[0]?.message) throw new MissingAssistantMessageError();
+        const completion = response as { choices?: Array<{ message?: unknown }>; error?: { status?: unknown; code?: unknown } } | null;
+        if (!completion?.choices?.[0]?.message) throw new MissingAssistantMessageError(completion?.error);
         return response;
       } finally {
         timeout.cancel();
