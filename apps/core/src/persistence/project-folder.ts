@@ -1,10 +1,9 @@
 import type Database from "better-sqlite3";
-import { randomUUID, createHash } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import {
-  closeSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync,
-  renameSync, statSync, unlinkSync, writeFileSync,
+  existsSync, lstatSync, mkdirSync, realpathSync, statSync, writeFileSync,
 } from "node:fs";
-import { dirname, isAbsolute, join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   captureProjectSnapshot, validateSnapshotRows, insertSnapshotRows, assertSnapshotOwnership,
@@ -13,6 +12,7 @@ import {
 import { isPortableUuid, validateProjectManifest, type ProjectManifest } from "./project-portability.js";
 import { MIGRATION_SQL, runIncrementalMigrations } from "./migrations.js";
 import SqliteDatabase from "better-sqlite3";
+import { atomicWrite, readStateFile, readSnapshotFiles, writeSnapshotFiles, removeSnapshotFiles } from "./project-snapshot-files.js";
 import { assertPathWritable, type FilesystemSettings } from "../application/settings/filesystem.js";
 
 type Sqlite = Database.Database;
@@ -28,7 +28,6 @@ interface Location {
 }
 
 const syncing = new WeakSet<Sqlite>();
-const MAX_SNAPSHOT_BYTES = 64 * 1024 * 1024;
 const TABLES = [
   "projects", "goals", "tasks", "jobs", "job_results", "events", "agents", "shipments",
   "project_documents", "wiki_page_comments", "roadmap_milestones", "work_items",
@@ -59,14 +58,6 @@ function safeDirectory(folder: string, create: boolean): string {
   return directory;
 }
 
-function readStateFile(path: string): string {
-  const info = lstatSync(path);
-  if (!info.isFile() || info.isSymbolicLink() || info.size > MAX_SNAPSHOT_BYTES) {
-    throw new Error("Invalid or oversized project state file.");
-  }
-  return readFileSync(path, "utf8");
-}
-
 function readJson(path: string): unknown {
   return JSON.parse(readStateFile(path)) as unknown;
 }
@@ -75,26 +66,6 @@ function readManifest(directory: string): ProjectManifest {
   const result = validateProjectManifest(readJson(join(directory, "manifest.json")));
   if (!result.ok) throw new Error("Invalid project manifest: " + result.reason);
   return result.manifest;
-}
-
-function atomicWrite(path: string, content: string): void {
-  const temporary = path + "." + randomUUID() + ".tmp";
-  const fd = openSync(temporary, "wx", 0o600);
-  try {
-    try {
-      writeFileSync(fd, content, "utf8");
-      fsyncSync(fd);
-    } finally { closeSync(fd); }
-    renameSync(temporary, path);
-    const directory = openSync(dirname(path), "r");
-    try { fsyncSync(directory); } finally { closeSync(directory); }
-  } finally {
-    if (existsSync(temporary)) unlinkSync(temporary);
-  }
-}
-
-function hash(text: string): string {
-  return createHash("sha256").update(text).digest("hex");
 }
 
 function repositoryIndex(db: Sqlite, projectId: string, folder: string): number {
@@ -122,7 +93,7 @@ function syncLocation(db: Sqlite, entry: Location): void {
       throw new Error("Folder state changed outside this installation. Import a separate copy or resolve the conflict.");
     }
     if (current.snapshotId === entry.last_snapshot && entry.last_hash &&
-        hash(readStateFile(join(directory, "snapshot-" + current.snapshotId + ".json"))) !== entry.last_hash) {
+        readSnapshotFiles(directory, current).hash !== entry.last_hash) {
       throw new Error("Folder snapshot changed outside this installation.");
     }
   } else if (entry.last_snapshot) {
@@ -137,18 +108,15 @@ function syncLocation(db: Sqlite, entry: Location): void {
     const latest = location(db, entry.project_id);
     if (!latest || latest.pending_snapshot !== snapshotId) throw new Error("Concurrent project persistence update.");
     const snapshot = captureProjectSnapshot(db, entry.project_id, snapshotId);
-    const content = JSON.stringify({ ...snapshot, repositoryIndex: entry.repository_index });
-    if (Buffer.byteLength(content) > MAX_SNAPSHOT_BYTES) throw new Error("Project snapshot exceeds the size limit.");
-    atomicWrite(join(directory, "snapshot-" + snapshotId + ".json"), content);
+    const hash = writeSnapshotFiles(directory, snapshot, entry.repository_index);
     atomicWrite(manifestPath, JSON.stringify(snapshot.manifest));
     db.prepare("UPDATE project_portable_locations SET last_snapshot = ?, last_hash = ?, pending_snapshot = NULL, dirty = 0, last_error = NULL WHERE project_id = ?")
-      .run(snapshotId, hash(content), entry.project_id);
+      .run(snapshotId, hash, entry.project_id);
   });
   publish.immediate();
   if (entry.last_snapshot && entry.last_snapshot !== snapshotId) {
-    const previous = join(directory, "snapshot-" + entry.last_snapshot + ".json");
     // The manifest already points to the new snapshot. Cleanup is best effort.
-    try { if (existsSync(previous) && lstatSync(previous).isFile()) unlinkSync(previous); } catch { /* retry on maintenance */ }
+    try { removeSnapshotFiles(directory, entry.last_snapshot); } catch { /* leave orphaned files */ }
   }
 }
 
@@ -298,11 +266,9 @@ export function importProjectFolder(
   assertFolderGrant(db, root);
   const directory = safeDirectory(root, false);
   const manifest = readManifest(directory);
-  const raw = readJson(join(directory, "snapshot-" + manifest.snapshotId + ".json")) as
-    ProjectSnapshot & { repositoryIndex?: unknown };
+  const { snapshot: raw, repositoryIndex: index } = readSnapshotFiles(directory, manifest);
   const snapshot = validateSnapshotRows(db, raw);
   if (JSON.stringify(snapshot.manifest) !== JSON.stringify(manifest)) throw new Error("Manifest and snapshot disagree.");
-  const index = raw.repositoryIndex;
   if (!Number.isSafeInteger(index) || (index as number) < 0) throw new Error("Invalid repository index.");
   if (db.prepare("SELECT id FROM projects WHERE id = ?").get(manifest.projectId)) throw new Error("Project identity already exists.");
   if (db.prepare("SELECT project_id FROM project_portable_locations WHERE folder = ?").get(root)) throw new Error("Folder already bound.");

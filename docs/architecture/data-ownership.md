@@ -34,9 +34,28 @@ current SQLite table. Its scopes describe the intended export boundary.
   Private memory remains restricted to its owning seat.
 
 The manifest lives at `.kampaku/manifest.json` and identifies the format, schema version,
-project and snapshot with UUIDs, and creation time in canonical UTC ISO format. A snapshot
-named `snapshot-<snapshotId>.json` contains the selected records. Unknown versions and extra
-manifest fields are rejected. Project identities survive relocation.
+project and snapshot with UUIDs, and creation time in canonical UTC ISO format. Version 2
+stores each snapshot in a separate generation directory.
+
+```text
+.kampaku/
+  manifest.json
+  .gitignore
+  snapshots/<snapshotId>/
+    index.json
+    project.json
+    work.json
+    agents.json
+    knowledge.json
+    conversations.json
+    decisions.json
+    history.json
+```
+
+The index records the linked repository position and SHA-256 checksums for each group.
+Unknown versions and extra manifest fields are rejected. Project identities survive relocation.
+Version 1 snapshots are unsupported. To retain data from an existing installation, archive its
+old `.kampaku/` folder, unbind it, and bind the project again from the installation database.
 
 ## Folder persistence
 

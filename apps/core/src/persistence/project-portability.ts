@@ -34,7 +34,7 @@ export const persistenceOwnership = {
 
 export const PROJECT_MANIFEST_PATH = ".kampaku/manifest.json";
 export const PROJECT_FORMAT = "kampaku-project";
-export const PROJECT_SCHEMA_VERSION = 1;
+export const PROJECT_SCHEMA_VERSION = 2;
 
 export interface ProjectManifest {
   format: typeof PROJECT_FORMAT;

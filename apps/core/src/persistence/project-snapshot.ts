@@ -50,7 +50,7 @@ function selectTables(db: Sqlite, projectId: string): Record<string, Row[]> {
   result.scope_requests = rows(db, "scope_requests").filter((row) => row.project_slug === project.slug);
 
   // Agent definitions can be shared. Include only agents referenced by this project
-  // and their ancestors. Global seed skills remain installation-owned.
+  // and their ancestors. Shared skills are copied only when a project seat uses them.
   const wanted = new Set<Cell>();
   for (const table of TABLES) {
     for (const row of result[table]) {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,6 +8,7 @@ import SqliteDatabase from "better-sqlite3";
 import { AgentStore, KAMPAKU_AGENT_ID } from "../../src/persistence/agent-store.js";
 import { createProject as createProjectApplication } from "../../src/application/projects.js";
 import { Store } from "../../src/persistence/store.js";
+import { readSnapshotFiles, SNAPSHOT_GROUPS } from "../../src/persistence/project-snapshot-files.js";
 import { createDb } from "../../src/persistence/db.js";
 import { bindProjectFolder, importProjectFolder, projectFolderStatus, retryProjectFolder, unbindProjectFolder } from "../../src/persistence/project-folder.js";
 
@@ -16,6 +17,21 @@ function temp(): string {
   const path = mkdtempSync(join(tmpdir(), "kampaku-portable-"));
   dirs.push(path);
   return path;
+}
+function snapshotDirectory(folder: string, id: string): string {
+  return join(folder, ".kampaku", "snapshots", id);
+}
+function snapshotText(folder: string, manifest: { snapshotId: string }): string {
+  const directory = snapshotDirectory(folder, manifest.snapshotId);
+  return Object.keys(SNAPSHOT_GROUPS).map((group) => readFileSync(join(directory, group + ".json"), "utf8")).join("\n");
+}
+function changeGroup(folder: string, id: string, group: string, content: string): void {
+  const directory = snapshotDirectory(folder, id);
+  writeFileSync(join(directory, group + ".json"), content);
+  const indexPath = join(directory, "index.json");
+  const index = JSON.parse(readFileSync(indexPath, "utf8"));
+  index.hashes[group] = createHash("sha256").update(content).digest("hex");
+  writeFileSync(indexPath, JSON.stringify(index));
 }
 function createPortableDb(path: string, folder: string) {
   const connection = createDb(path);
@@ -52,7 +68,7 @@ describe("portable project folders", () => {
     expect(status.dirty).toBe(false);
     expect(status.snapshotId).not.toBe(initial.snapshotId);
     const manifest = JSON.parse(readFileSync(join(folder, ".kampaku", "manifest.json"), "utf8"));
-    const raw = readFileSync(join(folder, ".kampaku", "snapshot-" + manifest.snapshotId + ".json"), "utf8");
+    const raw = snapshotText(folder, manifest);
     expect(raw).toContain("Updated");
     expect(raw).not.toContain("Private other project");
     source.close();
@@ -78,10 +94,10 @@ describe("portable project folders", () => {
     bindProjectFolder(source.sqlite, id, folder);
     source.close();
     const manifest = JSON.parse(readFileSync(join(folder, ".kampaku", "manifest.json"), "utf8"));
-    const file = join(folder, ".kampaku", "snapshot-" + manifest.snapshotId + ".json");
-    const snapshot = JSON.parse(readFileSync(file, "utf8"));
-    snapshot.tables.projects.push({ ...snapshot.tables.projects[0], id: randomUUID(), slug: "foreign" });
-    writeFileSync(file, JSON.stringify(snapshot));
+    const file = join(snapshotDirectory(folder, manifest.snapshotId), "project.json");
+    const group = JSON.parse(readFileSync(file, "utf8"));
+    group.projects.push({ ...group.projects[0], id: randomUUID(), slug: "foreign" });
+    changeGroup(folder, manifest.snapshotId, "project", JSON.stringify(group));
     const destination = createPortableDb(join(root, "destination.db"), root);
     try {
       expect(() => importProjectFolder(destination.sqlite, folder)).toThrow();
@@ -140,7 +156,7 @@ describe("portable project folders", () => {
     source.sqlite.prepare("INSERT INTO events (id, event_type, correlation_id, payload_json, occurred_at) VALUES (?, ?, ?, ?, ?)")
       .run(randomUUID(), "job.leased", job, JSON.stringify({ leaseId: "live-lease-value" }), now);
     const status = bindProjectFolder(source.sqlite, id, folder);
-    const content = readFileSync(join(folder, ".kampaku", "snapshot-" + status.snapshotId + ".json"), "utf8");
+    const content = snapshotText(folder, { snapshotId: status.snapshotId! });
     expect(content).not.toContain("live-lease-value");
     source.close();
     const destination = createPortableDb(join(root, "destination.db"), root);
@@ -172,7 +188,7 @@ describe("portable project folders", () => {
     try {
       expect(projectFolderStatus(recovered.sqlite, id).dirty).toBe(false);
       const manifest = JSON.parse(readFileSync(join(folder, ".kampaku", "manifest.json"), "utf8"));
-      expect(readFileSync(join(folder, ".kampaku", "snapshot-" + manifest.snapshotId + ".json"), "utf8")).toContain("Recovered");
+      expect(snapshotText(folder, manifest)).toContain("Recovered");
       expect(unbindProjectFolder(recovered.sqlite, id).folder).toBeNull();
       recovered.sqlite.prepare("UPDATE projects SET name = ? WHERE id = ?").run("Detached", id);
       expect(JSON.parse(readFileSync(join(folder, ".kampaku", "manifest.json"), "utf8")).snapshotId).toBe(manifest.snapshotId);
@@ -246,6 +262,24 @@ describe("portable project folders", () => {
         .toThrow(/Import it instead/);
       expect(store.getProjectBySlug("duplicate")).toBeUndefined();
     } finally { connection.close(); }
+  });
+
+  it("rejects missing or modified snapshot groups", () => {
+    const root = temp();
+    const folder = join(root, "checkout");
+    mkdirSync(folder);
+    const source = createPortableDb(join(root, "source.db"), root);
+    const id = project(source.sqlite, folder, "portable");
+    const status = bindProjectFolder(source.sqlite, id, folder);
+    source.close();
+    const manifest = JSON.parse(readFileSync(join(folder, ".kampaku", "manifest.json"), "utf8"));
+    expect(Object.keys(readSnapshotFiles(join(folder, ".kampaku"), manifest).snapshot.tables).length).toBeGreaterThan(10);
+    writeFileSync(join(snapshotDirectory(folder, status.snapshotId!), "work.json"), "{}");
+    const destination = createPortableDb(join(root, "destination.db"), root);
+    try {
+      expect(() => importProjectFolder(destination.sqlite, folder)).toThrow(/checksum/);
+      expect(destination.sqlite.prepare("SELECT count(*) AS count FROM projects").get()).toEqual({ count: 0 });
+    } finally { destination.close(); }
   });
 
 });

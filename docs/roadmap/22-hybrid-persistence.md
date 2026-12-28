@@ -90,7 +90,7 @@ languages and architectures.
 
 ## Risks and open decisions
 
-- [x] Use versioned JSON snapshots with atomic manifest replacement and a single writer per folder.
+- [x] Use grouped version 2 JSON snapshots with checksums, atomic manifest replacement and a single writer per folder.
 - [x] Reject duplicate identities and stage imports before the installation transaction.
 
 ## Delivery record
