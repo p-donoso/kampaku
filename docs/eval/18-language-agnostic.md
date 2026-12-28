@@ -178,6 +178,7 @@ The full three-scenario measurement remains pending.
 
 The bounded B preview `roadmap03-s18catalogb7` returned 409. Transport
 instrumentation recorded HTTP 502 upstream. No durable question was established.
+The non-streaming repeat `roadmap03-s18catalogb8` also received HTTP 502.
 
 
 ### Run 1 — `s18a1` (measured the defects)
