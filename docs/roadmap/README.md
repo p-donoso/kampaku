@@ -65,6 +65,7 @@ issues, and commits may cite them.
 | 20 | [Kampaku as an MCP server](20-mcp-server.md) | Expose software work to MCP clients |
 | 21 | [Decision models](21-decision-models.md) | Record and evaluate software decisions |
 | 22 | [Hybrid platform and project persistence](22-hybrid-persistence.md) | Separate global state from portable project data |
+| 23 | [Installation script](23-installation-script.md) | Repeatable operator installation and verification |
 
 Use [`00-template.md`](00-template.md) for new deliverable specifications.
 
