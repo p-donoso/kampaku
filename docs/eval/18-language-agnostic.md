@@ -179,6 +179,9 @@ The full three-scenario measurement remains pending.
 The bounded B preview `roadmap03-s18catalogb7` returned 409. Transport
 instrumentation recorded HTTP 502 upstream. No durable question was established.
 The non-streaming repeat `roadmap03-s18catalogb8` also received HTTP 502.
+After a short `auto:developers` health request succeeded, `roadmap03-s18catalogb9`
+still returned 409 with upstream HTTP 502. The health request does not establish
+that the planning route can complete the scenario.
 
 
 ### Run 1 — `s18a1` (measured the defects)
