@@ -58,7 +58,7 @@ describe("leaf splitter — criteria come from the project's own toolchain (F-08
     mkdirSync(join(root, "src"), { recursive: true });
     writeFileSync(
       join(root, "package.json"),
-      JSON.stringify({ name: "demo", scripts: { test: "vitest run", lint: "eslint ." } }),
+      JSON.stringify({ name: "demo", packageManager: "npm@10", scripts: { test: "vitest run", lint: "eslint ." } }),
     );
     return root;
   }

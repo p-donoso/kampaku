@@ -122,6 +122,7 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 | Test | Locks | Status |
 |------|-------|--------|
+| `apps/core/tests/eval/eval-persisted-check-scope.test.ts`, `apps/worker/tests/scoped-check.test.ts` | Persisted package evidence, stale snapshots and isolated check execution | Automated locks |
 | `apps/core/tests/eval/eval-execution-assurance.test.ts` | Cuts 1–3 name the missing check, failed evidence subject and missing criterion reference; plan coverage/deferral; same evidence shape for two languages and the public evidence read | Green at `9431ad0`; extended in this branch |
 | `apps/core/tests/api/plan-assurance-api.test.ts` | `POST /api/v1/plans/validate` refuses uncovered requirements and reasonless deferrals, accepts a reasoned deferral | Green at `9431ad0` |
 | `apps/core/tests/pm/manual-evidence-gate.test.ts` | A manual criterion with no decision is missing evidence; the gate opens and an accepted decision closes it | Green at `9431ad0`; strengthened assertion |

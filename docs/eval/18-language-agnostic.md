@@ -140,6 +140,7 @@ fails with F-253 and F-255 open.
 
 | Test | Locks | Status |
 |------|-------|--------|
+| `apps/core/tests/eval/eval-persisted-check-scope.test.ts`, `apps/worker/tests/scoped-check.test.ts` | Persisted package evidence, stale snapshots and isolated check execution | Automated locks |
 | `apps/core/tests/eval/eval-project-context.test.ts` | Scoped planning and execution facts, native commands, changed context and portable identity | Authored; automated context lock |
 | `apps/core/tests/eval/eval-language-agnostic.test.ts` | The three scenarios end to end: A's discovery names `make check` and its command **executes green**; B's invented command is refused and the question names what was looked for; C's two parts carry their own commands and **both execute green**; and F-087's routing rule | **Authored** (4 cases; scenario A's assertion verified red against the pre-fix router, B and C red without `check-validation.ts`) |
 | `apps/core/tests/delegator/check-validation.test.ts` | The plan/checkout traceability rule itself: root declaration, subdirectory declaration (polyglot), documented command, and refusal — plus the honest silence when the checkout cannot be read | **Authored** (6 cases; 2 red with the fix reverted) |

@@ -1,3 +1,5 @@
+import { persistedProjectChecks } from "./project-checks.js";
+import { currentProjectContext } from "../project-context.js";
 /**
  * @module application/pm/verify-work-item
  *
@@ -36,6 +38,7 @@
  */
 
 import { spawnSync } from "node:child_process";
+import { join } from "node:path";
 import { existsSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { JournalStore } from "../../persistence/journal-store.js";
@@ -107,6 +110,7 @@ export interface VerificationCheck {
   /** Neutral name: `test`, `lint`, or `criterion:ac-2` for a command a criterion quotes. */
   name: string;
   command: string;
+  directory?: string;
   /** The file and key that justify the command, or the criterion that quotes it. */
   evidence: string;
   criterionIds: string[];
@@ -386,23 +390,25 @@ export function missingExpectedLines(expected: string[], stdout: string): string
 export function planVerification(
   workItem: WorkItemRecord,
   repositoryPath: string | undefined,
+  persistedChecks?: import("./declared-checks.js").DeclaredCheckCommand[],
 ): { checks: VerificationCheck[]; refusals: VerificationRefusal[] } {
   const criteria = identifyAcceptanceCriteria(workItem.acceptanceCriteria ?? []);
-  const declared = resolveDeclaredCheckCommands(repositoryPath);
+  const declared = persistedChecks ?? resolveDeclaredCheckCommands(repositoryPath);
   const checks: VerificationCheck[] = [];
   const refusals: VerificationRefusal[] = [];
   const seen = new Set<string>();
 
   const add = (check: VerificationCheck): void => {
-    if (seen.has(check.command)) {
-      const existing = checks.find((candidate) => candidate.command === check.command);
+    const key = `${check.directory ?? "."}\0${check.command}`;
+    if (seen.has(key)) {
+      const existing = checks.find((candidate) => (candidate.directory ?? ".") === (check.directory ?? ".") && candidate.command === check.command);
       if (existing) {
         existing.criterionIds = [...new Set([...existing.criterionIds, ...check.criterionIds])];
         existing.name = existing.name.startsWith("criterion:") ? existing.name : check.name;
       }
       return;
     }
-    seen.add(check.command);
+    seen.add(key);
     checks.push(check);
   };
 
@@ -415,7 +421,8 @@ export function planVerification(
     const criterionIds = criteria
       .filter((criterion) => criterion.text.includes(command.command.split(" ").slice(-1)[0]))
       .map((criterion) => criterion.id);
-    add({ name, command: command.command, evidence: command.evidence, criterionIds });
+    add({ name, command: command.command, evidence: command.evidence, criterionIds,
+      ...(command.directory ? { directory: command.directory } : {}) });
   }
 
   // 2. The commands the criteria quote. A criterion that says `` `git status --porcelain` lists only … `` states
@@ -424,7 +431,12 @@ export function planVerification(
   for (const criterion of criteria) {
     for (const span of backtickedSpans(criterion.text)) {
       if (!looksLikeCommand(span)) continue;
-      if (checks.some((check) => check.command === span)) {
+      const scopedMatch = checks.find(check => check.directory && check.command === span && criterion.text.includes(check.name));
+      if (scopedMatch) {
+        if (!scopedMatch.criterionIds.includes(criterion.id)) scopedMatch.criterionIds.push(criterion.id);
+        continue;
+      }
+      if (checks.some((check) => !check.directory && check.command === span)) {
         const existing = checks.find((check) => check.command === span);
         if (existing && !existing.criterionIds.includes(criterion.id)) {
           existing.criterionIds.push(criterion.id);
@@ -534,7 +546,10 @@ export function verifyWorkItem(
   const repositoryPath = projectRepositoryPath(context.project);
   const statusBefore = item.status;
   const now = input.now ?? (() => new Date().toISOString());
-  const plan = planVerification(item, repositoryPath);
+  const savedChecks = context.project?.projectContext
+    ? persistedProjectChecks({ ...context.project, projectContext: currentProjectContext(context.project) })
+    : undefined;
+  const plan = planVerification(item, repositoryPath, savedChecks);
   if (!repositoryPath || !existsSync(repositoryPath) || !statSync(repositoryPath).isDirectory()) {
     return {
       workItemId: item.id,
@@ -579,7 +594,7 @@ export function verifyWorkItem(
 
   const runner = input.runner ?? runCommandArgv;
   const outcomes: VerificationCheckOutcome[] = plan.checks.map((check) => {
-    const result = runner(check.command, repositoryPath);
+    const result = runner(check.command, check.directory ? join(repositoryPath, check.directory) : repositoryPath);
     // The exit code is not the whole claim when the criterion states the output: a command that prints a
     // different four lines still exits 0, and that is a wrong artifact the board must not call done.
     const missingOutput = check.expectsStdout?.length

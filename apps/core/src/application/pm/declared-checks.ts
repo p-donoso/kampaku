@@ -28,7 +28,7 @@
  */
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, relative } from "node:path";
 
 /** A command a checkout declares, with the declaration that justifies it. */
 export interface DeclaredCheckCommand {
@@ -38,6 +38,8 @@ export interface DeclaredCheckCommand {
   command: string;
   /** Path, and the exact key or target, that justifies it. Never a guess. */
   evidence: string;
+  /** Repository-relative package directory, when the check is scoped. */
+  directory?: string;
 }
 
 /** Preference order for the criteria a split writes: the repository's gate first, then its linters and builds. */
@@ -120,6 +122,26 @@ function declaredTargets(source: string): Set<string> {
   return targets;
 }
 
+/** Resolve a package manager only from the package or a containing workspace. */
+function nodeManager(directory: string, root: string): string | undefined {
+  let current = directory;
+  for (;;) {
+    const source = readText(join(current, "package.json"));
+    try {
+      const value = source ? (JSON.parse(source) as { packageManager?: unknown }).packageManager : undefined;
+      const match = typeof value === "string" ? /^(npm|pnpm|yarn)@/.exec(value) : null;
+      if (match) return match[1];
+    } catch { /* Invalid manifests declare no manager. */ }
+    for (const [file, manager] of [["package-lock.json", "npm"], ["pnpm-lock.yaml", "pnpm"], ["yarn.lock", "yarn"]]) {
+      if (existsSync(join(current, file))) return manager;
+    }
+    if (current === root || dirname(current) === current) return undefined;
+    const parent = dirname(current);
+    if (relative(root, parent).startsWith("..")) return undefined;
+    current = parent;
+  }
+}
+
 type Claim = (name: string, command: string, evidence: string) => void;
 
 /**
@@ -128,13 +150,14 @@ type Claim = (name: string, command: string, evidence: string) => void;
  * be inferred from. Order is load-bearing — the fixture this row was measured on declares `check` in a
  * `Makefile` **and** has a `pyproject.toml`, and only the Makefile target is a command it can actually run.
  */
-function collectDeclaredChecks(root: string, claim: Claim, override: Claim): void {
+function collectDeclaredChecks(root: string, claim: Claim, override: Claim, repositoryRoot: string): void {
   // 1. Language manifests, in the worker's order.
   const packageJson = readText(join(root, "package.json"));
   if (packageJson !== null) {
     try {
       const manifest = JSON.parse(packageJson) as { scripts?: Record<string, string> };
       const scripts = manifest.scripts ?? {};
+      const manager = nodeManager(root, repositoryRoot);
       for (const [name, script] of [
         ["test", "test"],
         ["lint", "lint"],
@@ -142,8 +165,8 @@ function collectDeclaredChecks(root: string, claim: Claim, override: Claim): voi
         ["typecheck", "typecheck"],
         ["test:e2e", "test:e2e"],
       ] as Array<[string, string]>) {
-        if (typeof scripts[script] === "string") {
-          claim(name, `npm run ${script}`, `package.json scripts.${script}`);
+        if (manager && typeof scripts[script] === "string") {
+          claim(name, `${manager} run ${script}`, `package.json scripts.${script}`);
         }
       }
     } catch {
@@ -422,7 +445,7 @@ function enumeratedPaths(root: string, line: string): string[] {
  * A missing or unreadable path yields an empty list rather than a default: the caller must not write a
  * criterion it cannot justify. Nothing here executes anything.
  */
-export function resolveDeclaredCheckCommands(repositoryPath: string | undefined): DeclaredCheckCommand[] {
+export function resolveDeclaredCheckCommands(repositoryPath: string | undefined, repositoryRoot = repositoryPath): DeclaredCheckCommand[] {
   if (!repositoryPath) return [];
   try {
     if (!existsSync(repositoryPath) || !statSync(repositoryPath).isDirectory()) return [];
@@ -437,7 +460,7 @@ export function resolveDeclaredCheckCommands(repositoryPath: string | undefined)
   const override: Claim = (name, command, evidence) => {
     claimed.set(name, { name, command, evidence });
   };
-  collectDeclaredChecks(repositoryPath, claim, override);
+  collectDeclaredChecks(repositoryPath, claim, override, repositoryRoot ?? repositoryPath);
 
   // The neutral names in their order first, then the checks the runner enumerates: a member is a check the
   // repository declares and a leaf may quote it (`leaf-checks.ts`), so it must survive this filter.

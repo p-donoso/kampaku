@@ -89,8 +89,7 @@ export const WORKER_CODING_TOOLS: OpenAI.Chat.Completions.ChatCompletionTool[] =
     {
       script: {
         type: "string",
-        enum: ["test", "build", "lint", "typecheck", "e2e"],
-        description: "Check name, resolved against the repository's own declared commands.",
+        description: "Check name, optionally scoped as package/path::test. Resolved against the repository's own declarations.",
       },
     },
     ["script"],
@@ -205,14 +204,15 @@ async function resolveCheckCommands(
 ): Promise<Array<{ command: ToolchainCommand; directory?: string }>> {
   const toolchain = await discoverProjectToolchain(root);
   const resolved: Array<{ command: ToolchainCommand; directory?: string }> = [];
-  const rootCommand = findToolchainCommand(toolchain, script);
+  const resolvedName = script === "test:e2e" ? "e2e" : script;
+  const rootCommand = findToolchainCommand(toolchain, resolvedName);
   if (rootCommand) resolved.push({ command: rootCommand });
   // Polyglot checkouts declare the same neutral check name in more than one toolchain (e.g. root
   // Makefile `test` for Go and `node-client/package.json` `test` for Node). Run all of them so a
   // language-specific test cannot be silently shadowed by an unrelated root check (F-280).
   for (const pkg of toolchain.packages) {
     for (const command of pkg.commands) {
-      if (command.name === script) resolved.push({ command, directory: pkg.directory });
+      if (command.name === resolvedName) resolved.push({ command, directory: pkg.directory });
     }
   }
   if (resolved.length > 0) return resolved;
@@ -337,9 +337,24 @@ export async function executeCodingTool(
       // A name is a neutral name (`test`, `lint`) or the relative path of a check the repository declares as a
       // file its own runner enumerates (`checks/test_parse.py`). Nothing else resolves: `resolveCheckCommand`
       // answers only from the declarations, so this pattern widens the syntax, never the authority.
-      if (!/^[\w:.@-]+(?:\/[\w:.@-]+)*$/.test(script)) throw new Error("Invalid script name");
-      const commands = await resolveCheckCommands(root, script);
       const realRoot = await realpath(root);
+      const scoped = script.split("::");
+      let commands: Array<{ command: ToolchainCommand; directory?: string }>;
+      if (scoped.length === 2) {
+        const [directory, name] = scoped;
+        if (!/^[\w.-]+(?:\/[\w.-]+)*$/.test(directory) || directory.split("/").some(part => part === "." || part === "..") ||
+          !/^(test(?::e2e)?|lint|build|typecheck|e2e)$/.test(name)) throw new Error("Invalid script name");
+        const packageRoot = await realpath(join(realRoot, directory));
+        const rel = relative(realRoot, packageRoot);
+        if (!rel || rel.startsWith("..") || isAbsolute(rel)) throw new Error("Check directory is outside the repository");
+        const toolchain = await discoverProjectToolchain(packageRoot, realRoot);
+        const command = findToolchainCommand(toolchain, name === "test:e2e" ? "e2e" : name);
+        if (!command) throw new Error(`This package declares no "${name}" check.`);
+        commands = [{ command, directory }];
+      } else {
+        if (scoped.length !== 1 || !/^[\w:.@-]+(?:\/[\w:.@-]+)*$/.test(script)) throw new Error("Invalid script name");
+        commands = await resolveCheckCommands(root, script);
+      }
       const results = [];
       for (const entry of commands) {
         // Checks must not leave Python bytecode in a project's checkout. Those files are incidental

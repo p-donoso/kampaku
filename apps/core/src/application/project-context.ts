@@ -159,6 +159,7 @@ function inspectRepository(repo: RepositoryReference): Inspection {
         const language = name.includes(".") ? EXTENSIONS[name.split(".").pop() ?? ""] : undefined;
         if (language) { languages.add(language); languageEvidence.push(path); evidence.push(path); hash.update(path); }
         if (!MARKERS.has(name)) continue;
+        if (name === "Makefile" || name === "justfile" || CHECK_SCRIPT_NAMES.includes(name)) directories.add(rel);
         evidence.push(path);
         hash.update(path);
         try {
@@ -201,11 +202,11 @@ function inspectRepository(repo: RepositoryReference): Inspection {
   hash.update(documentation ?? "");
   const checks: ContextCheck[] = [];
   for (const directory of new Set([".", ...directories])) {
-    for (const check of resolveDeclaredCheckCommands(join(root, directory))) {
-      if (check.command.startsWith("npm run ")) {
+    for (const check of resolveDeclaredCheckCommands(join(root, directory), root)) {
+      if (/^(?:npm|pnpm|yarn) run /.test(check.command)) {
         const manager = declaredNodeManager(root, directory);
         if (!manager) continue;
-        checks.push({ ...check, command: `${manager.name} run ${check.command.slice(8)}`, directory, runnerEvidence: manager.evidence });
+        checks.push({ ...check, command: `${manager.name} run ${check.command.split(" run ")[1]}`, directory, runnerEvidence: manager.evidence });
       } else {
         checks.push({ ...check, directory });
       }

@@ -194,7 +194,7 @@ export function constrainPlanToProject(
       ...context.stackHints,
       facts,
       "Before finishing: every required deliverable must exist on disk via write_file or replace_in_file.",
-      "When acceptance criteria mention npm scripts by name, run each listed script via run_check and all must return ok:true before finishing.",
+      "Run the declared checks named in the acceptance criteria via run_check. Scope a package check as package/path::test and require ok:true.",
     ]
       .filter(Boolean)
       .join("\n"),

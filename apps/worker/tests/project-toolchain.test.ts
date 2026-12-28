@@ -89,7 +89,7 @@ describe("project toolchain discovery", () => {
     try {
       writeFileSync(join(root, "go.mod"), "module example.test/demo\n\ngo 1.22\n");
       mkdirSync(join(root, "apps", "service"), { recursive: true });
-      writeFileSync(join(root, "apps", "service", "package.json"), JSON.stringify({ scripts: { test: "exit 0" } }));
+      writeFileSync(join(root, "apps", "service", "package.json"), JSON.stringify({ packageManager: "npm@10", scripts: { test: "exit 0" } }));
 
       const toolchain = await discoverProjectToolchain(root);
 
@@ -165,7 +165,7 @@ describe("project toolchain discovery", () => {
     try {
       writeFileSync(
         join(root, "package.json"),
-        JSON.stringify({ name: "demo", scripts: { test: "exit 0" } }),
+        JSON.stringify({ name: "demo", packageManager: "npm@10", scripts: { test: "exit 0" } }),
       );
       const toolchain = await discoverProjectToolchain(root);
 
@@ -230,7 +230,7 @@ describe("run_check resolves to the project's own command", () => {
       mkdirSync(join(root, "node-client"), { recursive: true });
       writeFileSync(
         join(root, "node-client", "package.json"),
-        JSON.stringify({ name: "client", scripts: { test: "node -e \"process.exit(1)\"" } }),
+        JSON.stringify({ name: "client", packageManager: "npm@10", scripts: { test: "node -e \"process.exit(1)\"" } }),
       );
       const result = JSON.parse(await executeCodingTool("run_check", { script: "test" }, root)) as {
         ok: boolean;

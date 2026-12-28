@@ -59,7 +59,7 @@ describe("declared checks of a checkout (F-086)", () => {
     const root = tempDir();
     writeFileSync(
       join(root, "package.json"),
-      JSON.stringify({ name: "demo", scripts: { test: "vitest run", lint: "eslint .", build: "tsc" } }),
+      JSON.stringify({ name: "demo", packageManager: "npm@10", scripts: { test: "vitest run", lint: "eslint .", build: "tsc" } }),
     );
 
     expect(resolveDeclaredCheckCommands(root).map((command) => command.command)).toEqual([

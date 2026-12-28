@@ -1,3 +1,5 @@
+import { impliedDeliverablePaths } from "./plan-validation.js";
+import { persistedProjectChecks, preferredProjectChecks } from "../application/pm/project-checks.js";
 import { ensureProjectContext, projectContextForAudience, projectFactsFingerprint } from "../application/project-context.js";
 import { v4 as uuidv4 } from "uuid";
 import type { AppConfig } from "../config.js";
@@ -394,7 +396,9 @@ export async function planAndDelegate(
   preparedPlan = { ...retainedPlan, work_items: assignFormalPhaseKeys(separateActionableParents(retainedPlan.work_items)) };
   const effectiveIntent = input.intent?.trim() || approvedPreview?.intent || "";
   const intakeCheckout = linkedFileCheckout(existingProject?.repositories[0]?.url);
-  const declaredCheck = declarationsOf(intakeCheckout)[0]?.command;
+  const savedChecks = existingProject?.projectContext ? persistedProjectChecks(existingProject, existingProject.repositories[0]?.url) : undefined;
+  const firstCheck = (savedChecks ?? declarationsOf(intakeCheckout))[0];
+  const declaredCheck = firstCheck?.directory ? firstCheck.name : firstCheck?.command;
   // A model's vague acceptance statement can be made actionable with the checkout's own gate.
   // Keep the original criterion and never invent a command when the checkout declares none.
   const attachDeclaredEvidence = (candidate: PlannedProject): PlannedProject => {
@@ -403,7 +407,13 @@ export async function planAndDelegate(
     return { ...candidate, work_items: candidate.work_items.map(item => {
       if (!leaves.has(item)) return item;
       const criteria = item.acceptance_criteria ?? [];
-      const evidence = `\`${declaredCheck}\` exits 0 from the checkout root.`;
+      const paths = impliedDeliverablePaths({ title: item.title, description: item.description });
+      const chosen = savedChecks ? preferredProjectChecks(savedChecks, paths)[0] : firstCheck;
+      if (!chosen) return item;
+      const checkName = chosen.directory ? chosen.name : chosen.command;
+      const evidence = chosen.directory
+        ? `\`${checkName}\` exits 0 in \`${chosen.directory}\` (\`${chosen.command}\`).`
+        : `\`${checkName}\` exits 0 from the checkout root.`;
       const acceptance_criteria = criteria.length
         ? criteria.map(criterion => {
             const scope = `${item.title} ${item.description ?? ""}`;
@@ -414,8 +424,8 @@ export async function planAndDelegate(
               return `${criterion} ${manifest} file exists.`;
             }
             if (/\b(?:reproduc|baseline|expected failing|fails? before)\w*\b/i.test(`${item.title} ${criterion}`)) return criterion;
-            if (criterion.includes(declaredCheck) && /\b(?:exits? 0|passes|succeeds)\b/i.test(criterion)) return criterion;
-            if (!criterion.includes(declaredCheck) && hasVerifiableAcceptanceCriterion([criterion])) return criterion;
+            if (criterion.includes(checkName) && /\b(?:exits? 0|passes|succeeds)\b/i.test(criterion)) return criterion;
+            if (!criterion.includes(checkName) && hasVerifiableAcceptanceCriterion([criterion])) return criterion;
             return `${criterion} Evidence: ${evidence}`;
           })
         : [evidence];
@@ -499,6 +509,7 @@ export async function planAndDelegate(
   let checks = assessPlanChecks(preparedPlan.work_items, {
     checkoutPath: linkedCheckout,
     repositoryLabel: linkedRepositoryUrl,
+    persistedChecks: savedChecks,
   });
   // **A plan that names a check the checkout does not declare gets one repair pass before preview.** Measured
   // 2026-12-22 on suite 25 `s25r56` beat 3: the lead previewed and approved two plans whose criteria still
@@ -549,6 +560,7 @@ export async function planAndDelegate(
         const candidateChecks = assessPlanChecks(candidateWithRoster.work_items, {
           checkoutPath: linkedCheckout,
           repositoryLabel: linkedRepositoryUrl,
+          persistedChecks: savedChecks,
         });
         if (candidateChecks.findings.length < checks.findings.length) {
           preparedPlan = candidateWithRoster;
