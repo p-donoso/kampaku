@@ -10,6 +10,7 @@ import {
 } from "./plan-granularity.js";
 import { validateVerticalSlicePlan } from "./vertical-slice.js";
 import { inferRequiredCheckScripts } from "../application/pm/work-item-checks.js";
+import { inferReadOnlyJob } from "../application/pm/deliverable-requirements.js";
 import {
   inventedEvidencePaths,
   isReproductionLeaf,
@@ -850,10 +851,13 @@ export function validatePlan(
   // A criterion that names an artifact only a later leaf promises therefore cannot be satisfied at closure.
   // Catch the explicit path dependency here so the existing repair pass can move the criterion or its producer
   // before the plan is persisted (BOARD F-079).
-  const producedPaths = executionLeaves.map((leaf) => new Set(impliedDeliverablePaths({
-    title: leaf.title,
-    description: leaf.description,
-  })));
+  // A verification job can name the paths it reads. It cannot produce them.
+  // Use the dispatch policy so the plan and the job agree on its write boundary.
+  const producedPaths = executionLeaves.map((leaf) => new Set(
+    inferReadOnlyJob([leaf.title, leaf.description ?? "", ...(leaf.acceptance_criteria ?? [])].join("\n"))
+      ? []
+      : impliedDeliverablePaths({ title: leaf.title, description: leaf.description }),
+  ));
   const commandEvidenceInGeneratedDocument = (leaf: PlannedWorkItem, criterion: string): boolean => {
     const writesDocument = impliedDeliverablePaths({ title: leaf.title, description: leaf.description })
       .some((path) => /\.md$/i.test(path));
@@ -862,6 +866,16 @@ export function validatePlan(
       /\b(executed|run|invoked|behaved|exit(?:s|ed)?)\b/i.test(criterion);
   };
   for (const [leafIndex, leaf] of executionLeaves.entries()) {
+    const scope = [leaf.title, leaf.description ?? ""].join("\n");
+    const observesExistingPath = (path: string): boolean => {
+      if (!inferReadOnlyJob([scope, ...(leaf.acceptance_criteria ?? [])].join("\n"))) return false;
+      return scope.split(/[\n;]/).some(clause => {
+        const index = clause.toLowerCase().indexOf(path.toLowerCase());
+        if (index < 0) return false;
+        return /\b(?:inspect|read|examine|review)\b[^.\n]{0,60}$/i.test(clause.slice(0, index)) &&
+          !/\b(?:new|future|after|created|will)\b/i.test(clause.slice(0, index));
+      });
+    };
     const laterProducers = new Map<string, PlannedWorkItem>();
     for (let producerIndex = leafIndex + 1; producerIndex < executionLeaves.length; producerIndex += 1) {
       for (const path of producedPaths[producerIndex] ?? []) {
@@ -870,6 +884,7 @@ export function validatePlan(
     }
     for (const criterion of leaf.acceptance_criteria ?? []) {
       const explicitFuturePaths = extractImpliedFilePaths(criterion)
+        .filter(path => !observesExistingPath(path))
         .map((path) => ({ path, producer: laterProducers.get(path.toLowerCase()) }))
         .filter((entry): entry is { path: string; producer: PlannedWorkItem } => Boolean(entry.producer));
       const futurePaths = explicitFuturePaths.length > 0

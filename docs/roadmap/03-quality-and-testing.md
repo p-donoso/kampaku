@@ -254,3 +254,8 @@ Freshness is covered by `project-context.test.ts`. Package moves are covered
 by both `stable-package-checks.test.ts` suites. Discovery is bounded by the
 Core scan limits and the Worker depth and directory limits. Catalog manifests
 also participate in package identity.
+
+The fresh 18 A preview exposed a false future-file dependency on a read-only
+verification leaf. Validation now uses the dispatch write policy and recognizes
+explicit inspection of existing paths. A regression failed before the fix and
+passes afterwards. The B and C previews were refused by the model router.
