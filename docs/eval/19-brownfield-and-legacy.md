@@ -944,3 +944,6 @@ live repair remains unverified.
 With a 2,048-token output cap, `roadmap03-s19catalog6` also returned 409.
 The endpoint supplied no assistant message after two attempts. The planning
 error now retains the endpoint reason for bounded budget failures.
+
+The fresh monorepo preview `roadmap03-s19catalogm1` also returned 409 after
+FreeLLMAPI returned HTTP 502. No scoped change or contract verification ran.
