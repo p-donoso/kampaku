@@ -176,6 +176,9 @@ returned 409 after two model attempts. No plan was applied. The provider route
 exhausted its attempts, including a budget rejection and an upstream timeout.
 The full three-scenario measurement remains pending.
 
+The bounded B preview `roadmap03-s18catalogb7` returned 409. Transport
+instrumentation recorded HTTP 502 upstream. No durable question was established.
+
 
 ### Run 1 — `s18a1` (measured the defects)
 
