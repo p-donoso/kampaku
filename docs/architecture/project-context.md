@@ -94,3 +94,9 @@ distinct names for a scope to survive relocation.
 The [context tests](../../apps/core/tests/pm/stable-package-checks.test.ts) and
 [worker tests](../../apps/worker/tests/stable-package-checks.test.ts) cover
 relocation and ambiguous identities.
+
+## Portable snapshot credentials
+
+Snapshot publication rejects credential-bearing data. The scanner excludes the `sk-` suffix of `task-` when it begins a word,
+so ordinary text such as `task-involves` remains publishable. Other credential
+checks continue to apply.

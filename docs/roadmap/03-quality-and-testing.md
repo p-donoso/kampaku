@@ -169,12 +169,17 @@ provenance and freshness. Planning and execution use package-scoped checks. Gene
 setup uses discovered commands and preserves operator edits.
 
 The full automated test matrix, typecheck, lint, contracts, documentation, build and automated
-evaluation locks passed on 2026-12-28. The core matrix reported 1,555 passed and 2 skipped.
+evaluation locks passed on 2026-12-28. The latest core matrix reported 1,563 passed and 2 skipped.
 The automated evaluation locks reported 457 passed and 1 skipped.
 
-**Live evaluation remains pending.** The operator requested stopping the evaluation set. Suite 18
-was interrupted during its first model turn. Suite 19 was not run. Suite 24's isolated API probe
-observed the expected closure and plan refusals and active-job guards, but did not complete the
-recipient and cross-language evidence checks. No fresh suite verdict is claimed. F-003 retains its
-historical disposition and requires fresh suite evidence to satisfy this deliverable. Issue #5
-remains open.
+**Live evaluation remains pending.** On `4c56155`, bounded isolated attempts at
+[18](../eval/18-language-agnostic.md) and [19](../eval/19-brownfield-and-legacy.md)
+did not produce a complete verifiable result with local models, including Colibri.
+The guided Colibri legacy run changed both files and passed the original runner,
+but altered zero-value handling and left its first item blocked. A model-free [discovery probe](../eval/18-language-agnostic.md)
+verified declared commands on the scenario checkouts. The
+[24 API probe](../eval/24-execution-assurance.md) passed cuts 1–8, including
+actual Python and Rust checks, using an operator-controlled worker. CLI, web and HTTP agreed, and retry history was retained.
+The chat read timed out and full fixture coverage remains unverified. No fresh full-suite verdict is
+claimed. F-003 retains its historical disposition and requires fresh suite
+evidence for this deliverable. Issue #5 remains open.

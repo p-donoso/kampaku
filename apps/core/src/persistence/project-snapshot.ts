@@ -110,7 +110,9 @@ function selectTables(db: Sqlite, projectId: string): Record<string, Row[]> {
 // Reject credential-bearing data rather than silently changing historical evidence.
 function assertNoSecrets(value: unknown): void {
   if (typeof value === "string") {
-    if (/-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|(?:gh[pousr]_|github_pat_|sk-[A-Za-z0-9])[A-Za-z0-9_-]{12,}|Bearer\s+[A-Za-z0-9._~-]{16,}|https?:\/\/[^/\s:@]+:[^/\s@]+@/i.test(value)) {
+    // "task-" contains "sk-" without being a credential prefix.
+    const scanned = value.replace(/\btask-/gi, "task_");
+    if (/-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|(?:gh[pousr]_|github_pat_|sk-[A-Za-z0-9])[A-Za-z0-9_-]{12,}|Bearer\s+[A-Za-z0-9._~-]{16,}|https?:\/\/[^/\s:@]+:[^/\s@]+@/i.test(scanned)) {
       throw new Error("Project data contains a possible credential. Remove it before exporting.");
     }
   } else if (Array.isArray(value)) {

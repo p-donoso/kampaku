@@ -1,6 +1,19 @@
-# Resume pointer — 25/25 assessed; 01/02/07/08/09/10/13/14/15/16/19/23/24 green; the rest have rows
+# Resume pointer
 
-The 2026-12-10/11 re-assessment measured **01–07, 09–14 and 16–25**; suite **08** stays at the `s08r29` 10/10 measured on `0eab347`, and `git diff 0eab347..HEAD -- apps/core/src apps/worker/src apps/web/src packages/contracts` is empty, so no product change has landed since. Suite **16 is back at 10/10**:
+## Roadmap 03 — 2026-12-28
+
+Platform `4c56155` has the implementation and automated locks. Suite 24's isolated
+API probe passed cuts 1–8 with operator-controlled worker results. CLI, web and HTTP
+agreed, and retry history remained intact. The chat read timed out. Colibri attempts
+for 18 and 19 did not establish complete suite verdicts. See the bounded remeasurement sections in the owning suites.
+Issue #5 remains open until fresh suite evidence supports closure of F-003.
+
+## Historical assessment — 2026-12-11
+
+25/25 assessed at the historical revisions below. These verdicts do not establish
+fresh coverage for the roadmap 03 changes.
+
+The 2026-12-10/11 re-assessment measured **01–07, 09–14 and 16–25**; suite **08** stays at the `s08r29` 10/10 measured on `0eab347`, at the revision assessed then. Suite **16 is back at 10/10**:
 its red lock was a fixture defect (the job claimed `report.md` without writing it), not a product block;
 the fixture now writes it (`03599c9`) and the 7 journeys pass. F-252 was closed as *not a product
 finding*. The execution/closure path is open, and the remaining suites can be run.

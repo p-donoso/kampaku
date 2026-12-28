@@ -856,3 +856,27 @@ The run used the **execution proxy**: the plan was operator-applied because no p
 that is recorded rather than claimed as a product-planned L. The product wrote this plan on `s19r40` and the
 prior fully product-planned green is `s19r33`. What is measured here is the path F-256 broke: dispatch,
 execution and closure of two dependent repairs.
+
+### Bounded remeasurement — 2026-12-28
+
+On platform `4c56155`, isolated local Qwen and Llama attempts did not produce
+a verifiable repair. The ledger remained unchanged and `./run-tests.sh`
+exited 1. These attempts have no fresh suite verdict.
+
+Colibri Qwen3 8B in `roadmap03-s19c1` produced a valid plan after the operator
+specified the two defects and requested independent work. A portable snapshot
+then refused to publish text containing `task-involves` as a possible key.
+[F-277](results/BOARD.md) records the regression and fix.
+
+In fresh `roadmap03-s19c2`, the product planned and applied the guided intent.
+The first job changed both source files and the original runner exited 0.
+The change also removed zero-valued rows from `parse_lines`, and the job
+recorded an undeclared check as failed. The work item remained blocked and
+the second item did not dispatch. The original tests alone do not establish
+interface preservation. The monorepo and scope prompts remain unmeasured.
+The first Colibri Qwen3 Coder 30B preview exceeded its 300-second bound.
+A tuned 16K-context retry returned a plan refused for unverifiable acceptance criteria.
+In `roadmap03-discovery`, the declared legacy checks failed on the baseline
+and all discovered monorepo checks passed in their respective directories.
+These operator-run checks do not establish the requested repair or scope discipline.
+No fresh suite verdict is claimed.
