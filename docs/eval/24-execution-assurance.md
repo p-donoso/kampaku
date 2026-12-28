@@ -272,3 +272,10 @@ job records. The Colibri chat read exceeded its 300-second bound.
 
 The API probe used an operator-controlled worker. Full chat parity remains
 unverified, so no fresh full-suite verdict is claimed.
+
+### Developers profile remeasurement — 2026-12-28
+
+On `roadmap03-s24dev1`, cuts 1–8 passed through public APIs with an
+operator-controlled worker. CLI, web and HTTP agreed, and a retry retained
+both attempts. The `auto:developers` chat read exceeded its 360-second bound
+without returning a result. Full chat parity remains unverified.

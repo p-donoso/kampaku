@@ -130,6 +130,18 @@ async function readJson<T>(path: string): Promise<T | null> {
   }
 }
 
+/** Find an explicit pytest declaration without assuming a Python project uses pytest. */
+async function pythonPytestEvidence(root: string, pyproject: string): Promise<string | undefined> {
+  if (await exists(join(root, "pytest.ini"))) return "pytest.ini";
+  const setup = await readText(join(root, "setup.cfg")) ?? "";
+  if (/^\s*\[tool:pytest\]/m.test(setup)) return "setup.cfg [tool:pytest]";
+  if (/\[tool\.pytest\.ini_options\]/.test(pyproject)) return "pyproject.toml [tool.pytest.ini_options]";
+  const requirements = await readText(join(root, "requirements.txt")) ?? "";
+  if (/^\s*pytest(?:\s|[<>=!~\[]|$)/m.test(requirements)) return "requirements.txt";
+  if (/(?:["']pytest(?:[<>=!~\[;"']|$)|^\s*pytest\s*=)/m.test(pyproject)) return "pyproject.toml (pytest)";
+  return undefined;
+}
+
 /** Target names a build file declares, so a command is only offered for a target that exists. */
 function declaredTargets(source: string): Set<string> {
   const targets = new Set<string>();
@@ -190,15 +202,18 @@ const PROFILES: Profile[] = [
       const manifestPath = join(root, "pyproject.toml");
       const source = await readText(manifestPath);
       if (source === null || !/\[tool\.poetry\]/.test(source)) return null;
-      return {
-        evidence: ["pyproject.toml [tool.poetry]"],
-        commands: [
-          { name: "install", command: "poetry", args: ["install"], evidence: ["pyproject.toml [tool.poetry]"] },
-          { name: "test", command: "poetry", args: ["run", "pytest"], evidence: ["pyproject.toml [tool.poetry]"] },
-          { name: "typecheck", command: "poetry", args: ["run", "mypy", "."], evidence: ["pyproject.toml [tool.poetry]"] },
-          { name: "lint", command: "poetry", args: ["run", "ruff", "check", "."], evidence: ["pyproject.toml [tool.poetry]"] },
-        ],
-      };
+      const commands: ToolchainCommand[] = [
+        { name: "install", command: "poetry", args: ["install"], evidence: ["pyproject.toml [tool.poetry]"] },
+      ];
+      const pytestEvidence = await pythonPytestEvidence(root, source);
+      if (pytestEvidence) commands.push({ name: "test", command: "poetry", args: ["run", "pytest"], evidence: [pytestEvidence] });
+      if (/\[tool\.mypy\]/.test(source)) {
+        commands.push({ name: "typecheck", command: "poetry", args: ["run", "mypy", "."], evidence: ["pyproject.toml [tool.mypy]"] });
+      }
+      if (/\[tool\.ruff\]/.test(source)) {
+        commands.push({ name: "lint", command: "poetry", args: ["run", "ruff", "check", "."], evidence: ["pyproject.toml [tool.ruff]"] });
+      }
+      return { evidence: ["pyproject.toml [tool.poetry]"], commands };
     },
   },
   {
@@ -228,9 +243,9 @@ const PROFILES: Profile[] = [
       }
       if (found.length === 0 && (!testsDirectory || foreignManifest)) return null;
       const evidence = found.length > 0 ? found : ["tests/"];
-      const commands: ToolchainCommand[] = [
-        { name: "test", command: "python", args: ["-m", "pytest", "-q"], evidence },
-      ];
+      const commands: ToolchainCommand[] = [];
+      const pytestEvidence = await pythonPytestEvidence(root, await readText(join(root, "pyproject.toml")) ?? "");
+      if (pytestEvidence) commands.push({ name: "test", command: "python", args: ["-m", "pytest", "-q"], evidence: [pytestEvidence] });
       if (found.includes("requirements.txt")) {
         commands.push({
           name: "install",

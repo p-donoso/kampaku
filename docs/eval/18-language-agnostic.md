@@ -350,3 +350,21 @@ installation on PATH for the executions.
 This verifies discovery and command provenance. It does not establish the
 factory's complete planning, implementation or cross-plan explanation.
 No fresh suite verdict is claimed.
+
+### FreeLLMAPI developers profile — 2026-12-28
+
+The `auto:developers` tool smoke returned a valid `get_project` call. The
+isolated A chat in `roadmap03-s18dev1` returned HTTP 503 with no tools used.
+The direct preview in `roadmap03-s18dev2` exceeded its 300-second request bound.
+Neither produced a plan.
+
+The polyglot discovery probe exposed a missing Python toolchain when the
+package used `setup.cfg`. The manifest table now records Python with that
+file as provenance. The regression was red before the change and green after.
+A fresh public API read in `roadmap03-discovery2` returned both Go and Python,
+with `engine` and `pycal` checks scoped to their directories.
+
+The same review found Python packaging alone could imply an undeclared pytest
+command. Core and worker now require pytest configuration or a dependency
+declaration. Poetry alone no longer implies pytest, mypy or Ruff. Regression
+tests cover both plain packaging and explicit declarations.

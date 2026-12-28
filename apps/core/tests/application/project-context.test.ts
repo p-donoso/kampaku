@@ -64,6 +64,19 @@ describe("project context", () => {
     expect(repo.revision.state).toBe("unknown");
   });
 
+  it("records Python packaging in a polyglot repository with setup.cfg", () => {
+    const root = temp();
+    write(root, "engine/go.mod", "module example.test/engine\ngo 1.22\n");
+    write(root, "pycal/setup.cfg", "[metadata]\nname = pycal\n");
+    write(root, "pycal/Makefile", "check:\n\tpython3 -m unittest discover -s tests\n");
+    const repo = buildProjectContext(record([url(root)])).repositories[0];
+    expect(repo.toolchains.value).toEqual(expect.arrayContaining(["Go", "Python"]));
+    expect(repo.toolchains.sources).toContain(url(root) + "#pycal/setup.cfg");
+    expect(repo.checks.value).toEqual(expect.arrayContaining([
+      expect.objectContaining({ command: "make check", directory: "pycal" }),
+    ]));
+  });
+
   it("uses the declared package manager and leaves an unproven runner unknown", () => {
     const root = temp();
     write(root, "package.json", JSON.stringify({ scripts: { test: "node --test" } }));

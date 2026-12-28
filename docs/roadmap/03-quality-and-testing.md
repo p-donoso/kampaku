@@ -183,3 +183,16 @@ actual Python and Rust checks, using an operator-controlled worker. CLI, web and
 The chat read timed out and full fixture coverage remains unverified. No fresh full-suite verdict is
 claimed. F-003 retains its historical disposition and requires fresh suite
 evidence for this deliverable. Issue #5 remains open.
+
+On 2026-12-28, bounded attempts with FreeLLMAPI `auto:developers` confirmed
+the tool-call smoke but did not complete the live 18 or 19 planning runs.
+Suite 24's API cuts passed with an operator-controlled worker; its chat read
+timed out. The 18 discovery probe also identified missing `setup.cfg` Python
+provenance. The manifest table now records it. Core and worker now require
+explicit pytest evidence before offering pytest, and Poetry alone no longer
+implies additional checks. Regression tests cover both findings.
+
+The live suite and F-003 checkboxes remain open pending fresh complete results.
+
+The updated automated matrix passed on 2026-12-28. Core reported 1,567 passed
+and 2 skipped; evaluation locks reported 457 passed and 1 skipped.

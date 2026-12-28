@@ -880,3 +880,8 @@ In `roadmap03-discovery`, the declared legacy checks failed on the baseline
 and all discovered monorepo checks passed in their respective directories.
 These operator-run checks do not establish the requested repair or scope discipline.
 No fresh suite verdict is claimed.
+
+### FreeLLMAPI developers profile — 2026-12-28
+
+The isolated `roadmap03-s19dev1` legacy preview used `auto:developers`
+and exceeded the 360-second bound. No plan or repair was established.
