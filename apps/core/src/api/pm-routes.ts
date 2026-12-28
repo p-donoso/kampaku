@@ -259,13 +259,13 @@ export function registerPmRoutes(
   });
 
   app.post("/api/v1/plans/approve", async (c) => {
-    const body = await c.req.json();
+    const body = await c.req.json<Parameters<typeof executeApprovePlan>[1]>();
     try { return c.json(executeApprovePlan({ store, agentStore, skillStore } as any, body), 201); }
     catch (error) { return c.json({ error: error instanceof Error ? error.message : "Plan approval failed." }, 403); }
   });
 
   app.post("/api/v1/plans/revoke", async (c) => {
-    const body = await c.req.json();
+    const body = await c.req.json<Parameters<typeof executeRevokePlanApproval>[1]>();
     try { return c.json(executeRevokePlanApproval({ store, agentStore, skillStore } as any, body)); }
     catch (error) { return c.json({ error: error instanceof Error ? error.message : "Plan revocation failed." }, 403); }
   });

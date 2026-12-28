@@ -256,7 +256,7 @@ export function createApp(
   });
 
   app.post("/api/v1/goals", async (c) => {
-    const body = await c.req.json();
+    const body = await c.req.json<Parameters<typeof createGoal>[2]>();
     const result = await createGoal(store, config, {
       projectId: body.projectId,
       objective: body.objective,
@@ -278,7 +278,7 @@ export function createApp(
   });
 
   app.post("/api/v1/workers", async (c) => {
-    const body = await c.req.json();
+    const body = await c.req.json<Parameters<typeof store.upsertWorker>[0]>();
     const worker = store.upsertWorker({
       id: body.id,
       name: body.name,
@@ -449,7 +449,7 @@ export function createApp(
 
   app.put("/api/v1/jobs/:jobId/result", async (c) => {
     const jobId = c.req.param("jobId");
-    const body = await c.req.json();
+    const body = await c.req.json<Parameters<typeof store.submitJobResult>[0]>();
     const result = store.submitJobResult({
       jobId,
       leaseId: body.leaseId,
