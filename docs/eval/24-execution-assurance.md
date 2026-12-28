@@ -141,6 +141,18 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 ## Run log
 
+### Roadmap 03 bounded API probe — 2026-12-28
+
+Fresh data in `.kampaku/runs/roadmap03-s24catalog5` recorded the API cuts in
+`probe24.json`. Missing checks, failed checks and unrelated evidence blocked
+closure. Uncovered requirements and reasonless deferral returned 409; a
+reasoned deferral returned 200. Active-job resolution and retry returned
+400 and 409. Escalation left the blocker pending. Python and Rust checks
+exited 0 with matching evidence fields. The operator-controlled probe did not
+exercise every chat and web surface or the complete triage path. It does not
+establish a fresh full-suite verdict.
+
+
 | Field | Value |
 |-------|-------|
 | Date | 2026-12-10, start 14:08:45Z (run `s24r5`; pre-runs `s24r2`–`s24r4` are the gap-finding measurements) |
@@ -152,6 +164,9 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 | Tests | `npm run test:eval` 419/419; `npm test` 1396 passed + 1 skipped; `npm run typecheck` clean; `npm run check:docs` clean |
 
 ## Result
+
+The latest bounded roadmap 03 probe did not establish a full verdict. The
+10/10 below applies to the historical `s24r5` run only.
 
 `s24r5` — **binary pass, 10/10.**
 

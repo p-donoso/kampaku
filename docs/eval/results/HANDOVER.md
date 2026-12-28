@@ -5,6 +5,11 @@ commands. The reasoning lives in the suite document and the board rows it points
 
 Last written **2026-12-09** on branch `eval/suite-21-maintenance`.
 
+## Current focus
+
+See [NEXT-SESSION](../NEXT-SESSION.md#current-focus--roadmap-03) for the
+roadmap 03 remeasurement and its first command. Suite files own the results.
+
 ## Suite 21 — closed
 
 **Suite 21 — [maintenance and bugfix](../21-maintenance-and-bugfix.md).** **10 / 10 on `s21r18`**, a fresh fixture and

@@ -232,8 +232,8 @@ const PROFILES: Profile[] = [
       // for a Cargo crate. A foreign manifest is the repository saying which language it is; it outranks a
       // directory name.
       const foreignManifests = [
-        "package.json", "Cargo.toml", "go.mod", "pom.xml", "build.gradle", "build.gradle.kts",
-        "Gemfile", "composer.json", "pubspec.yaml", "CMakeLists.txt", "build.zig", "mix.exs",
+        "package.json", ...staticToolchains.flatMap(profile => profile.manifests), "build.gradle", "build.gradle.kts",
+        "Gemfile", "composer.json", "CMakeLists.txt", "build.zig",
       ];
       let foreignManifest = false;
       for (const marker of foreignManifests) {
@@ -694,15 +694,11 @@ export const TOOLCHAIN_MARKERS = [
   "package.json",
   "pyproject.toml",
   "requirements.txt",
-  "Cargo.toml",
-  "go.mod",
-  "pom.xml",
+  ...staticToolchains.flatMap(profile => profile.manifests),
   "build.gradle",
-  "mix.exs",
   "Gemfile",
   "*.csproj",
   "composer.json",
-  "pubspec.yaml",
   "CMakeLists.txt",
   "build.zig",
   "Makefile",

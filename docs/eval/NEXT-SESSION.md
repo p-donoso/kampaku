@@ -47,6 +47,14 @@ finding*. The execution/closure path is open, and the remaining suites can be ru
 
 No suite is unmeasured. `s08r41` is the fresh execution: the plan was operator-applied (429 / lead session limit) and correctly scoped, both jobs succeeded, both leaves closed, `make check` 6/6. `s08r29` remains the product-authored 10/10 on the same tree.
 
+## Current focus — roadmap 03
+
+Re-measure [18](18-language-agnostic.md), [19](19-brownfield-and-legacy.md) and
+[24](24-execution-assurance.md) on fresh isolated data after the latest fixes.
+Use the configured model profile and the [empty-instance protocol](00-protocol.md).
+Start with `./scripts/runs.sh new s18-roadmap03-next` from the repository root.
+Do not run the entire battery for this focus.
+
 ## Next, in order
 
 1. Suite 20 execution is half re-driven on `s20r42`: the contract leaf now closes while the aggregate is red, the test leaf makes service tests 2/2, and the client leaf is blocked by a named provider 429 (retry allowed after `a6b655d`). Re-drive the client leaf when provider capacity returns, then suite 21 beats 2–5 and suite 25 beats 5–14.

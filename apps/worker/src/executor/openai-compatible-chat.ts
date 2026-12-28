@@ -27,6 +27,13 @@ export class InitialResponseTimeoutError extends Error {
   }
 }
 
+class MissingAssistantMessageError extends Error {
+  constructor() {
+    super("Model endpoint returned no assistant message.");
+    this.name = "MissingAssistantMessageError";
+  }
+}
+
 /**
  * Inspects whether an error reflects a request timeout or abort condition.
  *
@@ -109,10 +116,13 @@ export async function createInitialChatCompletion(
     try {
       const timeout = abortAfter(options.timeoutMs);
       try {
-        return await Promise.race([
+        const response = await Promise.race([
           client.chat.completions.create(request),
           timeout.promise,
         ]);
+        const completion = response as { choices?: Array<{ message?: unknown }> } | null;
+        if (!completion?.choices?.[0]?.message) throw new MissingAssistantMessageError();
+        return response;
       } finally {
         timeout.cancel();
       }
@@ -124,7 +134,7 @@ export async function createInitialChatCompletion(
           ? `Initial model response timed out on attempt ${attempt}.`
           : `Initial model response failed on attempt ${attempt}: ${lastError.message}`,
       );
-      if (!timedOut || attempt === options.maxAttempts) throw lastError;
+      if ((!timedOut && !(error instanceof MissingAssistantMessageError)) || attempt === options.maxAttempts) throw lastError;
       log(`Retrying initial model response in ${Math.round(retryDelayMs / 1000)}s…`);
       await sleep(retryDelayMs);
     }

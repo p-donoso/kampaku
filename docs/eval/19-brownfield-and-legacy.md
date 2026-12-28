@@ -347,6 +347,7 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 | Test | Locks | Status |
 |------|-------|--------|
+| `apps/core/tests/delegator/plan-validation.test.ts` | Read-only verification cannot claim future file production | Regression verified red before fix |
 | `apps/core/tests/eval/eval-persisted-check-scope.test.ts`, `apps/worker/tests/scoped-check.test.ts` | Persisted package evidence, stale snapshots and isolated check execution | Automated locks |
 | `apps/core/tests/eval/eval-project-context.test.ts` | Scoped planning and execution facts, native commands, changed context and portable identity | Authored; automated context lock |
 | `apps/core/tests/eval/eval-brownfield-respect.test.ts` | No scaffold written into an existing checkout; the checkout's own declared check is the check; a wrapper it does not declare is refused; blast radius scoped; CI intact | **Authored** (4 cases; **4 of 4 verified red** with the fix stashed) |
@@ -376,6 +377,16 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
   product defects it found are the rows above, each fixed with a lock that was red before it.
 
 ## Run log
+
+### Roadmap 03 bounded remeasurement — 2026-12-28
+
+Fresh previews `roadmap03-s19catalog2` through `roadmap03-s19catalog4` did not
+establish a passing plan. One repair still combined reproduction with a future
+file, and later attempts received no assistant message. The reproduction
+directive now separates inspected paths from repair paths. A bounded retry of
+the previously approved implementation failed without a diff, so the
+after-change oracle remains unverified.
+
 
 Four runs on 2026-11-05, each on a fresh data dir and its own ports, model `deepseek-flash` over
 FreeLLMAPI (`http://127.0.0.1:3001/v1`), platform `develop` at `ab98ede` plus the fixes below. All four
@@ -923,3 +934,9 @@ then dispatched in the isolated checkout.
 The implementation job failed before producing a diff. FreeLLMAPI's
 `auto:developers` route exhausted its NVIDIA and Cloudflare attempts.
 No passing after-change check was established.
+
+The fresh `roadmap03-s19catalog5` preview returned 409 after two model
+attempts. No plan was applied. Core now retries responses without an assistant
+message inside the configured budget, and the worker handles the same case
+within its initial attempts. Automated tests cover both paths. A successful
+live repair remains unverified.

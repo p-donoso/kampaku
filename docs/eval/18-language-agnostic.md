@@ -140,6 +140,7 @@ fails with F-253 and F-255 open.
 
 | Test | Locks | Status |
 |------|-------|--------|
+| `apps/core/tests/application/toolchain-catalog.test.ts`, `apps/worker/tests/toolchain-catalog.test.ts` | A new catalog entry is discovered, inferred and scoped without a code branch; nested manifest references remain traceable | Automated locks |
 | `apps/core/tests/eval/eval-persisted-check-scope.test.ts`, `apps/worker/tests/scoped-check.test.ts` | Persisted package evidence, stale snapshots and isolated check execution | Automated locks |
 | `apps/core/tests/eval/eval-project-context.test.ts` | Scoped planning and execution facts, native commands, changed context and portable identity | Authored; automated context lock |
 | `apps/core/tests/eval/eval-language-agnostic.test.ts` | The three scenarios end to end: A's discovery names `make check` and its command **executes green**; B's invented command is refused and the question names what was looked for; C's two parts carry their own commands and **both execute green**; and F-087's routing rule | **Authored** (4 cases; scenario A's assertion verified red against the pre-fix router, B and C red without `check-validation.ts`) |
@@ -157,6 +158,19 @@ fails with F-253 and F-255 open.
 - Score: **10** / 10.
 
 ## Run log
+
+### Roadmap 03 bounded remeasurement — 2026-12-28
+
+The isolated A preview in `roadmap03-s18cataloga` exposed a false dependency
+on a later read-only verification leaf. The validator now uses the dispatch
+write policy and recognizes explicit inspection of existing paths. Its
+regression failed before the fix and passed afterwards. A subsequent A preview
+and the B/C previews received no assistant message from the configured model
+route. No implementation or cross-scenario verdict was established.
+
+Catalog entries now participate in nested manifest traceability. The synthetic
+catalog tests cover discovery, inference, stable identity and nested references.
+
 
 ### Run 1 — `s18a1` (measured the defects)
 
@@ -242,6 +256,9 @@ is recorded in `<run>/logs/gates-answered.md`:
 | [F-108](results/BOARD.md) | A's remaining leaves wait on an operator release rather than on work |
 
 ## Result
+
+The latest bounded roadmap 03 previews did not establish a full verdict.
+Earlier scores below apply to their recorded revisions.
 
 **Latest verdict: not 10** — `s18r20` re-measured scenarios A and B on 2026-12-10: A derives `make check`
 correctly but inserts `pytest` into a unittest repository ([F-253](results/BOARD.md),

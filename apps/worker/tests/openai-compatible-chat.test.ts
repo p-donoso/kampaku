@@ -27,6 +27,26 @@ describe("createInitialChatCompletion", () => {
     expect(create).toHaveBeenCalledTimes(3);
   });
 
+  it("retries an initial response without an assistant message", async () => {
+    const create = vi.fn().mockResolvedValueOnce({ error: { message: "unavailable" } })
+      .mockResolvedValueOnce({ choices: [{ message: { role: "assistant" } }] });
+    const response = await createInitialChatCompletion(
+      { chat: { completions: { create } } }, { model: "auto", messages: [] },
+      { timeoutMs: 5_000, maxAttempts: 2, retryDelayMs: 0 },
+    );
+    expect(response).toMatchObject({ choices: [{ message: { role: "assistant" } }] });
+    expect(create).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports a missing assistant message when attempts are exhausted", async () => {
+    const create = vi.fn().mockResolvedValue({ choices: [] });
+    await expect(createInitialChatCompletion(
+      { chat: { completions: { create } } }, { model: "auto", messages: [] },
+      { timeoutMs: 5_000, maxAttempts: 1 },
+    )).rejects.toThrow(/no assistant message/i);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
   it("returns on the first successful response", async () => {
     const create = vi.fn().mockResolvedValue({ choices: [{ message: { role: "assistant" } }] });
 

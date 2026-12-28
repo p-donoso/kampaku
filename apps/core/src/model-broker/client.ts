@@ -21,6 +21,14 @@ import {
   type EndpointCapabilityRecord,
 } from "./endpoint-capability.js";
 
+/** An HTTP success can still omit the assistant message. Keep that failure inside the call budget. */
+function requireAssistantMessage<T extends { choices?: Array<{ message?: unknown }> }>(response: T): T {
+  if (!Array.isArray(response?.choices) || !response.choices[0]?.message) {
+    throw new Error("Model endpoint returned no assistant message.");
+  }
+  return response;
+}
+
 /**
  * The model plane.
  *
@@ -256,7 +264,7 @@ export class ModelBroker {
           ...this.effortField(),
         },
         { timeout: timeoutMs, maxRetries: 0 },
-      ),
+      ).then(requireAssistantMessage),
       options?.deadlineAt,
     );
     const response = call.value;
@@ -286,7 +294,7 @@ export class ModelBroker {
           ...this.effortField(),
         },
         { timeout: timeoutMs, maxRetries: 0 },
-      ),
+      ).then(requireAssistantMessage),
       options?.deadlineAt,
     );
     const response = call.value;
@@ -331,7 +339,7 @@ export class ModelBroker {
           ...this.effortField(),
         },
         { timeout: timeoutMs, maxRetries: 0 },
-      ),
+      ).then(requireAssistantMessage),
       options?.deadlineAt,
     );
     const response = call.value;
