@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FailedCountBadge } from "@/components/execution/execution-status-badges";
+import { ProjectFolderPersistence } from "@/components/projects/project-folder-controls";
 import { ProjectHeaderStatus } from "@/components/projects/project-header-status";
 import { JournalEntryCard } from "@/components/work-items/work-item-journal-timeline";
 import type { ProjectAgentEntry } from "@/lib/agent-project-links";
@@ -198,6 +199,8 @@ export function ProjectSummaryPanel({
         <FailedCountBadge count={failedCount} compact />
         <ProjectHeaderStatus projectSlug={project.slug} initialWorkItems={workItems} />
       </div>
+
+      <ProjectFolderPersistence project={project.id} />
 
       {project.description && (
         <p className="text-sm leading-relaxed text-zinc-400">{project.description}</p>
