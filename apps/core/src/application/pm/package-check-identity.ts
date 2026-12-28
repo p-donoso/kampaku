@@ -1,12 +1,14 @@
+import { staticToolchains } from "@kampaku/toolchains";
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /** A package's declared name survives a directory move. Anonymous packages use their declaration bytes. */
 export function packageCheckIdentity(directory: string): string | undefined {
-  const markers = ["package.json", "Cargo.toml", "go.mod", "pyproject.toml", "pom.xml",
-    "build.gradle", "build.gradle.kts", "Gemfile", "composer.json", "pubspec.yaml",
-    "mix.exs", "CMakeLists.txt", "build.zig", "Makefile", "justfile"];
+  const markers = ["package.json", "pyproject.toml",
+    ...staticToolchains.flatMap(profile => profile.manifests),
+    "build.gradle", "build.gradle.kts", "Gemfile", "composer.json",
+    "CMakeLists.txt", "build.zig", "Makefile", "justfile"];
   for (const marker of markers) {
     const path = join(directory, marker);
     try {

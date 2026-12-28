@@ -337,6 +337,8 @@ describe("eval suite 21 — a reproduction the tools can actually perform", () =
     expect(block).toMatch(/cannot run an arbitrary command/i);
     expect(block).toMatch(/never require `node src\/cli\.js <args>`/);
     expect(block).toMatch(/\*declared\* checks \(`run_check`/);
+    expect(block).toMatch(/Keep paths of files to be repaired.*leaf 2/s);
+    expect(block).toMatch(/completion report quotes its output and exit code/);
     // And the one that made `s21r4`'s third leaf a change nobody asked for.
     expect(block).toMatch(/Do not add a leaf that edits the repository's README/i);
   });

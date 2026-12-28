@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -15,6 +15,11 @@ afterEach(() => { rmSync(root, { recursive: true, force: true }); });
 
 it("uses one catalog entry for context, declared commands and criterion inference", async () => {
   writeFileSync(join(root, "example.manifest"), "");
+  mkdirSync(join(root, "moved"));
+  writeFileSync(join(root, "moved", "example.manifest"), "");
+  const { packageCheckIdentity } = await import("../../src/application/pm/package-check-identity.js");
+  expect(packageCheckIdentity(root)).toMatch(/^pkg-/);
+  expect(packageCheckIdentity(join(root, "moved"))).toBe(packageCheckIdentity(root));
   const { buildProjectContext } = await import("../../src/application/project-context.js");
   const { resolveDeclaredCheckCommands } = await import("../../src/application/pm/declared-checks.js");
   const { inferRequiredCheckScripts } = await import("../../src/application/pm/work-item-checks.js");

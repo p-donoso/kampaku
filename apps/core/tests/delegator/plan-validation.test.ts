@@ -10,6 +10,22 @@ import { expandPhaseLeavesStub, findNodesNeedingExpansion } from "../../src/dele
 import type { PlannedProject } from "../../src/delegator/types.js";
 
 describe("plan validation", () => {
+  it("does not treat a later read-only verification as a file producer", () => {
+    const plan: PlannedProject = {
+      work_items: [
+        { title: "Survey toolchain and codebase (read-only)", description: "Inspect src/words.py and the declared runner.",
+          priority: 0, acceptance_criteria: ["src/words.py exists"] },
+        { title: "Implement the small change in src/words.py", description: "Update src/words.py.",
+          priority: 1, acceptance_criteria: ["src/words.py contains the requested behavior"] },
+        { title: "Verify with make check and report evidence",
+          description: "Run make check against the existing src/words.py and report the output.",
+          priority: 2, acceptance_criteria: ["make check exits 0"] },
+      ],
+    };
+    const result = validatePlan(plan, { intent: "Implement a small change", granularity: "standard", mode: "incremental" });
+    expect(result.issues.filter(issue => issue.code === "criterion_depends_on_later_leaf")).toEqual([]);
+  });
+
   it("rejects a leaf whose criterion requires a path produced by a later leaf (F-079)", () => {
     const plan: PlannedProject = {
       work_items: [

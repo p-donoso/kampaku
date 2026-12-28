@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 vi.mock("@kampaku/toolchains", async (importOriginal) => {
@@ -16,6 +16,11 @@ afterEach(() => { rmSync(root, { recursive: true, force: true }); });
 
 it("discovers and verifies a catalog entry without a new profile branch", async () => {
   writeFileSync(join(root, "example.manifest"), "");
+  mkdirSync(join(root, "moved"));
+  writeFileSync(join(root, "moved", "example.manifest"), "");
+  const { packageCheckIdentity } = await import("../src/tools/package-check-identity.js");
+  expect(packageCheckIdentity(root)).toMatch(/^pkg-/);
+  expect(packageCheckIdentity(join(root, "moved"))).toBe(packageCheckIdentity(root));
   const toolchain = await discoverProjectToolchain(root);
   expect(toolchain.profiles.map(profile => profile.id)).toContain("example");
   expect(findToolchainCommand(toolchain, "test")).toMatchObject({

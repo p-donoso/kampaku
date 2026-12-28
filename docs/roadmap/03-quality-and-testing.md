@@ -151,12 +151,12 @@ unchanged.
 
 ## Risks and open decisions
 
-- [ ] **Persistence can freeze a wrong answer.** A toolchain read once and stored becomes a claim with
+- [x] **Persistence can freeze a wrong answer.** A toolchain read once and stored becomes a claim with
       a timestamp. If freshness is not enforced, discovery is replaced by a stale cache, which is worse
       than re-reading. Freshness is not optional here.
-- [ ] **Package scope needs a stable package identity.** "The package this criterion belongs to" must
+- [x] **Package scope needs a stable package identity.** "The package this criterion belongs to" must
       survive a directory rename, or checks silently stop running. Depends on [06](06-project-context.md).
-- [ ] **A large repository makes discovery expensive.** Bounded traversal is already in place; the
+- [x] **A large repository makes discovery expensive.** Bounded traversal is already in place; the
       persisted form must not re-introduce an unbounded walk on every plan.
 - [ ] **This deliverable can be scored by a suite that has never run.** Every box except the last can
       be true while [eval 18](../eval/18-language-agnostic.md) remains `not run`. The last box exists
@@ -240,3 +240,22 @@ criterion inference. A synthetic entry is covered by tests in both applications.
 The automated matrix passed on 2026-12-28, with 1,570 Core tests passed and 2
 skipped. Evaluation locks passed with 458 tests and 1 skipped. The live gates
 remain open.
+
+Fresh isolated 24 API probe on 2026-12-28 rejected missing, failed and unrelated
+evidence, uncovered requirements, unexplained deferral and an active-job
+requeue. Python and Rust checks exited 0 with matching evidence fields.
+The probe did not cover all chat and web surfaces or establish a full verdict.
+
+A fresh 19 preview through `auto:developers` was refused after repair for a
+reproduction leaf that also claimed a future file. The planner now explicitly
+keeps repair paths in the later leaf. A live recheck remains necessary.
+
+Freshness is covered by `project-context.test.ts`. Package moves are covered
+by both `stable-package-checks.test.ts` suites. Discovery is bounded by the
+Core scan limits and the Worker depth and directory limits. Catalog manifests
+also participate in package identity.
+
+The fresh 18 A preview exposed a false future-file dependency on a read-only
+verification leaf. Validation now uses the dispatch write policy and recognizes
+explicit inspection of existing paths. A regression failed before the fix and
+passes afterwards. The B and C previews were refused by the model router.
