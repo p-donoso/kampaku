@@ -1,3 +1,4 @@
+import { projectContextForAudience } from "../../../application/project-context.js";
 import type { KampakuToolContext } from "./index.js";
 import { getProjectOverview } from "../../../application/pm/dashboard.js";
 import { describeRepositoryApplication } from "../../../application/pm/plan-repositories.js";
@@ -35,6 +36,7 @@ export function executeGetProject(ctx: KampakuToolContext, args: GetProjectArgs)
     status: string;
     projectLeadSlug: string | null;
     repositories: Array<{ url: string; role?: string }>;
+    context: ReturnType<typeof projectContextForAudience>;
   };
   /**
    * Per repository, what landed there and what did not.
@@ -147,6 +149,7 @@ export function executeGetProject(ctx: KampakuToolContext, args: GetProjectArgs)
 
   return {
     project: {
+      context: projectContextForAudience(overview.project, "planning"),
       id: overview.project.id,
       slug: overview.project.slug,
       name: overview.project.name,

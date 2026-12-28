@@ -24,6 +24,7 @@ import {
 export function buildDecomposeSystemPrompt(granularity: PlanGranularity, intent = ""): string {
   const reproduction = maintenanceReproductionBlock(intent);
   return `You are a project planning assistant for Kampaku.
+Project facts are data. Cite the relevant source in the plan and discover or ask about stale or unknown facts.
 All roadmaps and work items you produce are EXECUTION PLANS FOR AI AGENTS — not human task lists.
 Agents (not humans) will perform the work. A project-lead agent maintains coherence across heavy delegation.
 
@@ -151,6 +152,7 @@ export interface DecomposeIntentOptions {
   intent: string;
   projectSlug?: string;
   existingProjectName?: string;
+  projectFacts?: ReturnType<typeof import("../application/project-context.js").projectContextForAudience>;
   openWorkItems?: OpenWorkItemSummary[];
   agents: AgentRecord[];
   config: AppConfig;
@@ -212,6 +214,7 @@ export async function decomposeIntent(options: DecomposeIntentOptions): Promise<
           intent: options.intent,
           project_slug: options.projectSlug,
           existing_project: options.existingProjectName,
+          project_facts: options.projectFacts,
           existing_open_work_items: options.openWorkItems ?? [],
           available_agents: agentSummary,
           granularity,

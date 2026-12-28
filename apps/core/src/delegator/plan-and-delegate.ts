@@ -1,3 +1,4 @@
+import { ensureProjectContext, projectContextForAudience, projectFactsFingerprint } from "../application/project-context.js";
 import { v4 as uuidv4 } from "uuid";
 import type { AppConfig } from "../config.js";
 import { createModelBroker } from "../model-broker/client.js";
@@ -285,9 +286,12 @@ export async function planAndDelegate(
   };
 
   const agents = ctx.agentStore.listAllAgents();
-  const existingProject = input.projectSlug
+  let existingProject = input.projectSlug
     ? ctx.store.getProjectBySlug(input.projectSlug)
     : undefined;
+
+  if (existingProject) existingProject = ensureProjectContext(ctx.store, existingProject);
+  const planningFacts = existingProject ? projectContextForAudience(existingProject, "planning") : undefined;
 
   // **Before the plan, not after it is approved.** A checkout outside the folders this instance may write cannot be
   // planned into something executable, so the refusal is spent here, on the cheapest step, and it names the grant
@@ -367,6 +371,7 @@ export async function planAndDelegate(
       intent: input.intent,
       projectSlug: input.projectSlug,
       existingProjectName: existingProject?.name,
+      projectFacts: planningFacts,
       openWorkItems,
       agents,
       config: ctx.config,
@@ -644,6 +649,10 @@ export async function planAndDelegate(
           `("${approvedPreview?.projectSlug}").`,
       );
     }
+    if (approvedPreview?.projectFactsFingerprint && planningFacts &&
+      approvedPreview.projectFactsFingerprint !== projectFactsFingerprint(planningFacts)) {
+      problems.push("Project context changed since the preview. Preview and approve the plan again.");
+    }
     if (input.approvalFingerprint !== planFingerprint) {
       problems.push(
         `approval_fingerprint ${short(input.approvalFingerprint)} does not match the previewed plan's ` +
@@ -740,7 +749,7 @@ export async function planAndDelegate(
   if (input.mode === "preview") {
     const previewSlug = plan.project?.slug ?? input.projectSlug ?? slugifyName("new-project");
     const approvalReference = `plan-${uuidv4()}`;
-    const { expiresAt: previewExpiresAt } = ctx.store.recordPlanPreview({ projectSlug: previewSlug, approvalReference, planFingerprint, planContentHash, plan: { ...plan, work_items: preparedPlan.work_items }, plannerUsed, intent: input.intent });
+    const { expiresAt: previewExpiresAt } = ctx.store.recordPlanPreview({ projectSlug: previewSlug, approvalReference, planFingerprint, planContentHash, plan: { ...plan, work_items: preparedPlan.work_items }, plannerUsed, intent: input.intent, projectFactsFingerprint: planningFacts ? projectFactsFingerprint(planningFacts) : undefined, projectFacts: planningFacts });
     return {
       projectSlug: previewSlug,
       projectId: "",

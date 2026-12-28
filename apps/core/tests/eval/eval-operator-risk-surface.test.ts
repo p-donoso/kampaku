@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -123,7 +124,7 @@ describe("eval 04/14 — the operator read and discharge of a blocking risk", ()
     const created = await f.app.request("/api/v1/projects", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ slug, name: slug, project_lead_slug: leadSlug }),
+      body: JSON.stringify({ slug, name: slug, project_lead_slug: leadSlug, repositories: [{ url: pathToFileURL(f.config.dataDir).href, role: "primary" }] }),
     });
     expect(created.status, "a work order opens with its lead").toBeLessThan(300);
     const projectId = ((await created.json()) as { id: string }).id;

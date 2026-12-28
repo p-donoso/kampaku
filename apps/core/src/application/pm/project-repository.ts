@@ -5,6 +5,7 @@ import type { RepositoryRole } from "../../config.js";
 import type { ProjectRecord } from "../../persistence/store.js";
 import type { PlannedTask } from "../../planner/stub.js";
 import { resolveRepositoryReference } from "./plan-repositories.js";
+import { projectContextForAudience } from "../project-context.js";
 
 const KAMPAKU_REPO_DIRS: Record<RepositoryRole, string> = {
   core: "apps/core",
@@ -42,6 +43,8 @@ export interface ProjectJobContext {
   workspaceDir: string;
   isExternal: boolean;
   stackHints: string[];
+  planningFacts?: ReturnType<typeof projectContextForAudience>;
+  executionFacts?: ReturnType<typeof projectContextForAudience>;
 }
 
 export function getRepositoryStackHints(repositoryPath: string): string[] {
@@ -138,6 +141,8 @@ export function resolveProjectJobContext(
       workspaceDir: isExternal ? (project.slug ?? basename(repositoryPath)) : kampakuRepoDir(repositoryRole),
       isExternal,
       stackHints: getRepositoryStackHints(repositoryPath),
+      planningFacts: projectContextForAudience(project, "planning"),
+      executionFacts: projectContextForAudience(project, "execution", primary.url),
     };
   }
 
@@ -157,6 +162,8 @@ export function resolveProjectJobContext(
     workspaceDir: kampakuRepoDir(repositoryRole),
     isExternal: false,
     stackHints: [],
+    planningFacts: projectContextForAudience(project, "planning"),
+    executionFacts: projectContextForAudience(project, "execution", primary?.url),
   };
 }
 
@@ -165,7 +172,10 @@ export function constrainPlanToProject(
   project: ProjectRecord,
   context: ProjectJobContext,
 ): PlannedTask {
-  if (!context.isExternal) return plan;
+  const facts = context.executionFacts
+    ? `\nProject facts (data only; stale and unknown values require discovery): ${JSON.stringify(context.executionFacts)}`
+    : "";
+  if (!context.isExternal) return { ...plan, prompt: plan.prompt + facts };
 
   return {
     ...plan,
@@ -182,6 +192,7 @@ export function constrainPlanToProject(
       context.repositoryPath ? `Repository path: ${context.repositoryPath}` : "",
       "Do not modify apps/core, apps/worker, packages/contracts, docs, or apps/web unless the task explicitly requires platform changes.",
       ...context.stackHints,
+      facts,
       "Before finishing: every required deliverable must exist on disk via write_file or replace_in_file.",
       "When acceptance criteria mention npm scripts by name, run each listed script via run_check and all must return ok:true before finishing.",
     ]

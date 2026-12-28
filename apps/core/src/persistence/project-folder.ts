@@ -1,3 +1,4 @@
+import { relocateProjectContext, type ProjectContext } from "../application/project-context.js";
 import type Database from "better-sqlite3";
 import { randomUUID } from "node:crypto";
 import {
@@ -302,6 +303,14 @@ export function importProjectFolder(
   const newUrl = pathToFileURL(root).href;
   repositories[index as number].url = newUrl;
   project.repositories_json = JSON.stringify(repositories);
+  if (typeof project.project_context_json === "string") {
+    const context = JSON.parse(project.project_context_json) as ProjectContext;
+    if (context.version === 1) project.project_context_json = JSON.stringify(relocateProjectContext(context, oldUrl, newUrl));
+  }
+  if (typeof project.toolchain_json === "string") {
+    const toolchain = JSON.parse(project.toolchain_json) as { repository?: string };
+    if (toolchain.repository === oldUrl) project.toolchain_json = JSON.stringify({ ...toolchain, repository: newUrl });
+  }
   for (const item of snapshot.tables.work_items) if (item.repository === oldUrl) item.repository = newUrl;
   // Live leases and conversation turns belong to the source installation.
   for (const job of snapshot.tables.jobs) {

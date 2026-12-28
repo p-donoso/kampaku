@@ -35,6 +35,7 @@ import {
 } from "../persistence/store.js";
 import { seedExternalRepository, type RepoBootstrapResult } from "./pm/repo-bootstrap.js";
 import { resolveDeclaredCheckCommands } from "./pm/declared-checks.js";
+import { buildProjectContext, refreshProjectContext } from "./project-context.js";
 
 export { ProjectStoreError };
 
@@ -368,6 +369,7 @@ export function createProject(
     createdAt: now,
     updatedAt: input.updatedAt ?? now,
   };
+  project.projectContext = buildProjectContext(project);
   const created = store.createProject(project);
 
   // Opening a work order for a new project *is* standing the checkout up: version control and the hygiene
@@ -375,9 +377,10 @@ export function createProject(
   const repoBootstrap = seedNewCheckout(repositories, project.name, input.stack);
 
   // Linking goes through `updateProject` so all entry points use the same lead validation.
+  if (repoBootstrap) store.updateProject(created.id, { projectContext: refreshProjectContext(created) });
   const linked = leadSlug && agentStore
     ? updateProject(store, agentStore, created.slug, { project_lead_slug: leadSlug })
-    : created;
+    : store.getProject(created.id)!;
   if (folder) store.persistProjectInFolder(created.id, folder);
   return repoBootstrap ? { ...linked, repoBootstrap } : linked;
 }
@@ -565,10 +568,14 @@ export function updateProject(
   }
 
   const updated = getProjectByIdOrSlug(store, idOrSlug);
+  if (updated && (input.repositories !== undefined || !updated.projectContext)) {
+    store.updateProject(updated.id, { projectContext: refreshProjectContext(updated) });
+  }
   if (!updated) {
     throw new ProjectStoreError("Project not found.", "NOT_FOUND");
   }
-  return repoBootstrap ? { ...updated, repoBootstrap } : updated;
+  const result = getProjectByIdOrSlug(store, idOrSlug)!;
+  return repoBootstrap ? { ...result, repoBootstrap } : result;
 }
 
 export function deleteProject(store: Store, pmStore: PmStore, idOrSlug: string): void {

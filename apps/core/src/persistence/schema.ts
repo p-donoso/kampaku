@@ -21,6 +21,7 @@ export const projects = sqliteTable("projects", {
    * from. Stored as JSON; recomputed when the repositories change.
    */
   toolchainJson: text("toolchain_json"),
+  projectContextJson: text("project_context_json"),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at"),
 });
