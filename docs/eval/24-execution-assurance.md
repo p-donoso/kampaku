@@ -143,6 +143,11 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 ### Roadmap 03 bounded API probe — 2026-12-28
 
+`roadmap03-s24catalog9` confirmed the same project identity through HTTP,
+the web proxy and CLI, and rendered it on the projects page. The API cuts and
+two language checks were repeated on fresh data. This run used controlled worker
+results and did not establish the chat surface.
+
 `roadmap03-s24catalog8` repeated the API cuts on fresh data. Missing, failed and
 unreferenced evidence remained blocked on closure. Python and Rust checks exited
 0 with matching evidence fields. The probe used operator-controlled worker
