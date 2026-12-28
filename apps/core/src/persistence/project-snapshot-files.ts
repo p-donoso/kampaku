@@ -10,12 +10,13 @@ import type { ProjectSnapshot } from "./project-snapshot.js";
 // Each table belongs to exactly one file. The manifest selects an immutable generation.
 export const SNAPSHOT_GROUPS = {
   project: ["projects", "shipments", "roadmap_milestones"],
-  work: ["goals", "tasks", "jobs", "job_results", "work_items", "delegation_events"],
   agents: ["agents", "skills", "agent_skills", "agent_memories"],
   knowledge: ["project_documents", "wiki_page_comments"],
-  conversations: ["conversations", "chat_messages"],
-  decisions: ["agent_questions", "agent_blockages", "scope_refusals", "scope_requests", "post_action_reviews"],
-  history: ["work_item_journal_entries", "events"],
+  tasks: [
+    "goals", "tasks", "jobs", "job_results", "work_items", "delegation_events",
+    "conversations", "chat_messages", "agent_questions", "agent_blockages",
+    "scope_refusals", "scope_requests", "post_action_reviews", "work_item_journal_entries", "events",
+  ],
 } as const;
 
 type Group = keyof typeof SNAPSHOT_GROUPS;

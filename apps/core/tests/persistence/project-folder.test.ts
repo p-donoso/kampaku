@@ -273,8 +273,11 @@ describe("portable project folders", () => {
     const status = bindProjectFolder(source.sqlite, id, folder);
     source.close();
     const manifest = JSON.parse(readFileSync(join(folder, ".kampaku", "manifest.json"), "utf8"));
+    expect(Object.keys(SNAPSHOT_GROUPS).sort()).toEqual(["agents", "knowledge", "project", "tasks"]);
+    expect(SNAPSHOT_GROUPS.tasks).toContain("work_item_journal_entries");
+    expect(SNAPSHOT_GROUPS.tasks).toContain("conversations");
     expect(Object.keys(readSnapshotFiles(join(folder, ".kampaku"), manifest).snapshot.tables).length).toBeGreaterThan(10);
-    writeFileSync(join(snapshotDirectory(folder, status.snapshotId!), "work.json"), "{}");
+    writeFileSync(join(snapshotDirectory(folder, status.snapshotId!), "tasks.json"), "{}");
     const destination = createPortableDb(join(root, "destination.db"), root);
     try {
       expect(() => importProjectFolder(destination.sqlite, folder)).toThrow(/checksum/);

@@ -27,7 +27,9 @@ describe("project portability contracts", () => {
 
   it("accepts a versioned identity and rejects unknown versions and extra fields", () => {
     expect(validateProjectManifest(manifest)).toEqual({ ok: true, manifest });
-    expect(validateProjectManifest({ ...manifest, schemaVersion: 1 })).toEqual({ ok: false, reason: "unsupported_version" });
+    for (const schemaVersion of [1, 2]) {
+      expect(validateProjectManifest({ ...manifest, schemaVersion })).toEqual({ ok: false, reason: "unsupported_version" });
+    }
     expect(validateProjectManifest({ ...manifest, schemaVersion: 999 })).toEqual({ ok: false, reason: "unsupported_version" });
     expect(validateProjectManifest({ ...manifest, apiKey: "secret" })).toEqual({ ok: false, reason: "invalid_manifest" });
     for (const invalid of [null, [], { ...manifest, projectId: "../other" }, { ...manifest, createdAt: "invalid" }]) {
