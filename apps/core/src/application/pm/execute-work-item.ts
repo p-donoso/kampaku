@@ -1,3 +1,4 @@
+import { ensureProjectContext } from "../project-context.js";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { AppConfig } from "../../config.js";
@@ -26,7 +27,7 @@ import { ensurePhaseAuditorAfterLeafDone, phaseGateOwesNoFiles } from "./phase-a
 import { formatAcceptanceCriteriaForWorker } from "./acceptance-criteria.js";
 import { jobConcluded, shouldBlockDishonestSuccess } from "./done-honesty.js";
 import { resolveAbsentTestFiles, resolveNamedSymbolFiles } from "./named-symbol-paths.js";
-import { foreignCheckoutPaths } from "./plan-repositories.js";
+import { foreignCheckoutPaths, resolveRepositoryReference } from "./plan-repositories.js";
 import {
   buildClosureRefusal,
   recordClosureRefusal,
@@ -443,7 +444,8 @@ export async function executeWorkItem(
     throw new ExecuteWorkItemError(eligibility.reason, "VALIDATION");
   }
 
-  const project = ctx.store.getProject(workItem.projectId);
+  const storedProject = ctx.store.getProject(workItem.projectId);
+  const project = storedProject ? ensureProjectContext(ctx.store, storedProject) : undefined;
   if (!project) {
     throw new ExecuteWorkItemError("Project not found.", "NOT_FOUND");
   }
@@ -599,6 +601,15 @@ export async function executeWorkItem(
         "VALIDATION",
       );
     }
+  }
+
+  const linked = resolveRepositoryReference(project, workItem.repository);
+  const repositoryFact = project.projectContext?.repositories.find(repo => repo.url === linked?.url);
+  if (!linked || repositoryFact?.access.state !== "verified" || repositoryFact.access.value !== "readable") {
+    throw new ExecuteWorkItemError(
+      "Repository access is unknown or unavailable. Link a readable local checkout and refresh project context before execution.",
+      "VALIDATION",
+    );
   }
 
   const { goal, jobId } = await createGoalWithPlan(ctx.store, ctx.config, {

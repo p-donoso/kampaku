@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -55,7 +56,7 @@ describe("the job a completion names (suite 21 / s21r4)", () => {
     const blockageStore = new BlockageStore(db, agentStore, pmStore);
     questionStore.setBlockageStore(blockageStore);
     blockageStore.setQuestionStore(questionStore);
-    const project = createProject(store, { slug: "maint-cli", name: "maint-cli", status: "active" } as never);
+    const project = createProject(store, { slug: "maint-cli", name: "maint-cli", status: "active", repositories: [{ url: pathToFileURL(dataDir).href, role: "primary" }] } as never);
     const lead = agentStore.getKampakuAgent();
     return { store, pmStore, agentStore, skillStore, config, journalStore, questionStore, blockageStore, project, lead };
   }
@@ -244,7 +245,7 @@ describe("a leaf whose job already proves it is closed, not dispatched (suite 21
     questionStore.setJournalStore(journalStore);
     blockageStore.setQuestionStore(questionStore);
     blockageStore.setJournalStore(journalStore);
-    const project = createProject(store, { slug: "maint-cli", name: "maint-cli", status: "active" } as never);
+    const project = createProject(store, { slug: "maint-cli", name: "maint-cli", status: "active", repositories: [{ url: pathToFileURL(dataDir).href, role: "primary" }] } as never);
     const lead = agentStore.getKampakuAgent();
     const now = new Date().toISOString();
     const leafId = `leaf-${Math.random().toString(36).slice(2, 10)}`;

@@ -68,6 +68,34 @@ export interface AgentRosterNode {
   rollup?: AgentRosterRollup;
 }
 
+export interface ProjectContextFact<T = unknown> {
+  value: T | null;
+  state: "declared" | "discovered" | "verified" | "stale" | "unknown";
+  sources: string[];
+  observedAt: string | null;
+  verifiedAt: string | null;
+}
+export interface ProjectContextView {
+  version: 1;
+  projectId: string;
+  fields: Record<string, ProjectContextFact>;
+  repositories: Array<{
+    id: string;
+    url: string;
+    role: ProjectContextFact<string>;
+    branch: ProjectContextFact<string>;
+    defaultBranch: ProjectContextFact<string>;
+    localPath: ProjectContextFact<string>;
+    access: ProjectContextFact<string>;
+    revision: ProjectContextFact<string>;
+    documentation: ProjectContextFact<string>;
+    languages: ProjectContextFact<string[]>;
+    toolchains: ProjectContextFact<string[]>;
+    checks: ProjectContextFact<Array<{ name: string; command: string; directory: string; evidence: string }>>;
+  }>;
+  refreshedAt: string;
+}
+
 export interface ProjectRecord {
   id: string;
   slug: string;
@@ -89,6 +117,7 @@ export interface ProjectRecord {
   wikiSyncPageSlug?: string;
   wikiSyncPhasePages?: Record<string, string>;
   repositories: Array<{ url: string; role: string; defaultBranch?: string }>;
+  projectContext?: ProjectContextView;
   createdAt: string;
   updatedAt: string;
 }

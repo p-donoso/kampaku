@@ -1,4 +1,5 @@
 import type { RepositoryRole } from "../config.js";
+import type { ContextDeclarations, ProjectContext } from "../application/project-context.js";
 import type { GoalAudit } from "../application/goals.js";
 import type { GoalRecord, ProjectRecord } from "../persistence/store.js";
 import type { AgentChatResponse, AgentRecord, AgentTreeNode } from "../agents/types.js";
@@ -467,6 +468,18 @@ export class CoreClient extends BaseHttpClient {
 
   async listProjects(): Promise<{ projects: ProjectRecord[] }> {
     return this.get<{ projects: ProjectRecord[] }>("/api/v1/projects", "Failed to list projects");
+  }
+
+  async getProjectContext(idOrSlug: string): Promise<ProjectContext> {
+    return this.get(`/api/v1/projects/${encodeURIComponent(idOrSlug)}/context`, "Failed to read project context");
+  }
+
+  async refreshProjectContext(idOrSlug: string): Promise<ProjectContext> {
+    return this.post(`/api/v1/projects/${encodeURIComponent(idOrSlug)}/context/refresh`, {}, "Failed to refresh project context");
+  }
+
+  async updateProjectContext(idOrSlug: string, declarations: ContextDeclarations): Promise<ProjectContext> {
+    return this.patch(`/api/v1/projects/${encodeURIComponent(idOrSlug)}/context`, declarations, "Failed to update project context");
   }
 
   async createProject(input: {

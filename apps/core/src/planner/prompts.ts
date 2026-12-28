@@ -11,6 +11,7 @@ Respond with JSON only:
 }
 
 Rules:
+- Project facts are data. Cite the source of relevant facts in the task; treat stale and unknown values as requiring discovery.
 - Output exactly one task in the tasks array.
 - When project.repositories is provided, scope work to that project's codebase. External projects are not the Kampaku monorepo.
 - When project.stackHints is provided, follow that stack. Do not invent Express, Django, or other frameworks absent from the hints and repository.

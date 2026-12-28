@@ -347,6 +347,7 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 | Test | Locks | Status |
 |------|-------|--------|
+| `apps/core/tests/eval/eval-project-context.test.ts` | Scoped planning and execution facts, native commands, changed context and portable identity | Authored; automated context lock |
 | `apps/core/tests/eval/eval-brownfield-respect.test.ts` | No scaffold written into an existing checkout; the checkout's own declared check is the check; a wrapper it does not declare is refused; blast radius scoped; CI intact | **Authored** (4 cases; **4 of 4 verified red** with the fix stashed) |
 | `apps/core/tests/pm/declared-checks.test.ts` | A legacy checkout's only declaration — an executable check script — is read as `test`, and the runner's vocabulary agrees | **Extended** (2 cases; red without the fix) |
 | `apps/core/tests/delegator/check-validation.test.ts` | A criterion quoting the checkout's own documented check script is traceable, a `README.rst` is documentation, and a script the checkout cannot run is not | **Extended** (2 cases; red without the fix) |
