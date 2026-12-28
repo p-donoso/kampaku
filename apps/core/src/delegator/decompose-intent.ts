@@ -21,6 +21,20 @@ import {
   type TurnDeadline,
 } from "../agents/runtime/turn-budget.js";
 
+/** Preserve defect reproduction requirements when repairing a rejected plan. */
+export function buildPlanRepairSystemPrompt(intent: string): string {
+  const reproduction = maintenanceReproductionBlock(intent);
+  return [
+    "You repair Kampaku execution plans. Return only a complete JSON plan matching the original schema.",
+    "Preserve the requested scope and existing project context. Fix every validation issue by making leaf",
+    "descriptions at least 200 characters and giving each leaf an acceptance criterion that names either a",
+    "path it must produce or a check command this repository declares. Never name an ecosystem the repository",
+    "does not declare, and never carry a command over from another project. Do not add generic future phases",
+    "or silently drop requested implementation work.",
+    reproduction,
+  ].filter(Boolean).join("\n");
+}
+
 export function buildDecomposeSystemPrompt(granularity: PlanGranularity, intent = ""): string {
   const reproduction = maintenanceReproductionBlock(intent);
   return `You are a project planning assistant for Kampaku.

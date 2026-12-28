@@ -15,7 +15,7 @@ import { buildPostActionRuntime, recordPostActionLifecycle } from "../applicatio
 import { recordDelegationJournal } from "../application/pm/journal-events.js";
 import { createProject, workOrderReachability } from "../application/projects.js";
 import { createMissingAgentFromSlug, defaultProjectTeamSlugs } from "../application/bootstrap/kampaku-platform-team.js";
-import { decomposeIntent } from "./decompose-intent.js";
+import { buildPlanRepairSystemPrompt, decomposeIntent } from "./decompose-intent.js";
 import { alignDeclaredModelFields } from "./model-fields.js";
 import { separateActionableParents } from "./actionable-parents.js";
 import { assertTurnBudget, type TurnDeadline } from "../agents/runtime/turn-budget.js";
@@ -459,7 +459,7 @@ export async function planAndDelegate(
     const repair = await broker().chat([
       {
         role: "system",
-        content: "You repair Kampaku execution plans. Return only a complete JSON plan matching the original schema. Preserve the requested scope and existing project context. Fix every validation issue by making leaf descriptions at least 200 characters and giving each leaf an acceptance criterion that names either a path it must produce or a check command this repository declares. Never name an ecosystem the repository does not declare, and never carry a command over from another project. Do not add generic future phases or silently drop requested implementation work.",
+        content: buildPlanRepairSystemPrompt(input.intent),
       },
       {
         role: "user",

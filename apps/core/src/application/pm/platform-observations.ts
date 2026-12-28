@@ -1,4 +1,5 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
 import { parseCriterionChecks } from "./criterion-checks.js";
 import type { CriterionEvidenceRecord } from "./evidence-review.js";
@@ -214,6 +215,52 @@ export function platformArtifactObservations(
         observedAt,
         reference: named,
       });
+    }
+  }
+  return records;
+}
+
+/** Verify an explicitly named revision and an unchanged checkout using local Git evidence. */
+export function platformUnchangedObservations(
+  criteria: Array<{ id: string; text: string }>,
+  checkoutPath?: string,
+  observedAt = new Date().toISOString(),
+): CriterionEvidenceRecord[] {
+  if (!checkoutPath) return [];
+  const records: CriterionEvidenceRecord[] = [];
+  for (const criterion of criteria) {
+    const revision = criterion.text.match(/\bbyte-identical to revision ([a-f0-9]{7,40})\b/i)?.[1];
+    if (!revision || !/\bno file in the checkout was created, modified, or deleted\b/i.test(criterion.text)) continue;
+    const paths = pathsNamedIn(criterion.text);
+    if (paths.length === 0) continue;
+    try {
+      const root = realpathSync(checkoutPath);
+      const git = (...args: string[]) => execFileSync("git", args, {
+        cwd: root, encoding: "utf8", timeout: 5000, maxBuffer: 4 * 1024 * 1024,
+        env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      if (realpathSync(git("rev-parse", "--show-toplevel").trim()) !== root) continue;
+      git("diff", "--no-ext-diff", "--quiet", revision, "--");
+      // Platform metadata is outside the product checkout's work.
+      const changes = git("status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignored=matching")
+        .split("\0").filter(Boolean);
+      if (changes.some((entry) => !entry.slice(3).startsWith(".kampaku/"))) continue;
+      for (const path of paths) {
+        const absolute = insideCheckout(root, path);
+        if (!absolute || !statSync(absolute).isFile()) throw new Error("Missing file");
+        const rel = relative(root, realpathSync(absolute));
+        if (rel.startsWith("..") || isAbsolute(rel)) throw new Error("Outside checkout");
+        git("ls-files", "--error-unmatch", "--", path);
+      }
+      for (const path of paths) records.push({
+        criterionId: criterion.id, criterionIds: [criterion.id],
+        subjectType: "artifact", format: "code", verificationMethod: "file-inspection",
+        subject: `artifact:${path}`, passed: true, verified: true, platformRead: true,
+        sourceTool: "inspect_artifact", observedAt, reference: path,
+      });
+    } catch {
+      // An unavailable revision, dirty tree or unreadable path cannot prove identity.
     }
   }
   return records;

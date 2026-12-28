@@ -6,7 +6,7 @@ import { isPhaseGateWorkItem, isStubAuditText, auditArtifactIsHonest } from "./p
 import { evaluateJobCheckResults, inferRequiredChecksFromWorkItem } from "./work-item-checks.js";
 import type { JobResultRecord } from "../../persistence/store.js";
 import { evaluateQualityGate } from "./quality-gates.js";
-import { platformArtifactObservations, platformContentObservations } from "./platform-observations.js";
+import { platformArtifactObservations, platformContentObservations, platformUnchangedObservations } from "./platform-observations.js";
 import { completionRecordFromJournal, reportQuoteObservations } from "./report-quote.js";
 import {
   evaluateEvidenceCoverage,
@@ -392,6 +392,7 @@ export function evaluateCriterionEvidenceGate(
     const platform = [
     ...platformArtifactObservations(criteria, gate.checkoutPath),
     ...platformContentObservations(criteria, gate.checkoutPath),
+    ...platformUnchangedObservations(criteria, gate.checkoutPath),
   ];
     const reportQuotes = reportQuoteObservations(criteria, completionRecordFromJournal(gate.journalStore, workItem.id));
     const coverage = evaluateEvidenceCoverage(
@@ -448,6 +449,7 @@ export function evaluateCriterionEvidenceGate(
   const platform = [
     ...platformArtifactObservations(criteria, gate.checkoutPath),
     ...platformContentObservations(criteria, gate.checkoutPath),
+    ...platformUnchangedObservations(criteria, gate.checkoutPath),
   ];
   // A criterion about the leaf's **own report** is answered by reading the report against the record the job left, and
   // nothing else: the same reading `manualCriteriaAwaitingDecision` uses to decide it needs no question. Measured on

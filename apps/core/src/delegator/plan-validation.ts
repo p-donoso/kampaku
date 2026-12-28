@@ -581,7 +581,10 @@ export function hasVerifiableAcceptanceCriterion(criteria: string[] | undefined)
   // worker and the closure actually resolve. A checkout that declares one check — suite 10's `textstats` and its
   // root `make check` — must be plannable, or the lead retries until its budget stops with no plan (F-250).
   return (criteria ?? []).some(
-    (criterion) => VERIFIABLE_AC_PATTERN.test(criterion) || inferRequiredCheckScripts(criterion).length > 0,
+    (criterion) => VERIFIABLE_AC_PATTERN.test(criterion) ||
+      /\brun_check\b/i.test(criterion) ||
+      /\bdeclared check\b/i.test(criterion) && /\b(?:output|exit code)\b/i.test(criterion) ||
+      inferRequiredCheckScripts(criterion).length > 0,
   );
 }
 
