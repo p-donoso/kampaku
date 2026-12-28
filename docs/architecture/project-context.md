@@ -83,3 +83,14 @@ uses the same local repository for its path and its commands.
 
 The [repository selection tests](../../apps/core/tests/pm/scoped-repository-verification.test.ts)
 cover different checks in linked repositories, missing checks and wiki provenance.
+
+Generated criteria use a stable package scope when discovery can uniquely identify
+the package. A declared package name supplies the identity where available.
+Anonymous packages use their declaration contents. The worker resolves the
+scope to its current directory and refuses ambiguous matches. Explicit directory
+scopes still refer to the named path. Identical anonymous declarations require
+distinct names for a scope to survive relocation.
+
+The [context tests](../../apps/core/tests/pm/stable-package-checks.test.ts) and
+[worker tests](../../apps/worker/tests/stable-package-checks.test.ts) cover
+relocation and ambiguous identities.

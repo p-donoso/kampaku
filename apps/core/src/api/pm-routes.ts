@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { ensureProjectContext } from "../application/project-context.js";
 import type { AppConfig } from "../config.js";
 import { submitIntent } from "../application/pm/submit-intent.js";
 import {
@@ -867,7 +868,8 @@ export function registerPmRoutes(
     const body = await c.req.json<{ by?: string; notes?: string }>();
     try {
       const item = pmStore.getWorkItem(id);
-      const project = item ? store.getProject(item.projectId) : undefined;
+      const storedProject = item ? store.getProject(item.projectId) : undefined;
+      const project = storedProject ? ensureProjectContext(store, storedProject) : undefined;
       const result = verifyWorkItem(
         {
           pmStore,

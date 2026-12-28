@@ -414,12 +414,18 @@ export async function planAndDelegate(
         : savedChecks;
       const chosen = itemChecks ? preferredProjectChecks(itemChecks, paths)[0] : firstCheck;
       if (!chosen) return item;
-      const checkName = chosen.directory ? chosen.name : chosen.command;
-      const evidence = chosen.directory
+      const checkName = chosen.directory ? chosen.stableName ?? chosen.name : chosen.command;
+      const evidence = chosen.stableName
+        ? `\`${checkName}\` package check exits 0 (\`${chosen.command}\`).`
+        : chosen.directory
         ? `\`${checkName}\` exits 0 in \`${chosen.directory}\` (\`${chosen.command}\`).`
         : `\`${checkName}\` exits 0 from the checkout root.`;
       const acceptance_criteria = criteria.length
-        ? criteria.map(criterion => {
+        ? criteria.map(original => {
+            let criterion = original;
+            for (const check of itemChecks ?? []) {
+              if (check.stableName) criterion = criterion.replaceAll(`\`${check.name}\``, `\`${check.stableName}\``);
+            }
             const scope = `${item.title} ${item.description ?? ""}`;
             const manifest = /\b(?:node(?:\.js)?|javascript|typescript)\b/i.test(scope) ? "package.json" :
               /\bgo(?:lang)?\b/i.test(scope) ? "go.mod" : /\brust\b/i.test(scope) ? "Cargo.toml" : undefined;

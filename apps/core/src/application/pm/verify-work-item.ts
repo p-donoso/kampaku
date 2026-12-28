@@ -1,4 +1,4 @@
-import { persistedProjectChecks } from "./project-checks.js";
+import { matchesProjectCheck, persistedProjectChecks } from "./project-checks.js";
 import { resolveRepositoryReference } from "./plan-repositories.js";
 import { currentProjectContext } from "../project-context.js";
 /**
@@ -417,7 +417,7 @@ export function planVerification(
   //    `make check` and `make lint` — the two commands this project's README, CI and Makefile all declare — the
   //    commands that run, rather than a vocabulary invented here.
   for (const name of inferRequiredChecksFromWorkItem(workItem)) {
-    const command = declared.find((candidate) => candidate.name === name);
+    const command = declared.find((candidate) => matchesProjectCheck(candidate, name));
     if (!command) continue;
     const criterionIds = criteria
       .filter((criterion) => criterion.text.includes(command.command.split(" ").slice(-1)[0]))

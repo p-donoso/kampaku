@@ -23,6 +23,7 @@ import { execFile } from "node:child_process";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { promisify } from "node:util";
+import { packageCheckIdentity } from "./package-check-identity.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -878,6 +879,13 @@ async function nestedDirectories(root: string): Promise<string[]> {
   }
 
   return found;
+}
+
+/** Resolve a stable package scope only when exactly one checkout directory declares it. */
+export async function resolvePackageCheckDirectory(root: string, identity: string): Promise<string> {
+  const matches = (await nestedDirectories(root)).filter(directory => packageCheckIdentity(join(root, directory)) === identity);
+  if (matches.length !== 1) throw new Error(`Package scope ${identity} has ${matches.length} matches in the checkout.`);
+  return matches[0];
 }
 
 /** Rewrites evidence paths so a reader can tell which package a match came from. */

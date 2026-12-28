@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inferRequiredCheckScripts } from "../application/pm/work-item-checks.js";
 import { resolveDeclaredCheckCommands, type DeclaredCheckCommand } from "../application/pm/declared-checks.js";
-import { persistedProjectChecks } from "../application/pm/project-checks.js";
+import { matchesProjectCheck, persistedProjectChecks } from "../application/pm/project-checks.js";
 import { resolveRepositoryReference } from "../application/pm/plan-repositories.js";
 import type { ProjectRecord } from "../persistence/store.js";
 import { isContainerPlannedItem, type PlannedWorkItem } from "./types.js";
@@ -261,7 +261,7 @@ export function traceabilityOf(
 ): { evidence: string } | undefined {
   const declared = persisted ?? resolveDeclaredCheckCommands(root);
   if (persisted) {
-    const match = declared.find(entry => entry.name === check);
+    const match = declared.find(entry => matchesProjectCheck(entry, check));
     if (!match) return undefined;
     const quoted = [...criterion.matchAll(/`([^`\n]+)`/g)].map(part => part[1].trim());
     const baseName = check.split("::").at(-1);

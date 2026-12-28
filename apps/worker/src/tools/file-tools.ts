@@ -25,6 +25,7 @@ import { listRepositoryFiles, searchRepositoryFiles } from "./file-search.js";
 import {
   discoverProjectToolchain,
   findToolchainCommand,
+  resolvePackageCheckDirectory,
   runToolchainCommand,
   TOOLCHAIN_MARKERS,
   type ToolchainCommand,
@@ -89,7 +90,7 @@ export const WORKER_CODING_TOOLS: OpenAI.Chat.Completions.ChatCompletionTool[] =
     {
       script: {
         type: "string",
-        description: "Check name, optionally scoped as package/path::test. Resolved against the repository's own declarations.",
+        description: "Check name, optionally scoped as package/path::test or a discovered pkg-identity::test. Resolved against the repository's own declarations.",
       },
     },
     ["script"],
@@ -341,7 +342,9 @@ export async function executeCodingTool(
       const scoped = script.split("::");
       let commands: Array<{ command: ToolchainCommand; directory?: string }>;
       if (scoped.length === 2) {
-        const [directory, name] = scoped;
+        const [scope, name] = scoped;
+        const directory = /^pkg-[a-f0-9]{24}$/.test(scope)
+          ? await resolvePackageCheckDirectory(realRoot, scope) : scope;
         if (!/^[\w.-]+(?:\/[\w.-]+)*$/.test(directory) || directory.split("/").some(part => part === "." || part === "..") ||
           !/^(test(?::e2e)?|lint|build|typecheck|e2e)$/.test(name)) throw new Error("Invalid script name");
         const packageRoot = await realpath(join(realRoot, directory));

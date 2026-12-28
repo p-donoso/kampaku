@@ -5,6 +5,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ProjectRecord, RepositoryReference, Store } from "../persistence/store.js";
 import { CHECK_SCRIPT_NAMES, resolveDeclaredCheckCommands } from "./pm/declared-checks.js";
+import { packageCheckIdentity } from "./pm/package-check-identity.js";
 
 export type ContextState = "declared" | "discovered" | "verified" | "stale" | "unknown";
 export interface ContextFact<T> {
@@ -23,7 +24,7 @@ export const DECLARATION_FIELDS = [
 ] as const;
 export type DeclarationField = typeof DECLARATION_FIELDS[number];
 export type ContextDeclarations = Partial<Record<DeclarationField, string[]>>;
-export interface ContextCheck { name: string; command: string; directory: string; evidence: string; runnerEvidence?: string }
+export interface ContextCheck { name: string; command: string; directory: string; evidence: string; runnerEvidence?: string; packageIdentity?: string }
 export interface ContextRepository {
   id: string;
   url: string;
@@ -41,6 +42,7 @@ export interface ContextRepository {
 }
 export interface ProjectContext {
   version: 1;
+  packageCheckIdentityVersion?: 1;
   projectId: string;
   fields: Record<DeclarationField, ContextFact<string[]>> & {
     name: ContextFact<string>;
@@ -202,13 +204,14 @@ function inspectRepository(repo: RepositoryReference): Inspection {
   hash.update(documentation ?? "");
   const checks: ContextCheck[] = [];
   for (const directory of new Set([".", ...directories])) {
+    const packageIdentity = directory === "." ? undefined : packageCheckIdentity(join(root, directory));
     for (const check of resolveDeclaredCheckCommands(join(root, directory), root)) {
       if (/^(?:npm|pnpm|yarn) run /.test(check.command)) {
         const manager = declaredNodeManager(root, directory);
         if (!manager) continue;
-        checks.push({ ...check, command: `${manager.name} run ${check.command.split(" run ")[1]}`, directory, runnerEvidence: manager.evidence });
+        checks.push({ ...check, command: `${manager.name} run ${check.command.split(" run ")[1]}`, directory, runnerEvidence: manager.evidence, packageIdentity });
       } else {
-        checks.push({ ...check, directory });
+        checks.push({ ...check, directory, packageIdentity });
       }
     }
   }
@@ -263,7 +266,7 @@ export function buildProjectContext(project: ProjectRecord, declarations: Contex
       readable[0]?.complete && readable[0].packageDirectories.length === 1 ? "single-package" : undefined;
     if (shape) fields.architecture = fact([shape], project.repositories.length > 1 ? "declared" : "discovered", project.repositories.map(r => r.url), at);
   }
-  return { version: 1, projectId: project.id, fields, repositories, refreshedAt: at };
+  return { version: 1, packageCheckIdentityVersion: 1, projectId: project.id, fields, repositories, refreshedAt: at };
 }
 
 export function contextDeclarations(context?: ProjectContext): ContextDeclarations {
@@ -389,7 +392,7 @@ export function ensureProjectContext(store: Store, project: ProjectRecord): Proj
   const stale = Object.values(context.fields).some(item => item.state === "stale") ||
     context.repositories.some(repo => [repo.branch, repo.localPath, repo.access, repo.revision,
       repo.documentation, repo.languages, repo.toolchains, repo.checks].some(item => item.state === "stale"));
-  if (!project.projectContext || stale) {
+  if (!project.projectContext || !project.projectContext.packageCheckIdentityVersion || stale) {
     return store.updateProject(project.id, { projectContext: refreshProjectContext(project) });
   }
   return project;
