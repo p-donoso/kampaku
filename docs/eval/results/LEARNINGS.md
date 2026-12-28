@@ -196,3 +196,10 @@ rule for the next suite.
 | **A requeue is a state change with a precondition.** `blockers resolve` requeued an item under an active job, and `retry` queued a second job for an item whose first was still leased; a retry the gate refused left the leaf `todo`, where retry no longer accepts it. `s24r1` measured the active-job case and the `todo` residue | Resolve and retry refuse while a job holds the item, naming its id and status; a refused retry restores `blocked`. An emperor escalation cancels the unexecutable triage task and leaves the blocker pending | [F-243](BOARD.md), [F-244](BOARD.md); `pm/project-execution-gate.test.ts`, `pm/blocker-triage.test.ts` |
 | **A plan's omissions need a public decision surface.** Coverage and scope-change contracts existed as pure functions; no route could refuse a plan that left a requirement out or deferred one with no reason | The rule existed where no operator could meet it. `POST /api/v1/plans/validate` and `kampaku plans validate` now refuse by requirement id, and a reasoned deferral is recorded | [F-241](BOARD.md); `api/plan-assurance-api.test.ts`, [execution assurance](../../architecture/execution-assurance.md) |
 | **A directory named `tests` is not a language.** Both toolchain readers claimed `python -m pytest -q` for a Cargo crate with `tests/add.rs`, so the Rust job's "test" was a Python command | A foreign manifest is the repository saying which language it is; it outranks a directory name. The record shape did not change with the fix — the command did | [F-245](BOARD.md); `pm/declared-checks.test.ts`, `worker/project-toolchain.test.ts` |
+
+## Portable snapshot credential detection (2026-12-28)
+
+Suite 19's isolated Colibri run exposed a false positive when an event contained
+`task-involves`. The `sk-` suffix was treated as a key prefix and stopped
+folder synchronization. The regression test now covers ordinary task text and a
+standalone key. See [F-277](BOARD.md) and [#263](https://github.com/p-donoso/kampaku/issues/263).

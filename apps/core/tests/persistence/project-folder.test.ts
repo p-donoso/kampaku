@@ -195,6 +195,28 @@ describe("portable project folders", () => {
     } finally { recovered.close(); }
   });
 
+  it("publishes task identifiers without treating their suffix as an API key", () => {
+    const root = temp();
+    const folder = join(root, "checkout");
+    mkdirSync(folder);
+    const source = createPortableDb(join(root, "source.db"), root);
+    try {
+      const id = project(source.sqlite, folder, "portable");
+      const initial = bindProjectFolder(source.sqlite, id, folder);
+      const task = "task-involves-reviewing-the-existing-code task-12345678-1234-1234-1234-123456789012";
+      expect(() => source.sqlite.prepare("UPDATE projects SET description = ? WHERE id = ?")
+        .run(task, id)).not.toThrow();
+      const published = projectFolderStatus(source.sqlite, id);
+      expect(published.snapshotId).not.toBe(initial.snapshotId);
+      expect(snapshotText(folder, { snapshotId: published.snapshotId! })).toContain(task);
+      expect(() => source.sqlite.prepare("UPDATE projects SET description = ? WHERE id = ?")
+        .run("sk-12345678901234567890", id)).toThrow(/credential/);
+      expect(() => source.sqlite.prepare("UPDATE projects SET description = ? WHERE id = ?")
+        .run("prefixsk-12345678901234567890", id)).toThrow(/credential/);
+      unbindProjectFolder(source.sqlite, id);
+    } finally { source.close(); }
+  });
+
   it("refuses to publish credentials and keeps the last valid snapshot", () => {
     const root = temp();
     const folder = join(root, "checkout");

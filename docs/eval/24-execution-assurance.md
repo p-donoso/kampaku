@@ -254,3 +254,21 @@ On a fresh isolated data directory at `2d1dc43`, public routes returned `checks_
 Active-job resolution and retry returned 400 and 409. The remaining cuts were not established
 by this probe. The operator requested stopping the evaluation set, so no new suite verdict is
 claimed.
+
+### Bounded API remeasurement — 2026-12-28
+
+On platform `4c56155`, `roadmap03-s24r3` used a fresh data directory and
+linked fixture checkouts. Public API probes observed `checks_not_run`,
+`checks_failed` and `evidence_failed` for cuts 1–3. Plan validation refused
+uncovered requirements and unreasoned deferrals with 409, then accepted the
+reasoned deferral. Active-job resolve/retry returned 400/409. Escalation to
+`kampaku` left the blocker pending without an active triage item. Actual
+`make check` and `cargo test` exited 0; the submitted records had matching
+evidence shapes and both items closed.
+
+On the updated snapshot fix, `roadmap03-s24c1` repeated the cuts and matched
+CLI, web proxy and HTTP reads. A retry retained both failed and successful
+job records. The Colibri chat read exceeded its 300-second bound.
+
+The API probe used an operator-controlled worker. Full chat parity remains
+unverified, so no fresh full-suite verdict is claimed.

@@ -331,3 +331,22 @@ That is the oracle: the factory asks for the missing check rather than choosing 
 An isolated fresh data directory was started at `2d1dc43` with a local Ollama model. The first
 scenario's model turn was stopped at the operator's request. No answer or plan was obtained.
 This run has no suite verdict. The committed package-scope locks passed in the automated matrix.
+
+### Bounded remeasurement — 2026-12-28
+
+On platform `4c56155`, isolated Ollama runs `roadmap03-s18r1` and
+`roadmap03-s18r2` did not produce a verifiable plan. Colibri Qwen3 8B
+also failed to produce a plan through chat. In `roadmap03-s18c3`, direct
+preview refused A for missing work items and B for unverifiable criteria.
+C exceeded its 220-second request bound.
+
+A separate model-free public API probe, `roadmap03-discovery`, read the
+persisted checks and executed their declared commands in fresh checkouts.
+A's `make check` passed. B had no discovered check. C's `engine`
+`go test ./...` and `go build ./...` and `pycal` `make check` all passed.
+Every discovered command carried its source. The operator used the local Go
+installation on PATH for the executions.
+
+This verifies discovery and command provenance. It does not establish the
+factory's complete planning, implementation or cross-plan explanation.
+No fresh suite verdict is claimed.
