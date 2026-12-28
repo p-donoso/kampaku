@@ -11,6 +11,7 @@ export const persistenceOwnership = {
   workers: { scope: "platform" },
   events: { scope: "scoped", via: "Explicit project correlation required" },
   bootstrap_state: { scope: "platform" },
+  project_portable_locations: { scope: "platform" },
   agents: { scope: "scoped", via: "Project seat references and parent chain" },
   shipments: { scope: "project", via: "project_id" },
   project_documents: { scope: "project", via: "project_id" },
@@ -43,6 +44,10 @@ export interface ProjectManifest {
   createdAt: string;
 }
 
+export function isPortableUuid(value: unknown): value is string {
+  return typeof value === "string" && UUID.test(value);
+}
+
 export type ManifestValidation =
   | { ok: true; manifest: ProjectManifest }
   | { ok: false; reason: "invalid_manifest" | "unsupported_version" };
@@ -64,8 +69,7 @@ export function validateProjectManifest(value: unknown): ManifestValidation {
   const keys = ["format", "schemaVersion", "projectId", "snapshotId", "createdAt"];
   if (
     Object.keys(record).length !== keys.length || !keys.every((key) => Object.hasOwn(record, key)) ||
-    typeof record.projectId !== "string" || !UUID.test(record.projectId) ||
-    typeof record.snapshotId !== "string" || !UUID.test(record.snapshotId) ||
+    !isPortableUuid(record.projectId) || !isPortableUuid(record.snapshotId) ||
     typeof record.createdAt !== "string"
   ) {
     return { ok: false, reason: "invalid_manifest" };

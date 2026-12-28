@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ImportProjectFolderForm } from "@/components/projects/project-folder-controls";
 import { OpenWorkOrderForm } from "@/components/projects/open-work-order-form";
 import { ProjectsTable } from "@/components/projects/projects-table";
 import { getProjectsRoster } from "@/lib/api";
@@ -146,6 +147,7 @@ export function ProjectsManagement({
           </p>
         </div>
         <OpenWorkOrderForm onCreated={() => void refresh()} />
+        <ImportProjectFolderForm onImported={() => void refresh()} />
         <Link href="/chat" className="block text-center text-xs text-brand hover:text-brand-gold">
           Or plan one from chat →
         </Link>
@@ -160,6 +162,8 @@ export function ProjectsManagement({
           {error}
         </div>
       )}
+
+      {!compact && <ImportProjectFolderForm onImported={() => void refresh()} />}
 
       {!compact && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">

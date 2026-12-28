@@ -69,6 +69,10 @@ export const REQUEST_BODY_FIELDS: Readonly<Record<string, BodyFields>> = {
   // The route every suite opens its work order through, and the one F-101 was measured on. `id` was
   // already read; `status` is deliberately absent — it is a `PATCH` field (creating a container in a
   // terminal state is not a creation), and a caller that names it is told so instead of being answered 201.
+  "POST /api/v1/projects/:idOrSlug/folder-persistence/retry": [],
+  "POST /api/v1/projects/:idOrSlug/folder-persistence/unbind": [],
+  "POST /api/v1/projects/import-folder": ["folder"],
+  "POST /api/v1/projects/:idOrSlug/folder-persistence": ["folder"],
   "POST /api/v1/projects": [
     "id",
     "slug",
