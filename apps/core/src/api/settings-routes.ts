@@ -50,7 +50,7 @@ export function registerSettingsRoutes(app: Hono, store: Store, config: AppConfi
   });
 
   app.put("/api/v1/settings/model-provider", async (c) => {
-    const body = await c.req.json();
+    const body = await c.req.json<Parameters<typeof saveModelProviderSettings>[2]>();
     try {
       return c.json(saveModelProviderSettings(store, config, body));
     } catch (error) {
@@ -99,7 +99,7 @@ export function registerSettingsRoutes(app: Hono, store: Store, config: AppConfi
   });
 
   app.post("/api/v1/settings/filesystem/folders", async (c) => {
-    const body = await c.req.json();
+    const body = await c.req.json<Parameters<typeof addAllowedFolder>[1]>();
     try {
       const settings = addAllowedFolder(store, {
         path: body.path,
@@ -129,7 +129,7 @@ export function registerSettingsRoutes(app: Hono, store: Store, config: AppConfi
 
   app.patch("/api/v1/settings/filesystem/folders/:folderId", async (c) => {
     const folderId = c.req.param("folderId");
-    const body = await c.req.json();
+    const body = await c.req.json<Parameters<typeof updateAllowedFolder>[2]>();
     try {
       const settings = updateAllowedFolder(store, folderId, {
         label: body.label,
