@@ -20,17 +20,17 @@
     "node": ">=22"
   },
   "dependencies": {
-    "commander": "^13.1.0",
-    "openai": "^7.57.0",
-    "playwright": "^1.63.0",
-    "uuid": "^11.1.0",
+    "commander": "^15.1.0",
+    "openai": "^7.82.1",
+    "playwright": "^1.66.1",
+    "uuid": "^14.0.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^22.15.3",
-    "@vitest/coverage-v8": "^4.1.12",
-    "tsx": "^4.19.4",
-    "typescript": "^5.8.3",
-    "vitest": "^4.1.12"
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   }
 }
