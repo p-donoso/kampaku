@@ -259,3 +259,8 @@ The fresh 18 A preview exposed a false future-file dependency on a read-only
 verification leaf. Validation now uses the dispatch write policy and recognizes
 explicit inspection of existing paths. A regression failed before the fix and
 passes afterwards. The B and C previews were refused by the model router.
+
+The 18 A recheck and B/C previews could not complete through
+`auto:developers`. The 19 recheck also received no assistant message after
+provider timeouts. A bounded retry of the previously approved implementation
+failed without a diff. These attempts do not close the live gate or F-003.
