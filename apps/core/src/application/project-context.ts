@@ -59,6 +59,7 @@ const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const SKIP = new Set([".git", ".kampaku", ".next", ".venv", "venv", "node_modules", "vendor", "target", "dist", "build", "__pycache__", ".cache"]);
 const MANIFESTS: Record<string, string> = {
   "package.json": "Node.js", "pyproject.toml": "Python", "requirements.txt": "Python",
+  "setup.py": "Python", "setup.cfg": "Python", "pytest.ini": "Python", "tox.ini": "Python",
   "Cargo.toml": "Rust", "go.mod": "Go", "pom.xml": "Java", "build.gradle": "Gradle",
   "build.gradle.kts": "Gradle", "Gemfile": "Ruby", "composer.json": "PHP", "pubspec.yaml": "Dart",
   "mix.exs": "Elixir", "CMakeLists.txt": "CMake", "build.zig": "Zig",

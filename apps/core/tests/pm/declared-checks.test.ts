@@ -40,6 +40,32 @@ describe("declared checks of a checkout (F-086)", () => {
     ]);
   });
 
+  it("does not invent pytest from Python packaging alone", () => {
+    const root = tempDir();
+    writeFileSync(join(root, "setup.cfg"), "[metadata]\nname = demo\n");
+    mkdirSync(join(root, "tests"));
+    writeFileSync(join(root, "tests", "test_demo.py"), "import unittest\n");
+    expect(resolveDeclaredCheckCommands(root)).toEqual([]);
+  });
+
+  it("offers pytest when the repository declares it", () => {
+    const root = tempDir();
+    writeFileSync(join(root, "requirements.txt"), "pytest==8.3.0\n");
+    expect(resolveDeclaredCheckCommands(root)).toEqual([
+      { name: "test", command: "python -m pytest -q", evidence: "requirements.txt (pytest)" },
+    ]);
+  });
+
+  it("requires a pytest declaration for Poetry projects too", () => {
+    const root = tempDir();
+    writeFileSync(join(root, "pyproject.toml"), '[tool.poetry]\nname = "demo"\n');
+    expect(resolveDeclaredCheckCommands(root)).toEqual([]);
+    writeFileSync(join(root, "pyproject.toml"), '[tool.poetry]\nname = "demo"\n[tool.pytest.ini_options]\n');
+    expect(resolveDeclaredCheckCommands(root)).toEqual([
+      { name: "test", command: "poetry run pytest", evidence: "pyproject.toml [tool.pytest.ini_options]" },
+    ]);
+  });
+
   it("reads a Rust crate with an integration-tests directory as cargo test, not pytest", () => {
     const root = tempDir();
     mkdirSync(join(root, "tests"), { recursive: true });

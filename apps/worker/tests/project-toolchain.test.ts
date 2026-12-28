@@ -53,6 +53,36 @@ describe("project toolchain discovery", () => {
     }
   });
 
+  it("does not invent pytest from Python packaging alone", async () => {
+    const root = checkout();
+    try {
+      writeFileSync(join(root, "setup.cfg"), "[metadata]\nname = demo\n");
+      mkdirSync(join(root, "tests"));
+      writeFileSync(join(root, "tests", "test_demo.py"), "import unittest\n");
+      const toolchain = await discoverProjectToolchain(root);
+      expect(toolchain.profiles.map((profile) => profile.id)).toContain("python");
+      expect(findToolchainCommand(toolchain, "test")).toBeUndefined();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("requires declarations for Poetry checks", async () => {
+    const root = checkout();
+    try {
+      writeFileSync(join(root, "pyproject.toml"), '[tool.poetry]\nname = "demo"\n');
+      const initial = await discoverProjectToolchain(root);
+      expect(initial.commands.map((command) => command.name)).toEqual(["install"]);
+      writeFileSync(join(root, "pyproject.toml"), '[tool.poetry]\nname = "demo"\n[tool.pytest.ini_options]\n[tool.ruff]\n');
+      const declared = await discoverProjectToolchain(root);
+      expect(findToolchainCommand(declared, "test")).toMatchObject({ command: "poetry", args: ["run", "pytest"] });
+      expect(findToolchainCommand(declared, "lint")).toMatchObject({ command: "poetry", args: ["run", "ruff", "check", "."] });
+      expect(findToolchainCommand(declared, "typecheck")).toBeUndefined();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("reads a Rust project's own commands", async () => {
     const root = checkout();
     try {
