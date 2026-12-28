@@ -324,3 +324,10 @@ That is the oracle: the factory asks for the missing check rather than choosing 
 `s18r20` (polyglot Rust + Python, each half's own checks) and scenario A on `s18r41` (`make check` only).
 
 **Binary: pass. Score: 10/10** on the 2026-12-11 re-assessment.
+
+
+### Interrupted remeasurement — 2026-12-28
+
+An isolated fresh data directory was started at `2d1dc43` with a local Ollama model. The first
+scenario's model turn was stopped at the operator's request. No answer or plan was obtained.
+This run has no suite verdict. The committed package-scope locks passed in the automated matrix.

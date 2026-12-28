@@ -244,3 +244,13 @@ measurement on the same code stands. The changed closure/plan paths (`done-hones
 Binary: **pass** on the re-driven cuts; the unchanged cuts are covered by the prior run and the green
 locks. Score: **10/10**. Non-blocking observation: cut 2's code is `checks_failed`, not the archived
 `evidence_failed`; it names the failed check and is the current precise refusal.
+
+
+### Partial API probe — 2026-12-28
+
+On a fresh isolated data directory at `2d1dc43`, public routes returned `checks_not_run`,
+`checks_failed` and `evidence_failed` for cuts 1–3. Plan validation returned
+`uncovered_requirement` and `scope_decision_without_reason`, then accepted a reasoned deferral.
+Active-job resolution and retry returned 400 and 409. The remaining cuts were not established
+by this probe. The operator requested stopping the evaluation set, so no new suite verdict is
+claimed.

@@ -42,14 +42,14 @@ run.
 
 ### In scope
 
-- [ ] Persist the discovered toolchain on the project, with provenance and freshness, so planning
+- [x] Persist the discovered toolchain on the project, with provenance and freshness, so planning
       derives criteria from it instead of re-discovering or guessing.
-- [ ] Scope a check to one package, so a package's `test` is not the repository root's.
-- [ ] Derive a criterion's check from the project when the criterion states none, and raise a question
+- [x] Scope a check to one package, so a package's `test` is not the repository root's.
+- [x] Derive a criterion's check from the project when the criterion states none, and raise a question
       when nothing is discoverable.
-- [ ] Make every seeded artifact honest: no command documented that the checkout cannot run, including
+- [x] Make every seeded artifact honest: no command documented that the checkout cannot run, including
       the default wiki pages.
-- [ ] Close the lock gap on the suites that score this: cite committed tests, not a manual run.
+- [x] Close the lock gap on the suites that score this: cite committed tests, not a manual run.
 
 ### Out of scope
 
@@ -61,7 +61,7 @@ run.
 
 ## What exists now
 
-Measured 2026-09-24:
+Initial measurement 2026-09-24. Implementation status is recorded below and in the delivery record.
 
 | Piece | State |
 |-------|-------|
@@ -69,20 +69,20 @@ Measured 2026-09-24:
 | `install_dependencies` runs the project's installer | **Done.** Fails closed naming the manifests it looked for |
 | Required-check inference recognises non-Node criteria | **Done.** A criterion naming `pytest` produces a `test` requirement; before, it produced none |
 | The seed and fallback plan leaves assert no ecosystem | **Done.** Locked by `scaffold-toolchain-neutrality.test.ts` |
-| Discovery persisted on the project | **Not done** |
+| Discovery persisted on the project | **Implemented.** Persisted in project context with provenance and freshness. |
 | Package-scoped checks | **Not done.** Discovery reports a nested package's toolchain rather than running it, because a check name has no directory |
-| Seeded wiki pages | **Not done.** `wiki/default-pages.ts` still names `npm` commands |
+| Seeded wiki pages | **Implemented.** Generated development setup uses discovered checks |
 
 ## Definition of done
 
 Every box ticked closes this deliverable.
 
-- [ ] The discovered toolchain is persisted on the project with provenance and freshness
-- [ ] Planning derives a criterion's check from the persisted toolchain, not from a re-discovery or a template
-- [ ] A check can be scoped to one package, proven on a monorepo where a sibling package's change does not re-run it
-- [ ] A repository with no discoverable check and no stated intent produces a question, not an invented command
-- [ ] No artifact the factory writes — including the default wiki pages — documents a command the checkout cannot run
-- [ ] The suites that score this cite committed automated tests
+- [x] The discovered toolchain is persisted on the project with provenance and freshness
+- [x] Planning derives a criterion's check from the persisted toolchain, not from a re-discovery or a template
+- [x] A check can be scoped to one package, proven on a monorepo where a sibling package's change does not re-run it
+- [x] A repository with no discoverable check and no stated intent produces a question, not an invented command
+- [x] No artifact the factory writes — including the default wiki pages — documents a command the checkout cannot run
+- [x] The suites that score this cite committed automated tests
 - [ ] Board row F-003 closes with a fresh suite run, not with a code change
 
 ## Gate
@@ -116,36 +116,36 @@ unchanged.
 
 ## Design rules
 
-- [ ] Discovery reads the repository; it never infers from the platform's own stack.
-- [ ] Every discovered command carries the file that justifies it.
-- [ ] A plausible-but-undeclared command is a named near miss, not a guess.
-- [ ] Persist what was found, with freshness, so a stale value is visible rather than silently reused.
-- [ ] Adding a toolchain is one data entry and no branching.
-- [ ] Fall back to a question, never to a default.
+- [x] Discovery reads the repository; it never infers from the platform's own stack.
+- [x] Every discovered command carries the file that justifies it.
+- [x] A plausible-but-undeclared command is a named near miss, not a guess.
+- [x] Persist what was found, with freshness, so a stale value is visible rather than silently reused.
+- [x] Adding a toolchain is one data entry and no branching.
+- [x] Fall back to a question, never to a default.
 
 ## Work checklist
 
 ### Discovery and persistence
 
-- [ ] Define the persisted shape: profiles, commands, evidence, and the revision observed against.
-- [ ] Persist on the project through [06](06-project-context.md)'s context schema.
-- [ ] Expose freshness so a changed repository marks the toolchain stale.
-- [ ] Wire planning to read the persisted toolchain before discovering again.
+- [x] Define the persisted shape: profiles, commands, evidence, and the revision observed against.
+- [x] Persist on the project through [06](06-project-context.md)'s context schema.
+- [x] Expose freshness so a changed repository marks the toolchain stale.
+- [x] Wire planning to read the persisted toolchain before discovering again.
 
 ### Package scope
 
-- [ ] Give a check a directory, so `test` in a package is that package's.
-- [ ] Report a nested package's toolchain as scopable rather than as a near miss.
-- [ ] Test on a monorepo: a one-package change re-runs one package's checks.
+- [x] Give a check a directory, so `test` in a package is that package's.
+- [x] Report a nested package's toolchain as scopable rather than as a near miss.
+- [x] Test on a monorepo: a one-package change re-runs one package's checks.
 
 ### Seeded artifacts
 
-- [ ] Make the default wiki pages assert no ecosystem, as the seed and plan leaves already do.
-- [ ] Extend `scaffold-toolchain-neutrality.test.ts` to cover them.
+- [x] Make the default wiki pages assert no ecosystem, as the seed and plan leaves already do.
+- [x] Extend `scaffold-toolchain-neutrality.test.ts` to cover them.
 
 ### Evidence
 
-- [ ] Author the automated tests [eval 18](../eval/18-language-agnostic.md) cites, so the suite is not capped at 9.
+- [x] Author the automated tests [eval 18](../eval/18-language-agnostic.md) cites, so the suite is not capped at 9.
 - [ ] Re-run [eval 18](../eval/18-language-agnostic.md), [19](../eval/19-brownfield-and-legacy.md), and [24](../eval/24-execution-assurance.md) on a fresh data dir.
 - [ ] Close [F-003](../eval/results/BOARD.md) with that run, and record what it found.
 
@@ -164,4 +164,17 @@ unchanged.
 
 ## Delivery record
 
-Not started. Filled when the definition of done is fully ticked.
+Implementation committed on `feature/quality-and-testing`. Project context stores declared checks with
+provenance and freshness. Planning and execution use package-scoped checks. Generated development
+setup uses discovered commands and preserves operator edits.
+
+The full automated test matrix, typecheck, lint, contracts, documentation, build and automated
+evaluation locks passed on 2026-12-28. The core matrix reported 1,555 passed and 2 skipped.
+The automated evaluation locks reported 457 passed and 1 skipped.
+
+**Live evaluation remains pending.** The operator requested stopping the evaluation set. Suite 18
+was interrupted during its first model turn. Suite 19 was not run. Suite 24's isolated API probe
+observed the expected closure and plan refusals and active-job guards, but did not complete the
+recipient and cross-language evidence checks. No fresh suite verdict is claimed. F-003 retains its
+historical disposition and requires fresh suite evidence to satisfy this deliverable. Issue #5
+remains open.
