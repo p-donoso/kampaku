@@ -1,3 +1,8 @@
+import { createHash } from "node:crypto";
+import { fileURLToPath } from "node:url";
+import type { ProjectRecord } from "../../persistence/store.js";
+import { persistedProjectChecks } from "../pm/project-checks.js";
+import { currentProjectContext } from "../project-context.js";
 import { resolveDeclaredCheckCommands } from "../pm/declared-checks.js";
 import type { WikiStore } from "../../persistence/wiki-store.js";
 
@@ -27,12 +32,14 @@ function localPathOf(repositories: Array<{ url?: string }> | undefined): string 
   for (const repository of repositories ?? []) {
     const url = repository.url?.trim();
     if (!url) continue;
-    if (url.startsWith("file://")) return url.slice("file://".length);
+    if (url.startsWith("file://")) {
+      try { return fileURLToPath(url); } catch { continue; }
+    }
   }
   return undefined;
 }
 
-function devSetupMarkdown(repositories: Array<{ url?: string; role?: string }> | undefined): string {
+function devSetupMarkdown(repositories: Array<{ url?: string; role?: string }> | undefined, project?: ProjectRecord): string {
   const localPath = localPathOf(repositories);
   const lines: string[] = ["# Development setup", ""];
 
@@ -46,7 +53,9 @@ function devSetupMarkdown(repositories: Array<{ url?: string; role?: string }> |
     return lines.join("\n");
   }
 
-  const commands = resolveDeclaredCheckCommands(localPath);
+  const commands = project?.projectContext
+    ? persistedProjectChecks({ ...project, projectContext: currentProjectContext(project) })
+    : resolveDeclaredCheckCommands(localPath);
   if (commands.length === 0) {
     lines.push(
       `The linked checkout (\`${localPath}\`) declares no check this platform could read — no target in a`,
@@ -64,16 +73,16 @@ function devSetupMarkdown(repositories: Array<{ url?: string; role?: string }> |
     `Every command below is declared by the linked checkout (\`${localPath}\`), quoted with the declaration that`,
     "justifies it. No output is recorded on this page: run the command and read its own result.",
     "",
-    "| Check | Command | Declared by |",
-    "|-------|---------|-------------|",
+    "| Check | Directory | Command | Declared by |",
+    "|-------|-----------|---------|-------------|",
   );
   for (const command of commands) {
-    lines.push(`| ${command.name} | \`${command.command}\` | ${command.evidence} |`);
+    lines.push(`| ${command.name} | ${command.directory ?? "."} | \`${command.command}\` | ${command.evidence} |`);
   }
   lines.push(
     "",
-    "A check this page does not list is a check this checkout does not declare. Run the commands from the",
-    "repository root.",
+    "Run each command from its listed directory, relative to the repository root.",
+    "Unlisted checks have not been discovered.",
     "",
   );
   return lines.join("\n");
@@ -84,6 +93,7 @@ export function ensureDefaultWikiPages(
   projectId: string,
   projectName: string,
   repositories?: Array<{ url?: string; role?: string }>,
+  project?: ProjectRecord,
 ): string[] {
   const pages: Array<{ slug: string; title: string; contentMd: string }> = [
     {
@@ -102,13 +112,25 @@ export function ensureDefaultWikiPages(
     {
       slug: "dev-setup",
       title: "Development setup",
-      contentMd: devSetupMarkdown(repositories),
+      contentMd: devSetupMarkdown(repositories, project),
     },
   ];
 
   const created: string[] = [];
+  const digest = (text: string) => createHash("sha256").update(text).digest("hex");
   for (const page of pages) {
-    if (wikiStore.getPageBySlug(projectId, page.slug)) continue;
+    const existing = wikiStore.getPageBySlug(projectId, page.slug);
+    if (page.slug === "dev-setup") {
+      const marker = /^<!-- kampaku-generated:([a-f0-9]{64}) -->\n/;
+      const previous = existing?.contentMd.match(marker);
+      const body = existing?.contentMd.replace(marker, "");
+      const generated = `<!-- kampaku-generated:${digest(page.contentMd)} -->\n${page.contentMd}`;
+      if (existing && previous && body !== undefined && digest(body) === previous[1] && existing.contentMd !== generated) {
+        wikiStore.updatePageDirect(existing.id, { contentMd: generated });
+      }
+      page.contentMd = generated;
+    }
+    if (existing) continue;
     wikiStore.createPage({
       projectId,
       slug: page.slug,

@@ -1,3 +1,4 @@
+import { scopedCheckNames } from "./project-checks.js";
 /**
  * Check names a criterion can require, and the commands from any toolchain that require them.
  *
@@ -14,13 +15,13 @@
  */
 const SCRIPT_PATTERNS: Array<{ pattern: RegExp; script: string }> = [
   // End-to-end first: it is the most specific, and it must not collapse into `test`.
-  { pattern: /\bnpm run test:e2e\b|\bplaywright test\b|\bcypress run\b|\be2e\b/i, script: "test:e2e" },
+  { pattern: /\b(?:npm|pnpm|yarn) run test:e2e\b|\bplaywright test\b|\bcypress run\b|\be2e\b/i, script: "test:e2e" },
   // Builds and packaging.
-  { pattern: /\bnpm run build\b|\bcargo build\b|\bgo build\b|\bmvn .*package\b|\bgradle\w* build\b|\bdotnet build\b|\bmix compile\b|\bzig build\b|\bmake (build|all)\b|\bjust build\b/i, script: "build" },
+  { pattern: /\b(?:npm|pnpm|yarn) run build\b|\bcargo build\b|\bgo build\b|\bmvn .*package\b|\bgradle\w* build\b|\bdotnet build\b|\bmix compile\b|\bzig build\b|\bmake (build|all)\b|\bjust build\b/i, script: "build" },
   // Type checking.
-  { pattern: /\bnpm run typecheck\b|\btsc\b|\bmypy\b|\bcargo check\b|\bpyright\b|\bmake typecheck\b/i, script: "typecheck" },
+  { pattern: /\b(?:npm|pnpm|yarn) run typecheck\b|\btsc\b|\bmypy\b|\bcargo check\b|\bpyright\b|\bmake typecheck\b/i, script: "typecheck" },
   // Linters.
-  { pattern: /\bnpm run lint\b|\beslint\b|\bruff check\b|\bcargo clippy\b|\bgo vet\b|\bgolangci-lint\b|\bcomposer run lint\b|\bmake lint\b/i, script: "lint" },
+  { pattern: /\b(?:npm|pnpm|yarn) run lint\b|\beslint\b|\bruff check\b|\bcargo clippy\b|\bgo vet\b|\bgolangci-lint\b|\bcomposer run lint\b|\bmake lint\b/i, script: "lint" },
   // Tests last: the test pattern also matches the prefix of `npm run test:e2e`, which the first entry has
   // already claimed, and the lookahead keeps an e2e run from requiring `test` as well.
   //
@@ -28,9 +29,9 @@ const SCRIPT_PATTERNS: Array<{ pattern: RegExp; script: string }> = [
   // check is the script it declares, `./run-tests.sh`, invoked from the root or from `scripts/`. The vocabulary
   // has to know a check runner by the shape of its name here, because this function is context-free by design —
   // the declarations are read from the checkout, and the two vocabularies have to agree on what they name.
-  { pattern: /\bnpm run test\b(?!:)|\bnpm test\b|\bpytest\b|\bpython3? -m pytest\b|\bpython3? -m unittest\b|\bunittest discover\b|\bcargo test\b|\bgo test\b|\bmix test\b|\bmvn (verify|test)\b|\bgradle\w* test\b|\bdotnet test\b|\bdart test\b|\bbundle exec (rspec|rake test)\b|\bmake (test|check)\b|\bjust (test|check)\b|\bzig build test\b|\bctest\b|\bnpx (jest|vitest)\b|(?:^|[\s`"'(])(?:\.\/)?[\w./-]*(?:run[-_]?tests?|checks?|verify)\.(?:sh|bash)\b/i, script: "test" },
+  { pattern: /\b(?:npm|pnpm|yarn) run test\b(?!:)|\b(?:npm|pnpm|yarn) test\b|\bpytest\b|\bpython3? -m pytest\b|\bpython3? -m unittest\b|\bunittest discover\b|\bcargo test\b|\bgo test\b|\bmix test\b|\bmvn (verify|test)\b|\bgradle\w* test\b|\bdotnet test\b|\bdart test\b|\bbundle exec (rspec|rake test)\b|\bmake (test|check)\b|\bjust (test|check)\b|\bzig build test\b|\bctest\b|\bnpx (jest|vitest)\b|(?:^|[\s`"'(])(?:\.\/)?[\w./-]*(?:run[-_]?tests?|checks?|verify)\.(?:sh|bash)\b/i, script: "test" },
   // Documentation builds stay explicitly named: the platform does not guess a docs toolchain.
-  { pattern: /\bnpm run docs:build\b/i, script: "docs:build" },
+  { pattern: /\b(?:npm|pnpm|yarn) run docs:build\b/i, script: "docs:build" },
 ];
 
 const ACCEPTANCE_CRITERIA_MARKER = "Acceptance criteria:";
@@ -84,9 +85,11 @@ export function inferPassingCheckScripts(text: string): string[] {
  * naming `make check` therefore requires `test` exactly as `npm test` does — see SCRIPT_PATTERNS.
  */
 export function inferRequiredCheckScripts(text: string): string[] {
-  const found = new Set<string>();
+  const scoped = scopedCheckNames(text);
+  const found = new Set<string>(scoped);
+  const unscopedText = text.replace(/[\w.-]+(?:\/[\w.-]+)*::(?:test:e2e|test|lint|build|typecheck)/g, "");
   for (const { pattern, script } of SCRIPT_PATTERNS) {
-    if (pattern.test(text)) found.add(script);
+    if (pattern.test(unscopedText) && !scoped.some(name => name.split("::")[1] === script)) found.add(script);
   }
   return [...found];
 }

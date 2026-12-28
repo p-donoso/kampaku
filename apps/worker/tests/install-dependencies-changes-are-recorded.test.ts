@@ -34,7 +34,7 @@ function localDependencyProject() {
   writeFileSync(join(root, "local-dep", "package.json"), JSON.stringify({ name: "local-dep", version: "1.0.0" }));
   writeFileSync(
     join(root, "package.json"),
-    JSON.stringify({ name: "fixture", version: "1.0.0", private: true, dependencies: { "local-dep": "file:./local-dep" } }),
+    JSON.stringify({ name: "fixture", packageManager: "npm@10", version: "1.0.0", private: true, dependencies: { "local-dep": "file:./local-dep" } }),
   );
   return root;
 }

@@ -9,7 +9,7 @@ describe("tools for a new repository", () => {
     const root = mkdtempSync(join(tmpdir(), "kampaku-empty-repo-"));
     try {
       expect(await executeCodingTool("list_files", {}, root)).toBe("No files\n");
-      writeFileSync(join(root, "package.json"), JSON.stringify({ name: "new-project", version: "0.1.0", private: true }));
+      writeFileSync(join(root, "package.json"), JSON.stringify({ name: "new-project", packageManager: "npm@10", version: "0.1.0", private: true }));
       const installed = JSON.parse(await executeCodingTool("install_dependencies", {}, root)) as { ok: boolean };
       expect(installed.ok).toBe(true);
     } finally {

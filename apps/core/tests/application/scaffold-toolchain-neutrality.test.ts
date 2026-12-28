@@ -1,7 +1,11 @@
 import { mkdtempSync, readFileSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
+import { ensureDefaultWikiPages } from "../../src/application/wiki/default-pages.js";
+import { createDb } from "../../src/persistence/db.js";
+import { WikiStore } from "../../src/persistence/wiki-store.js";
 import { seedExternalRepository } from "../../src/application/pm/repo-bootstrap.js";
 import { expandPhaseLeavesStub } from "../../src/delegator/expand-phase-leaves.js";
 
@@ -20,6 +24,20 @@ import { expandPhaseLeavesStub } from "../../src/delegator/expand-phase-leaves.j
 const ECOSYSTEM = /\bnpm\b|\bpnpm\b|\byarn\b|\bnode\b|\btsconfig\b|\bvite\b|\bwebpack\b|package\.json|\bpip\b|\bpoetry\b|\bcargo\b|\bgo\.mod\b|\bmaven\b|\bgradle\b|\bfastapi\b|\bdjango\b|\bflask\b|\brails\b|\blaravel\b/i;
 
 describe("seeded repository declares no ecosystem", () => {
+  it("does not invent commands in the default wiki", () => {
+    const root = mkdtempSync(join(tmpdir(), "kampaku-wiki-neutral-"));
+    try {
+      const { db } = createDb(join(root, "wiki.db"));
+      const wiki = new WikiStore(db);
+      ensureDefaultWikiPages(wiki, "empty-project", "Empty", [{ url: pathToFileURL(root).href }]);
+      const page = wiki.getPageBySlug("empty-project", "dev-setup")!;
+      expect(page.contentMd).toContain("No command is");
+      expect(page.contentMd).not.toMatch(/npm (?:install|test|run)/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("writes no CI step, agent rule, or env example that names a toolchain", () => {
     const root = mkdtempSync(join(tmpdir(), "kampaku-seed-"));
     try {

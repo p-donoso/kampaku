@@ -73,7 +73,7 @@ describe("eval suite 19 — brownfield and legacy", () => {
       mkdirSync(join(root, "packages", pkg, "test"), { recursive: true });
       writeFileSync(
         join(root, "packages", pkg, "package.json"),
-        JSON.stringify({ name: `@mono/${pkg}`, type: "module", scripts: { test: "node --test test/*.test.js" } }),
+        JSON.stringify({ name: `@mono/${pkg}`, packageManager: "npm@10", type: "module", scripts: { test: "node --test test/*.test.js" } }),
       );
       writeFileSync(join(root, "packages", pkg, "test", `${pkg}.test.js`), "// assertions\n");
     }
@@ -81,7 +81,7 @@ describe("eval suite 19 — brownfield and legacy", () => {
     writeFileSync(join(root, ".github", "workflows", "ci.yml"), "jobs:\n  test:\n    steps:\n      - run: npm test --workspaces\n");
     writeFileSync(
       join(root, "package.json"),
-      JSON.stringify({ name: "mono-orders", private: true, workspaces: ["packages/*"], scripts: { test: "npm test --workspaces" } }),
+      JSON.stringify({ name: "mono-orders", packageManager: "npm@10", private: true, workspaces: ["packages/*"], scripts: { test: "npm test --workspaces" } }),
     );
     writeFileSync(
       join(root, "CONTRIBUTING.md"),

@@ -213,7 +213,7 @@ export function sameDeclaredCommand(declared: string, quoted: string): boolean {
       .trim()
       .replace(/\s+/g, " ")
       .replace(/^(?:\.\/)+/, "")
-      .replace(/^npm (?!run )/, "npm run ");
+      .replace(/^(npm|pnpm|yarn) (?!run )/, "$1 run ");
   if (normalise(declared) === normalise(quoted)) return true;
   // `cd <checkout> && ./run-tests.sh` names one command and one working directory; the command is the last part.
   const last = quoted.split(/&&|;/).map((part) => part.trim()).filter(Boolean).pop();
@@ -231,7 +231,7 @@ const COMMAND_MENTIONS: RegExp[] = [
   /\bpytest\s+[-\w./]+/i,
   /\bpython3?\s+-m\s+pytest\b[^\n`]*/i,
   /\bpython3?\s+-m\s+unittest\b[^\n`]*/i,
-  /\bnpm\s+(?:run\s+)?test\b/i,
+  /\b(?:npm|pnpm|yarn)\s+(?:run\s+)?test\b/i,
   /\bcargo\s+test\b/i,
   /\bgo\s+test\b/i,
   /\bmix\s+test\b/i,
@@ -253,8 +253,18 @@ export function traceabilityOf(
   criterion: string,
   check: string,
   root: string,
+  persisted?: DeclaredCheckCommand[],
 ): { evidence: string } | undefined {
-  const declared = resolveDeclaredCheckCommands(root);
+  const declared = persisted ?? resolveDeclaredCheckCommands(root);
+  if (persisted) {
+    const match = declared.find(entry => entry.name === check);
+    if (!match) return undefined;
+    const quoted = [...criterion.matchAll(/`([^`\n]+)`/g)].map(part => part[1].trim());
+    const baseName = check.split("::").at(-1);
+    const claims = [...quoted, ...commandMentions(criterion)].filter(span => documentedCommandCheckName(span, root) === baseName);
+    if (claims.length && !claims.some(span => sameDeclaredCommand(match.command, span))) return undefined;
+    return { evidence: `${match.command} (from ${match.evidence})` };
+  }
 
   if (declaredForNamedManifests(criterion, root).has(check)) {
     const named = [...criterion.matchAll(NAMED_MANIFEST)].map((match) => `${match[1]}/${match[2]}`);
@@ -337,12 +347,12 @@ export function traceabilityOf(
  * leaf must explicitly state that it creates the manifest with the test script before the check is accepted.
  */
 function plannedManifestCheck(items: PlannedWorkItem[], check: string, criterion: string): { evidence: string } | undefined {
-  if (check !== "test" || !/\bnpm\s+(?:run\s+)?test\b/i.test(criterion)) return undefined;
+  if (check !== "test" || !/\b(?:npm|pnpm|yarn)\s+(?:run\s+)?test\b/i.test(criterion)) return undefined;
   const planEstablishesPackageJsonTest = items.some((item) => {
     const text = [item.description ?? "", ...(item.acceptance_criteria ?? [])].join("\n");
     return (
       /\bpackage\.json\b/i.test(text) &&
-      /\bnpm\s+(?:run\s+)?test\b/i.test(text) &&
+      /\b(?:npm|pnpm|yarn)\s+(?:run\s+)?test\b/i.test(text) &&
       /(?:"test"\s*:\s*"[^"]+"|test\s+script|scripts\.test)/i.test(text)
     );
   });
@@ -358,7 +368,7 @@ function plannedManifestCheck(items: PlannedWorkItem[], check: string, criterion
  */
 export function assessPlanChecks(
   items: PlannedWorkItem[],
-  options: { checkoutPath?: string; repositoryLabel?: string },
+  options: { checkoutPath?: string; repositoryLabel?: string; persistedChecks?: DeclaredCheckCommand[] },
 ): PlanCheckAssessment {
   const checkoutPath = options.checkoutPath;
   if (!checkoutPath || !existsSync(checkoutPath)) {
@@ -366,8 +376,8 @@ export function assessPlanChecks(
   }
 
   const label = options.repositoryLabel ?? checkoutPath;
-  const declared = resolveDeclaredCheckCommands(checkoutPath);
-  const documented = documentedCommands(checkoutPath);
+  const declared = options.persistedChecks ?? resolveDeclaredCheckCommands(checkoutPath);
+  const documented = options.persistedChecks ? [] : documentedCommands(checkoutPath);
   const declaresNothing = declared.length === 0 && documented.length === 0;
   const findings: PlanCheckFinding[] = [];
 
@@ -375,7 +385,7 @@ export function assessPlanChecks(
     if (isContainerPlannedItem(item, items)) continue;
     for (const criterion of item.acceptance_criteria ?? []) {
       for (const check of inferRequiredCheckScripts(criterion)) {
-        if (traceabilityOf(criterion, check, checkoutPath)) continue;
+        if (traceabilityOf(criterion, check, checkoutPath, options.persistedChecks)) continue;
         if (!declaresNothing && plannedManifestCheck(items, check, criterion)) continue;
         const detail = declaresNothing
           ? `This repository states no check at all: nothing in ${label} declares one — no ${markersSentence()}. ` +

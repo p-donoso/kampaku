@@ -1,3 +1,6 @@
+import { ensureProjectContext } from "../project-context.js";
+import { persistedProjectChecks, preferredProjectChecks } from "./project-checks.js";
+import { resolveRepositoryReference } from "./plan-repositories.js";
 import { existsSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -142,6 +145,7 @@ export function linkedCheckoutPath(store: Store, projectId: string): string | un
  * see why this command and not another — the platform's own "evidence or nothing" rule.
  */
 function checkCriterion(check: DeclaredCheckCommand): string {
+  if (check.directory) return `The \`${check.name}\` check exits 0 (\`${check.command}\` in \`${check.directory}\`, declared by ${check.evidence}).`;
   return `${check.command} exits 0 (declared by ${check.evidence}).`;
 }
 
@@ -210,7 +214,12 @@ export function applyDeterministicLeafSplit(
   const scopePaths = impliedDeliverablePaths(original);
   const criteria = original.acceptanceCriteria ?? [];
   const checkoutPath = linkedCheckoutPath(store, original.projectId);
-  const declaredChecks = resolveDeclaredCheckCommands(checkoutPath);
+  const storedProject = store.getProject(original.projectId);
+  const project = storedProject && ensureProjectContext(store, storedProject);
+  const repository = project && resolveRepositoryReference(project, original.repository);
+  const declaredChecks = project?.projectContext
+    ? persistedProjectChecks(project, repository?.url)
+    : resolveDeclaredCheckCommands(checkoutPath);
   const inheritedChecks = leafCheckCriteria(criteria);
   const now = new Date().toISOString();
   const created: WorkItemRecord[] = [];
@@ -236,7 +245,8 @@ export function applyDeterministicLeafSplit(
     { title: original.title, description: original.description, acceptanceCriteria: criteria },
     checkoutPath,
   );
-  const checkNames = requiredNames.length > 0 ? requiredNames : declaredChecks.slice(0, 1).map((check) => check.name);
+  const preferred = preferredProjectChecks(declaredChecks, scopePaths);
+  const checkNames = requiredNames.length > 0 ? requiredNames : preferred.map(check => check.name);
   const criterionForCheck = (name: string): string | undefined => {
     const declared = declaredChecks.find((check) => check.name === name);
     if (declared) return checkCriterion(declared);
@@ -255,7 +265,9 @@ export function applyDeterministicLeafSplit(
 
   for (let index = 0; index < parts; index += 1) {
     const slicePaths = (fileGroups[index] ?? []).filter((path) => pathCanExist(checkoutPath, path));
-    const checkCriteria = checkGroups[index] ?? checkGroups[0] ?? [];
+    const checkCriteria = requiredNames.length === 0 && slicePaths.length > 0
+      ? preferredProjectChecks(declaredChecks, slicePaths).map(checkCriterion)
+      : checkGroups[index] ?? checkGroups[0] ?? [];
     const title = `${original.title} — slice ${index + 1}`;
     const description = [
       `Split from overweight leaf "${original.title}" (${overweightLeafAssessment(original).reason || "over budget"}).`,

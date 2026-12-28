@@ -1,3 +1,4 @@
+import { persistedProjectChecks } from "../application/pm/project-checks.js";
 import { v4 as uuidv4 } from "uuid";
 import type { AppConfig } from "../config.js";
 import { createModelBroker } from "../model-broker/client.js";
@@ -226,7 +227,10 @@ export async function createGoalWithPlan(
   // `{"ok":false,"error":"Capability denied by work-item policy: run_check"}` and the factory could not
   // observe the failure it had been asked to diagnose. A work item whose project's checkout declares a check
   // may run it; what the run *proves* is still decided by the criteria and by closure.
-  const declaredChecks = declarationsOf(request.projectContext?.repositoryPath);
+  const storedProject = request.projectContext ? store.getProject(request.projectContext.projectId) : undefined;
+  const declaredChecks = storedProject?.projectContext
+    ? persistedProjectChecks(storedProject, request.projectContext?.repositoryUrl)
+    : declarationsOf(request.projectContext?.repositoryPath);
   const routedCapabilities = parseCriterionChecks(
     identifyAcceptanceCriteria(taskPlan.acceptanceCriteria ?? []).map((item) => ({ id: item.id, text: item.text })),
   ).map((check) => check.verifier);

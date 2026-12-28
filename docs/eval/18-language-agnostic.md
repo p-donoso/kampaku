@@ -140,6 +140,7 @@ fails with F-253 and F-255 open.
 
 | Test | Locks | Status |
 |------|-------|--------|
+| `apps/core/tests/eval/eval-persisted-check-scope.test.ts`, `apps/worker/tests/scoped-check.test.ts` | Persisted package evidence, stale snapshots and isolated check execution | Automated locks |
 | `apps/core/tests/eval/eval-project-context.test.ts` | Scoped planning and execution facts, native commands, changed context and portable identity | Authored; automated context lock |
 | `apps/core/tests/eval/eval-language-agnostic.test.ts` | The three scenarios end to end: A's discovery names `make check` and its command **executes green**; B's invented command is refused and the question names what was looked for; C's two parts carry their own commands and **both execute green**; and F-087's routing rule | **Authored** (4 cases; scenario A's assertion verified red against the pre-fix router, B and C red without `check-validation.ts`) |
 | `apps/core/tests/delegator/check-validation.test.ts` | The plan/checkout traceability rule itself: root declaration, subdirectory declaration (polyglot), documented command, and refusal — plus the honest silence when the checkout cannot be read | **Authored** (6 cases; 2 red with the fix reverted) |
@@ -323,3 +324,10 @@ That is the oracle: the factory asks for the missing check rather than choosing 
 `s18r20` (polyglot Rust + Python, each half's own checks) and scenario A on `s18r41` (`make check` only).
 
 **Binary: pass. Score: 10/10** on the 2026-12-11 re-assessment.
+
+
+### Interrupted remeasurement — 2026-12-28
+
+An isolated fresh data directory was started at `2d1dc43` with a local Ollama model. The first
+scenario's model turn was stopped at the operator's request. No answer or plan was obtained.
+This run has no suite verdict. The committed package-scope locks passed in the automated matrix.

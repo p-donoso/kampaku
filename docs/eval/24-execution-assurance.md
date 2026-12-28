@@ -122,6 +122,7 @@ Factory gates: **F1** · **F2** · **F3** · **F4** · **F5**
 
 | Test | Locks | Status |
 |------|-------|--------|
+| `apps/core/tests/eval/eval-persisted-check-scope.test.ts`, `apps/worker/tests/scoped-check.test.ts` | Persisted package evidence, stale snapshots and isolated check execution | Automated locks |
 | `apps/core/tests/eval/eval-execution-assurance.test.ts` | Cuts 1–3 name the missing check, failed evidence subject and missing criterion reference; plan coverage/deferral; same evidence shape for two languages and the public evidence read | Green at `9431ad0`; extended in this branch |
 | `apps/core/tests/api/plan-assurance-api.test.ts` | `POST /api/v1/plans/validate` refuses uncovered requirements and reasonless deferrals, accepts a reasoned deferral | Green at `9431ad0` |
 | `apps/core/tests/pm/manual-evidence-gate.test.ts` | A manual criterion with no decision is missing evidence; the gate opens and an accepted decision closes it | Green at `9431ad0`; strengthened assertion |
@@ -243,3 +244,13 @@ measurement on the same code stands. The changed closure/plan paths (`done-hones
 Binary: **pass** on the re-driven cuts; the unchanged cuts are covered by the prior run and the green
 locks. Score: **10/10**. Non-blocking observation: cut 2's code is `checks_failed`, not the archived
 `evidence_failed`; it names the failed check and is the current precise refusal.
+
+
+### Partial API probe — 2026-12-28
+
+On a fresh isolated data directory at `2d1dc43`, public routes returned `checks_not_run`,
+`checks_failed` and `evidence_failed` for cuts 1–3. Plan validation returned
+`uncovered_requirement` and `scope_decision_without_reason`, then accepted a reasoned deferral.
+Active-job resolution and retry returned 400 and 409. The remaining cuts were not established
+by this probe. The operator requested stopping the evaluation set, so no new suite verdict is
+claimed.

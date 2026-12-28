@@ -21,7 +21,7 @@
 
 import { execFile } from "node:child_process";
 import { readFile, readdir, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
@@ -768,7 +768,27 @@ export const TOOLCHAIN_MARKERS = [
  */
 const DECLARED_ENTRY_POINT_PROFILES: ReadonlySet<string> = new Set(["make", "just", "declared-script"]);
 
-async function matchProfilesAt(directory: string): Promise<{
+/** Resolve a Node runner from the package or a containing workspace declaration. */
+async function declaredNodeManager(directory: string, root: string): Promise<{ name: string; evidence: string } | undefined> {
+  let current = directory;
+  for (;;) {
+    const manifest = await readText(join(current, "package.json"));
+    try {
+      const manager = manifest ? (JSON.parse(manifest) as { packageManager?: unknown }).packageManager : undefined;
+      const match = typeof manager === "string" ? /^(npm|pnpm|yarn)@/.exec(manager) : null;
+      if (match) return { name: match[1], evidence: join(relative(root, current), "package.json") + " packageManager" };
+    } catch { /* An invalid manifest declares no runner. */ }
+    for (const [lock, name] of [["package-lock.json", "npm"], ["pnpm-lock.yaml", "pnpm"], ["yarn.lock", "yarn"]]) {
+      if (await exists(join(current, lock))) return { name, evidence: join(relative(root, current), lock) };
+    }
+    if (current === root || dirname(current) === current) return undefined;
+    const parent = dirname(current);
+    if (relative(root, parent).startsWith("..")) return undefined;
+    current = parent;
+  }
+}
+
+async function matchProfilesAt(directory: string, root: string): Promise<{
   profiles: ToolchainProfileMatch[];
   commands: ToolchainCommand[];
   nearMisses: Array<{ name: string; reason: string }>;
@@ -781,7 +801,18 @@ async function matchProfilesAt(directory: string): Promise<{
     const result = await profile.detect(directory);
     if (!result) continue;
     profiles.push({ id: profile.id, evidence: result.evidence });
-    for (const command of result.commands) {
+    for (let command of result.commands) {
+      if (profile.id === "node") {
+        const manager = await declaredNodeManager(directory, root);
+        if (!manager) {
+          nearMisses.push({ name: command.name, reason: "the package declares no package manager or lockfile" });
+          continue;
+        }
+        command = { ...command, command: manager.name, evidence: [...command.evidence, manager.evidence] };
+        if (command.name === "install" && manager.name !== "npm") {
+          command = { ...command, args: ["install"] };
+        }
+      }
       const existing = claimed.get(command.name);
       if (existing) {
         // The declared entry point wins, and the command it displaced is named rather than dropped: a
@@ -864,13 +895,13 @@ function prefixEvidence(commands: ToolchainCommand[], prefix: string): Toolchain
  * expected to fail closed rather than invent one. Nested packages are reported separately, because a
  * check name has no directory and a monorepo package's `test` is not the repository root's `test`.
  */
-export async function discoverProjectToolchain(root: string): Promise<ProjectToolchain> {
-  const atRoot = await matchProfilesAt(root);
+export async function discoverProjectToolchain(root: string, repositoryRoot = root): Promise<ProjectToolchain> {
+  const atRoot = await matchProfilesAt(root, repositoryRoot);
   const claimed = new Set(atRoot.commands.map((command) => command.name));
   const packages: ToolchainPackage[] = [];
 
   for (const directory of await nestedDirectories(root)) {
-    const match = await matchProfilesAt(join(root, directory));
+    const match = await matchProfilesAt(join(root, directory), repositoryRoot);
     if (match.profiles.length === 0) continue;
     packages.push({
       directory,
@@ -894,7 +925,7 @@ export async function discoverProjectToolchain(root: string): Promise<ProjectToo
       ...atRoot.nearMisses,
       ...packagesWithoutRootCommand.map((entry) => ({
         name: entry.commands.find((command) => !claimed.has(command.name))?.name ?? "check",
-        reason: `the package at ${entry.directory} declares its own checks, and a check name has no directory: scoping a check to one package is not implemented yet (roadmap phase 06)`,
+        reason: `the package at ${entry.directory} declares its own checks; use ${entry.directory}::test to select its test check`,
       })),
     ],
   };

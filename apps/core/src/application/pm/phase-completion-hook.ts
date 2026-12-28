@@ -85,7 +85,7 @@ export function runPhaseCompletionHooks(
   if (wikiStore) {
     // The checkout is passed because the default `dev-setup` page now **derives** its commands from it instead
     // of carrying a hardcoded `npm` trio into every project whatever its stack (BOARD F-003, F-120).
-    ensureDefaultWikiPages(wikiStore, project.id, project.name, project.repositories);
+    ensureDefaultWikiPages(wikiStore, project.id, project.name, project.repositories, project);
   }
 
   const phaseParents = findNewlyDonePhaseParents(pmStore, completedLeafId);

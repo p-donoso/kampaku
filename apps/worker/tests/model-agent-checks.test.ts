@@ -32,7 +32,7 @@ describe("model-agent required checks", () => {
     directory = await mkdtemp(join(tmpdir(), "kampaku-checks-"));
     await writeFile(
       join(directory, "package.json"),
-      JSON.stringify({ name: "demo", scripts: { build: "node -e \"process.exit(0)\"" } }),
+      JSON.stringify({ name: "demo", packageManager: "npm@10", scripts: { build: "node -e \"process.exit(0)\"" } }),
       "utf8",
     );
 

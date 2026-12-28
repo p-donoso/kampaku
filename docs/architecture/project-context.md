@@ -65,3 +65,15 @@ The [context locks](../../apps/core/tests/application/project-context.test.ts)
 and [decision locks](../../apps/core/tests/eval/eval-project-context.test.ts)
 cover greenfield, brownfield, polyglot, multi-repository, stale and relocated
 contexts.
+
+## Package checks
+
+The persisted check list records each command's repository-relative directory and
+source. Planning reads this snapshot after refreshing stale evidence. A leaf with
+an owned path can select the nearest package's check. A scoped check is named
+`package/path::test` (or `lint`, `build`, `typecheck`, `test:e2e`).
+The worker validates the directory against the checkout and resolves the
+package's declaration before execution. An unscoped check retains the
+repository-wide behavior. Unknown checks require an operator decision.
+Generated development setup pages list the directory and evidence. Refreshing
+a generated page preserves any subsequent operator edits.
