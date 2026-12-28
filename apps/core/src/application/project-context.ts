@@ -1,3 +1,4 @@
+import { staticToolchains } from "@kampaku/toolchains";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
@@ -60,9 +61,10 @@ const SKIP = new Set([".git", ".kampaku", ".next", ".venv", "venv", "node_module
 const MANIFESTS: Record<string, string> = {
   "package.json": "Node.js", "pyproject.toml": "Python", "requirements.txt": "Python",
   "setup.py": "Python", "setup.cfg": "Python", "pytest.ini": "Python", "tox.ini": "Python",
-  "Cargo.toml": "Rust", "go.mod": "Go", "pom.xml": "Java", "build.gradle": "Gradle",
-  "build.gradle.kts": "Gradle", "Gemfile": "Ruby", "composer.json": "PHP", "pubspec.yaml": "Dart",
-  "mix.exs": "Elixir", "CMakeLists.txt": "CMake", "build.zig": "Zig",
+  "build.gradle": "Gradle",
+  "build.gradle.kts": "Gradle", "Gemfile": "Ruby", "composer.json": "PHP",
+  "CMakeLists.txt": "CMake", "build.zig": "Zig",
+  ...Object.fromEntries(staticToolchains.flatMap(profile => profile.manifests.map(manifest => [manifest, profile.language]))),
 };
 const MARKERS = new Set([...Object.keys(MANIFESTS), ...CHECK_SCRIPT_NAMES.filter(name => !name.includes("/")), "tsconfig.json", "Makefile", "justfile",
   "pnpm-lock.yaml", "yarn.lock", "package-lock.json", "pnpm-workspace.yaml", "go.work", "Cargo.lock"]);

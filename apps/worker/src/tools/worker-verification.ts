@@ -1,3 +1,4 @@
+import { catalogChecksIn } from "@kampaku/toolchains";
 /**
  * @module tools/worker-verification
  * Verification engine: which checks a task requires, and whether they ran and passed.
@@ -72,6 +73,9 @@ export function inferRequiredCheckScripts(text: string): string[] {
   const unscoped = text.replace(/[\w.-]+(?:\/[\w.-]+)*::(?:test:e2e|test|lint|build|typecheck)/g, "");
   for (const { pattern, script } of CHECK_PATTERNS) {
     if (pattern.test(unscoped) && !scoped.some(name => name.split("::")[1] === script)) found.add(script);
+  }
+  for (const script of catalogChecksIn(unscoped)) {
+    if (!scoped.some(name => name.split("::")[1] === script)) found.add(script);
   }
   return [...found];
 }

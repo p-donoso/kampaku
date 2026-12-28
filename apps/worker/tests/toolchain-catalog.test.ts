@@ -1,0 +1,25 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+vi.mock("@kampaku/toolchains", async (importOriginal) => {
+  const catalog = await importOriginal<typeof import("@kampaku/toolchains")>();
+  catalog.staticToolchains.push({ id: "example", language: "Example", manifests: ["example.manifest"],
+    checks: [{ name: "test", command: "example-runner", args: ["verify"] }] });
+  return catalog;
+});
+import { discoverProjectToolchain, findToolchainCommand } from "../src/tools/project-toolchain.js";
+import { inferRequiredCheckScripts } from "../src/tools/worker-verification.js";
+
+const root = mkdtempSync(join(tmpdir(), "kampaku-catalog-"));
+afterEach(() => { rmSync(root, { recursive: true, force: true }); });
+
+it("discovers and verifies a catalog entry without a new profile branch", async () => {
+  writeFileSync(join(root, "example.manifest"), "");
+  const toolchain = await discoverProjectToolchain(root);
+  expect(toolchain.profiles.map(profile => profile.id)).toContain("example");
+  expect(findToolchainCommand(toolchain, "test")).toMatchObject({
+    command: "example-runner", args: ["verify"], evidence: ["example.manifest"],
+  });
+  expect(inferRequiredCheckScripts("example-runner verify succeeds")).toContain("test");
+});

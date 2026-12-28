@@ -27,6 +27,7 @@
  * check names (`application/pm/work-item-checks.ts`), because two vocabularies is how BOARD F-082 happened.
  */
 
+import { staticToolchains } from "@kampaku/toolchains";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
@@ -191,18 +192,12 @@ function collectDeclaredChecks(root: string, claim: Claim, override: Claim, repo
     claim("lint", poetry ? "poetry run ruff check ." : "python -m ruff check .", "pyproject.toml [tool.ruff]");
   }
 
-  if (existsSync(join(root, "Cargo.toml"))) {
-    claim("test", "cargo test", "Cargo.toml");
-    claim("build", "cargo build", "Cargo.toml");
-    claim("typecheck", "cargo check", "Cargo.toml");
-  }
-  if (existsSync(join(root, "go.mod"))) {
-    claim("test", "go test ./...", "go.mod");
-    claim("build", "go build ./...", "go.mod");
-  }
-  if (existsSync(join(root, "pom.xml"))) {
-    claim("test", "mvn -q verify", "pom.xml");
-    claim("build", "mvn -q -DskipTests package", "pom.xml");
+  for (const profile of staticToolchains) {
+    const manifest = firstExisting(root, profile.manifests);
+    if (!manifest) continue;
+    for (const check of profile.checks) {
+      if (check.name !== "install") claim(check.name, [check.command, ...check.args].join(" "), manifest);
+    }
   }
   const gradle = firstExisting(root, ["build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"]);
   if (gradle) {
@@ -210,10 +205,6 @@ function collectDeclaredChecks(root: string, claim: Claim, override: Claim, repo
     const command = wrapper ? "./gradlew" : "gradle";
     claim("test", `${command} test`, wrapper ? `${gradle}, gradlew` : gradle);
     claim("build", `${command} build -x test`, gradle);
-  }
-  if (existsSync(join(root, "mix.exs"))) {
-    claim("test", "mix test", "mix.exs");
-    claim("build", "mix compile", "mix.exs");
   }
   if (existsSync(join(root, "Gemfile"))) {
     if (existsSync(join(root, "Rakefile"))) claim("test", "bundle exec rake test", "Gemfile, Rakefile");
@@ -232,7 +223,6 @@ function collectDeclaredChecks(root: string, claim: Claim, override: Claim, repo
       // Same rule as package.json above.
     }
   }
-  if (existsSync(join(root, "pubspec.yaml"))) claim("test", "dart test", "pubspec.yaml");
   const cmake = readText(join(root, "CMakeLists.txt"));
   if (cmake !== null && /enable_testing\s*\(/.test(cmake)) {
     claim("test", "ctest --output-on-failure", "CMakeLists.txt enable_testing()");
