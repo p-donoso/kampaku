@@ -23,11 +23,12 @@
     "smoke": "bash scripts/smoke-e2e.sh"
   },
   "devDependencies": {
-    "@vitest/coverage-v8": "^4.1.12"
+    "@vitest/coverage-v8": "^5.1.2",
+    "jsdom": "^31.3.0"
   },
   "overrides": {
-    "@vitest/coverage-v8": "^4.1.12",
-    "vitest": "^4.1.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "vitest": "^5.1.2",
     "undici": "7.30.2",
     "vite": "8.3.8",
     "minimatch": "^11.0.1",
