@@ -84,6 +84,9 @@ const SCOPED_WRITING_BAN =
 
 /** Whether the text bans this leaf from writing at all. */
 export function bansWriting(text: string): boolean {
+  // A reproduction may describe the observed unchanged tree in the past tense.
+  if (/\bno files?\b[^.\n]{0,50}\b(?:was|were)\s+(?:created|modified|changed|edited|deleted|written)\b/i.test(text) &&
+      /\b(?:read[- ]only|no writes|no file changes)\b/i.test(text)) return true;
   if (!WRITING_BAN_PATTERN.test(text)) return false;
   // The ban is lifted only by a scope bound **and** a request: the two together are a licence.
   if (!SCOPED_WRITING_BAN.test(text)) return true;

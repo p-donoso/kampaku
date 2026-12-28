@@ -196,3 +196,41 @@ The live suite and F-003 checkboxes remain open pending fresh complete results.
 
 The updated automated matrix passed on 2026-12-28. Core reported 1,567 passed
 and 2 skipped; evaluation locks reported 457 passed and 1 skipped.
+
+A subsequent [streaming probe](../eval/18-language-agnostic.md) returned a
+valid scenario A preview with `make check` through `auto:developers`.
+The plan was not applied and three proposed agent slugs were refused.
+This does not close the live evidence gate.
+
+The [19 streaming preview](../eval/19-brownfield-and-legacy.md) reached
+validation and was refused for missing separate before-change evidence.
+The [18 B and C previews](../eval/18-language-agnostic.md) also remain
+unresolved. The fresh suite gate is still open.
+
+The plan-repair prompt now retains the defect reproduction directive after
+the 19 validation failure. An automated regression covers the prompt.
+
+A subsequent [24 streaming chat read](../eval/24-execution-assurance.md)
+reported cut 1's blocked status and missing evidence using the project and
+job ledger tools. This adds one chat read to the API probe, without a full
+suite verdict.
+
+The `s19streamfix3` preview still failed on recognition of read-only
+reproduction evidence. The validator now covers the observed wording with
+automated regression tests. A fresh successful live plan remains unverified.
+
+The subsequent `s19streamfix4` preview passed validation with two leaves.
+Its one-file fix restriction may omit one of the fixture's two defects.
+No implementation was applied. The full live gate remains open.
+
+The isolated 19 reproduction job succeeded, but closure refused its
+unchanged-files criterion. The platform now verifies that explicit claim
+against the named local Git revision. The recorded criterion was checked
+locally; the complete legacy fix remains unverified.
+
+Re-deciding the recorded reproduction against the updated platform closed it
+without manual acceptance. The isolated implementation was dispatched.
+The full automated matrix passed with 1,569 core tests and 2 skipped.
+
+The implementation job failed with no diff after the developers-profile
+provider attempts were exhausted. The after-change check remains unproven.

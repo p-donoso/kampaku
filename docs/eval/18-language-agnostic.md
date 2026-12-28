@@ -368,3 +368,22 @@ The same review found Python packaging alone could imply an undeclared pytest
 command. Core and worker now require pytest configuration or a dependency
 declaration. Poetry alone no longer implies pytest, mypy or Ruff. Regression
 tests cover both plain packaging and explicit declarations.
+
+### Streaming transport probe — 2026-12-28
+
+On `roadmap03-s18stream2`, a local transport adapter streamed
+`auto:developers` responses from FreeLLMAPI and assembled them for the Core
+client. Scenario A's preview returned 201 with four leaves, a valid plan,
+`make check` in the summary and no check findings. Three proposed agent
+slugs were refused and reassigned to the existing lead. The preview did not
+apply the plan or execute the change. This is partial evidence and no suite
+verdict is claimed.
+
+The polyglot C preview in `roadmap03-s18streamc2` returned 409 after
+plan repair. The validator reported that read-only reconnaissance required
+`engine/go.mod` from a later implementation leaf. No plan was applied.
+The run does not establish whether the later leaf actually intended to
+modify that manifest.
+
+The B preview in `roadmap03-s18streamb2` returned 409 after the client
+timed out waiting for the model. A durable question was not established.

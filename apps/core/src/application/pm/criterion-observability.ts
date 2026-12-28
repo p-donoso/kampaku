@@ -31,7 +31,7 @@
  * happens to write is not something a gate should turn into a refusal.
  */
 export const OBSERVABLE_RESULT_KEYWORDS =
-  /(?:exist|contains|include|state|render|return|pass|fail|exit|report|show|match|equal|list|count|respond)/i;
+  /(?:exist|contains|include|state|render|return|pass|fail|exit|report|show|match|equal|list|count|respond|byte-identical)/i;
 
 /**
  * Whether a criterion is stated as a result a tool observation can witness.

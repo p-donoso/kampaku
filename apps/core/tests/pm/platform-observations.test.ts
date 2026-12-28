@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,6 +8,7 @@ import {
   pathsNamedIn,
   platformArtifactObservations,
   platformContentObservations,
+  platformUnchangedObservations,
 } from "../../src/application/pm/platform-observations.js";
 import { identifyAcceptanceCriteria } from "../../src/application/pm/acceptance-criteria.js";
 import { parseCriterionChecks } from "../../src/application/pm/criterion-checks.js";
@@ -47,6 +49,24 @@ describe("the evidence Core reads for itself (suite 19 / s19r17)", () => {
     mkdirSync(join(path, ".."), { recursive: true });
     writeFileSync(path, content);
   }
+
+  it("proves a named unchanged checkout against the stated revision", () => {
+    const root = checkout(["src/parse.py", "src/totals.py"]);
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+    git("init", "-q");
+    git("add", ".");
+    git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "baseline");
+    const revision = git("rev-parse", "HEAD");
+    const criteria = [{ id: "ac-1", text: `File paths src/parse.py and src/totals.py are byte-identical to revision ${revision} after this job. No file in the checkout was created, modified, or deleted.` }];
+    expect(platformUnchangedObservations(criteria, root).map((record) => record.reference)).toEqual(["src/parse.py", "src/totals.py"]);
+    expect(evaluateCriterionEvidenceGate(workItem([criteria[0]!.text]), { evidence: [] }, { checkoutPath: root }))
+      .toMatchObject({ block: false });
+    writeFileSync(join(root, "src/parse.py"), "changed");
+    expect(platformUnchangedObservations(criteria, root)).toEqual([]);
+    git("restore", "src/parse.py");
+    writeFileSync(join(root, "new.txt"), "new");
+    expect(platformUnchangedObservations(criteria, root)).toEqual([]);
+  });
 
   function checkRecord(criterionId: string) {
     return {

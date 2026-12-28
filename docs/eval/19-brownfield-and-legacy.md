@@ -885,3 +885,41 @@ No fresh suite verdict is claimed.
 
 The isolated `roadmap03-s19dev1` legacy preview used `auto:developers`
 and exceeded the 360-second bound. No plan or repair was established.
+
+With the local streaming transport, `roadmap03-s19stream2` reached plan
+validation using `auto:developers`. The preview returned 409 after repair
+with `defect_plan_without_reproduction` and
+`pre_change_evidence_in_change_leaf`. No repair was applied.
+
+The repair prompt now repeats the defect reproduction directive used during
+initial planning. A regression test checks that it is present for defect
+requests and absent for feature requests. This change has not yet been
+verified by a successful live legacy plan.
+
+The next preview, `roadmap03-s19streamfix3`, still returned 409.
+Its read-only leaf quoted declared-check output, but strict validation did
+not recognize the report criteria and treated a past-tense no-write statement
+as a change. Regression coverage now accepts declared-check output and
+recognizes the explicit read-only statement. Live verification remains pending.
+
+After the validator changes, `roadmap03-s19streamfix4` returned 201 with
+two leaves and no validation issues. The proposed fix restricted the diff to
+one of two implicated files, while the fixture has two broken behaviours.
+The plan was not applied. This preview does not establish a working legacy
+checkout or a passing suite.
+
+In the isolated execution of `s19streamfix4`, the reproduction job succeeded
+and recorded the failing declared check without changing source files.
+Closure refused its unchanged-files criterion as unobservable, so the fix
+could not start. The platform now compares explicitly named files and the
+checkout against the stated Git revision before recording unchanged evidence.
+Tests cover a clean revision, modified files and untracked files. A local
+recheck of the recorded criterion found both named files unchanged.
+
+Re-deciding the same completed reproduction with the updated platform
+returned `done` without a manual acceptance. The implementation task was
+then dispatched in the isolated checkout.
+
+The implementation job failed before producing a diff. FreeLLMAPI's
+`auto:developers` route exhausted its NVIDIA and Cloudflare attempts.
+No passing after-change check was established.

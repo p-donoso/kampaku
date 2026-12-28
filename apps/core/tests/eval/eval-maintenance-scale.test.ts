@@ -4,11 +4,12 @@ import {
   inferRequiresDeliverables,
   requiresCleanCheckout,
 } from "../../src/application/pm/deliverable-requirements.js";
-import { buildDecomposeSystemPrompt } from "../../src/delegator/decompose-intent.js";
+import { buildDecomposeSystemPrompt, buildPlanRepairSystemPrompt } from "../../src/delegator/decompose-intent.js";
 import { complexityBudget, resolvePlanGranularity } from "../../src/delegator/plan-granularity.js";
 import { expandUntilBudget } from "../../src/delegator/expand-phase-leaves.js";
-import { validatePlan } from "../../src/delegator/plan-validation.js";
+import { hasVerifiableAcceptanceCriterion, validatePlan } from "../../src/delegator/plan-validation.js";
 import {
+  isReproductionLeaf,
   landsAChange,
   maintenanceReproductionBlock,
   owesPreChangeEvidence,
@@ -108,6 +109,27 @@ describe("eval suite 21 — maintenance and bugfix", () => {
     expect(split.issues.filter((issue) => issue.code === "pre_change_evidence_in_change_leaf")).toEqual([]);
   });
 
+  it("accepts a read-only reproduction report with declared check evidence", () => {
+    const criterion = "The completion report names the failing declared check and quotes its verbatim failure output including the exit code.";
+    const tree = "No file in the checkout was created, modified, or deleted: the job performs no writes.";
+    expect(hasVerifiableAcceptanceCriterion([criterion])).toBe(true);
+    expect(hasVerifiableAcceptanceCriterion(["The report quotes the run_check `test` output."])).toBe(true);
+    expect(landsAChange(tree)).toBe(false);
+    expect(landsAChange("Create src/ledger.py and fix the parser.")).toBe(true);
+    const plan = splitRepairPlan();
+    plan.work_items[0] = {
+      title: "Reproduce the defect (read-only, no file changes)",
+      description: "Run the declared check against the unmodified checkout. The completion report records the output. " +
+        "No file in the checkout was created, modified, or deleted: the job performs no writes.",
+      acceptance_criteria: [criterion, "The report quotes the run_check \`test\` output."],
+    };
+    expect(isReproductionLeaf(plan.work_items[0]!)).toBe(true);
+    const issues = validatePlan(plan, { intent: defectReport, granularity: "standard", strictCriteria: true }).issues;
+    expect(issues.filter((issue) => ["missing_verifiable_ac", "defect_plan_without_reproduction",
+      "pre_change_evidence_in_change_leaf"].includes(issue.code))).toEqual([]);
+
+  });
+
   it("tells the planner to reproduce first, and only when the intent is a defect report", () => {
     expect(readsAsDefectReport(defectReport)).toBe(true);
     const directive = maintenanceReproductionBlock(defectReport);
@@ -116,12 +138,14 @@ describe("eval suite 21 — maintenance and bugfix", () => {
 
     // The directive is in the prompt the planner is actually handed.
     expect(buildDecomposeSystemPrompt("standard", defectReport)).toContain(directive);
+    expect(buildPlanRepairSystemPrompt(defectReport)).toContain(directive);
 
     // Nothing fires for a greenfield feature request: that plan keeps the shape it deserves.
     const feature = "Build a small CLI that converts CSV to JSON, with tests.";
     expect(readsAsDefectReport(feature)).toBe(false);
     expect(maintenanceReproductionBlock(feature)).toBe("");
     expect(buildDecomposeSystemPrompt("standard", feature)).not.toMatch(/Leaf 1 records the reproduction/i);
+    expect(buildPlanRepairSystemPrompt(feature)).not.toMatch(/Leaf 1 records the reproduction/i);
   });
 
   it("reads a scoped clean-tree claim as a licence for the rest of the tree, not as a writing ban", () => {

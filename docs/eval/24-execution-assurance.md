@@ -279,3 +279,12 @@ On `roadmap03-s24dev1`, cuts 1–8 passed through public APIs with an
 operator-controlled worker. CLI, web and HTTP agreed, and a retry retained
 both attempts. The `auto:developers` chat read exceeded its 360-second bound
 without returning a result. Full chat parity remains unverified.
+
+### Streaming chat read — 2026-12-28
+
+On a copy of `roadmap03-s24dev1`, `roadmap03-s24stream` used a local
+streaming transport to FreeLLMAPI `auto:developers`. Chat called
+`get_project` and `get_job_ledger`. It correctly reported cut 1 blocked,
+a succeeded job with no landed files or recorded checks, and the unproven
+acceptance criterion. This verifies the read of cut 1 only. Cuts 2–8 were
+measured through APIs with the operator-controlled worker.
